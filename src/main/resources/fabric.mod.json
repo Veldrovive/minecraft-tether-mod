@@ -1,0 +1,31 @@
+{
+	"schemaVersion": 1,
+	"id": "tetherline",
+	"version": "${version}",
+	"name": "Tetherline",
+	"description": "Drop tether poles that link into a glowing trail showing the way back. Client-side and purely visual.",
+	"authors": [
+		"Aidan Dempster"
+	],
+	"license": "All-Rights-Reserved",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"com.aidandevelops.tetherline.TetherlineClient"
+		],
+		"modmenu": [
+			"com.aidandevelops.tetherline.compat.ModMenuIntegration"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"suggests": {
+		"modmenu": "*",
+		"yet_another_config_lib_v3": "*",
+		"lambdynlights": "*"
+	}
+}

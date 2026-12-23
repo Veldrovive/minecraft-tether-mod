@@ -1,0 +1,6 @@
+{
+	"tetherline.config.title": "Tetherline",
+	"tetherline.config.category.light": "Light",
+	"tetherline.config.poles_cast_light": "Poles cast light",
+	"tetherline.config.poles_cast_light.description": "Tether poles light their surroundings on this client only. Needs LambDynamicLights. The real light level does not change, so mobs still spawn."
+}

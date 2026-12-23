@@ -1,0 +1,19 @@
+package com.aidandevelops.tetherline;
+
+import net.fabricmc.api.ClientModInitializer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import com.aidandevelops.tetherline.dev.DevSelfTest;
+
+public final class TetherlineClient implements ClientModInitializer {
+	public static final String MOD_ID = "tetherline";
+	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+	@Override
+	public void onInitializeClient() {
+		TetherlineConfig config = TetherlineConfig.get();
+		LOGGER.info("Tetherline loaded (poles cast light: {})", config.polesCastLight);
+		DevSelfTest.registerIfRequested();
+	}
+}

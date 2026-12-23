@@ -1,0 +1,49 @@
+plugins {
+	// The non-remapping Loom for unobfuscated Minecraft (26.1 and later).
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+repositories {
+	// Each repository serves only the group it is listed for.
+	exclusiveContent {
+		forRepository { maven { name = 'Terraformers'; url = 'https://maven.terraformersmc.com/releases/' } }
+		filter { includeGroup 'com.terraformersmc' }
+	}
+	exclusiveContent {
+		forRepository { maven { name = 'Xander'; url = 'https://maven.isxander.dev/releases' } }
+		filter { includeGroup 'dev.isxander' }
+	}
+	exclusiveContent {
+		forRepository { maven { name = 'Gegy'; url = 'https://maven.gegy.dev' } }
+		filter { includeGroup 'dev.lambdaurora.lambdynamiclights' }
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Optional at runtime: the mod must load without any of these (see DESIGN.md, sections 8 and 9).
+	compileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") { transitive = false }
+	compileOnly("dev.isxander:yet-another-config-lib:${project.yacl_version}") { transitive = false }
+	compileOnly("dev.lambdaurora.lambdynamiclights:lambdynamiclights-api:${project.lambdynlights_version}") { transitive = false }
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
