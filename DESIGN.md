@@ -1,6 +1,7 @@
 # Tetherline: design
 
-Status: decisions from Aidan folded in on 2026-12-23. Built so far: an empty skeleton that loads in Fabric 26.4.
+Status: decisions from Aidan folded in on 2026-12-23. Built so far: an empty skeleton that loads in Fabric 26.4;
+the look test (step 2) and the model (step 3) are being implemented.
 
 A Fabric mod for Minecraft Java 26.4. You press a key to drop a tether pole; poles that can see each other join with
 a bright, drooping, glowing ribbon, so the ribbons show the path you took. Some poles are **anchors** (the "special
@@ -92,10 +93,13 @@ it toward the anchor.
 - Brightness at a point is a function of `d` there and of time: `1 - depth * pulse(fract((d + speed * t) /
   spacing))`. Because it uses `d`, not the position inside one link, the bands run continuously through the poles
   and converge on the anchor.
-- Each band has a sharp leading edge on the anchor side and a soft tail behind it, so the direction is readable in
-  a still frame too.
-- Defaults: speed 8 blocks per second (faster than sprinting, so the bands overtake you instead of standing still
-  beside you), spacing 10 blocks, depth 60%. All three are settings, and the waves can be switched off.
+- Each band rises quickly on the anchor side and fades slowly behind, so the direction is readable in a still
+  frame too. The edge is a smooth ramp, not a step.
+- Subtle and slow (Aidan's call after watching the first test): the ribbon reads as steadily bright with a gentle
+  darker ripple moving along it. Defaults: speed 3 blocks per second, spacing 10 blocks, depth 30%. All three are
+  settings, and the waves can be switched off.
+- At 3 blocks per second you outrun the bands when walking toward the anchor (4.3 blocks per second), so they
+  appear to drift back past you; stand still for a moment to read the direction.
 - **Drawn in the shader, not on the CPU.** `d` is stored in each vertex; time comes from the game's own shader
   clock (`GameTime` in the vanilla `Globals` uniform block). Nothing is recomputed per frame.
 
@@ -188,8 +192,8 @@ The same jar, installed on a Fabric server, turns the tethers into a shared feat
   the real world (distance from the player, the connection rule, limits), applies it and tells everyone.
 - **Rules** come from a server config file and override client settings, which then show as "set by the server":
   link distance, links per pole, whether poles may cast client-side light, tethers per player, who may remove.
-- **To decide (questions below):** whether the set is shared by all players or kept per player, and who may remove
-  a pole.
+- **One shared set** for everyone on the server (Aidan's decision), as in Astroneer co-op. Each pole remembers who
+  placed it. Who may remove a pole is still open (question below).
 - First version sends a whole dimension on join (about 15 bytes a pole: 1.5 MB for 100,000). Sending by region is
   the later optimisation if that proves too much.
 
@@ -244,7 +248,5 @@ require it; Cloth Config is required by one). Both are optional at runtime.
 
 ## Open questions
 
-1. **Server side: one shared set or one per player?** Recommended: shared, as in Astroneer co-op, with each pole
-   remembering who placed it.
-2. **Server side: who may remove a pole?** Recommended: the player who placed it, and operators.
-3. **Spool corner.** Recommended: bottom right (chat owns the bottom left).
+1. **Server side: who may remove a pole?** Recommended: the player who placed it, and operators.
+2. **Spool corner.** Recommended: bottom right (chat owns the bottom left).
