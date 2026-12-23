@@ -1,7 +1,7 @@
 # Tetherline: design
 
 Status: decisions from Aidan folded in on 2026-12-23. Built so far: an empty skeleton that loads in Fabric 26.4;
-the drawing, the model and a playable client (steps 2 to 4).
+the drawing, the model, a playable client, settings and pole light (steps 2 to 6).
 
 A Fabric mod for Minecraft Java 26.4. You press a key to drop a tether pole; poles that can see each other join with
 a bright, drooping, glowing ribbon, so the ribbons show the path you took. Some poles are **anchors** (the "special
@@ -148,11 +148,12 @@ view in first person. It is registered through Fabric API's HUD element registry
 
 The connection is re-evaluated every 5 ticks and at once after a tether is placed, switched or removed, never per
 frame: nearest poles first, at most 8 rays. The spool's logic is a small state machine without Minecraft classes,
-unit-tested; the drawing is rectangles on whole screen pixels, about the size of a hotbar slot, crisp at GUI
-scales 1 to 4.
+unit-tested; the drawing is rectangles on whole screen pixels, 12 by 14 GUI pixels plus 8 for the line (Aidan
+found the first, hotbar-slot-sized one too large), crisp at GUI scales 1 to 4. The line always points toward the
+middle of the screen: in a left-hand corner the drawing is mirrored. Nothing in it is animated.
 
 A ribbon is also drawn from the connected pole to the player's waist, as in Astroneer (visible in third person and
-when you look down or back). It carries no information of its own and will be switchable in the settings. Its
+when you look down or back). It carries no information of its own and can be switched off in the settings. Its
 waves continue from the pole's path distance.
 
 ## 6. How it is drawn
@@ -178,8 +179,9 @@ per pole is kept outside it.
 
 **The ribbon** looks like a glowing cylinder and costs like a flat strip:
 
-- Each link is a curve with a droop (a parabola, deepest in the middle, about 5% of the length and at most half a
-  block; less if the full droop would dip into a block). It is cut into a segment per block and a half or so.
+- Each link is a curve with a droop (a parabola, deepest in the middle: 5% of the length by default, a setting
+  from 0 to 8%, growing with length up to 10 blocks and constant beyond, so at most half a block by default). It
+  is cut into a segment per block and a half or so.
 - Each segment is a 4-vertex quad. The vertex shader turns the quad to face the camera (the technique vanilla uses
   for its own lines, but with a width in blocks, not pixels, so it thins with distance like a real cable).
 - The fragment shader shades across the width: a near-white core, the tether colour around it, and a soft edge that
@@ -293,23 +295,40 @@ Custom packets exist only between a client and a server that both have the mod.
 
 ## 10. Pole light
 
-Through LambDynamicLights' API (no second lighting engine): a `DynamicLightBehavior` per lit pole, registered from
-a `lambdynlights:initializer` entrypoint. Optional: without LambDynamicLights the toggle is greyed out. Only the 64
-poles nearest the player (within 48 blocks) are lights. Settings: **Poles cast light** (on by default), pole and
-anchor brightness. A server with the mod can forbid it.
+Through LambDynamicLights' API (no second lighting engine), from a `lambdynlights:initializer` entrypoint.
+Optional: without LambDynamicLights the mod runs and the three light settings are greyed out.
+
+- Only the 64 poles nearest the player within 48 blocks are lights. Which ones is worked out every 5 ticks and at
+  once when tethers or settings change, from the model's spatial query; only the differences are passed on.
+- One `DynamicLightBehavior` per lit pole, at the pole's head. Light falls off by about 1.94 levels per block, so
+  the default pole brightness of 8 reaches about 4 blocks and the anchor's 12 about 6. It passes through walls,
+  like LambDynamicLights' own lights.
+- LambDynamicLights redraws the world around a new light only if it is that light's turn in the tick it was added,
+  and lights behind the camera get few turns, so each behaviour reports "changed" once.
+- Changing dimension or leaving the world removes all of them.
+- A server with the mod can forbid it (section 9).
+
+Seen in the game at night: a soft pool of light around each pole at the defaults, modest but clear next to the
+same view with light off.
 
 ## 11. Settings screen
 
 Mod Menu's `modmenu` entrypoint opens a screen built with YetAnotherConfigLib (four of Aidan's mods already
-require it; Cloth Config is required by one). Both are optional at runtime.
+require it; Cloth Config is required by one). Both are optional at runtime: without them the file
+`config/tetherline.json` is the way to change settings. Every value is clamped on load, so a hand-edited file
+cannot break the game. Changes take effect on save, without a restart: values in the per-frame uniform block apply
+at once, values baked into meshes (droop, pole colours, draw distance) re-mesh the cells in range.
 
 | Group | Settings |
 | --- | --- |
-| Tethers | Link distance, links per pole, draw distance |
-| Look | Tether colour, anchor colour, ribbon width, droop |
-| Waves | On/off, speed, spacing, depth |
-| Spool | On/off, corner, offset, size; ribbon to the player on/off |
-| Light | Poles cast light, pole brightness, anchor brightness |
+| Tethers | Link distance (8 to 48, default 16), links per pole (1 to 8, default 4), draw distance (64 to 512, default 256), click a pole to remove it |
+| Look | Tether colour, anchor colour, ribbon width (0.04 to 0.30 block, default 0.10), droop (0 to 8%, default 5%) |
+| Waves | On/off, speed (0.5 to 16 blocks/s, default 3), spacing (4 to 40 blocks, default 10), depth (5 to 80%, default 30%) |
+| On screen | Spool on/off, corner, offsets, size (50 to 300%); ribbon to the player on/off; hint when looking at a pole; inventory button |
+| Light | Poles cast light, pole brightness (default 8), anchor brightness (default 12) |
+
+Changing the link distance affects new poles only. The wave pattern does not jump when speed or spacing change:
+its phase is advanced frame by frame.
 
 ## 12. Toolchain and layout
 
@@ -318,8 +337,9 @@ require it; Cloth Config is required by one). Both are optional at runtime.
 - Compile-only against Mod Menu 22.0.0-rc.3, YACL 3.9.12+26.4 and the LambDynamicLights API 4.14.1+26.4.
 - **Packages:** `core` is the tether model (poles, links, the connection rule, path distances) with no Minecraft
   imports, unit-tested with JUnit (`./gradlew test`); `io` is the NBT format and the files; `render` is the
-  drawing; `client` is the tether set of the current dimension, keys, the command, the connection check and the
-  spool; `dev` is the self-test scaffolding; `compat` the optional integrations.
+  drawing; `client` is the tether set of the current dimension, keys, the command, the connection check, the
+  spool and which poles are lit; `dev` is the self-test scaffolding; `compat` the optional integrations (Mod Menu,
+  YACL, LambDynamicLights), each in the one class that touches it.
 - **Source sets:** still one. It is split into `main` (what client and server share) and `client` when the server
   side is built (step 7).
 - **Testing in the game:** `tools/launch_test.py` starts 26.4 in a throwaway game folder beside a copy of the real
@@ -336,8 +356,11 @@ require it; Cloth Config is required by one). Both are optional at runtime.
 4. Playable client: keys, placing and removing, cell meshes driven by the model, the spool, the ribbon to the
    player, saving per world. **Done**, checked by the scripted `play` and `play-verify` self-tests on Vulkan. Not
    yet done by hand or at all: real key presses, a multiplayer server, OpenGL with the model-driven meshes.
-5. Settings screen.
-6. Pole light.
+5. Settings screen. **Done**; every option was set through the screen's own save path and seen to take effect,
+   but nobody has used it with a mouse yet.
+6. Pole light. **Done**, seen at night with LambDynamicLights in its "fancy" mode only.
+6a. Aidan's interaction round: hint when looking at a pole, `J` or a click removes it, inventory button for an
+   anchor.
 7. Server side.
 8. Install into `instances/fabric-26.4/mods` (with Aidan's go-ahead), add the mod to the client doc, and remove
    Footsteps Trail once Aidan is happy with it.
