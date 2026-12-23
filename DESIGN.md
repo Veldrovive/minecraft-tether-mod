@@ -1,7 +1,7 @@
 # Tetherline: design
 
 Status: decisions from Aidan folded in on 2026-12-23. Built so far: an empty skeleton that loads in Fabric 26.4;
-the drawing (step 2) and the model (step 3).
+the drawing, the model and a playable client (steps 2 to 4).
 
 A Fabric mod for Minecraft Java 26.4. You press a key to drop a tether pole; poles that can see each other join with
 a bright, drooping, glowing ribbon, so the ribbons show the path you took. Some poles are **anchors** (the "special
@@ -39,11 +39,16 @@ Controlling's search and Amecs' modifier keys work on them.
 
 **Position.** A pole stands in the block column you are in: x and z snap to the centre of the block, y is your feet.
 In the air or swimming it drops to the first floor within 4 blocks below; with no floor it floats where you are.
-Placing within 1 block of an existing pole does nothing.
+Placing where a pole already stands does nothing, with a short message above the hotbar.
 
 **The pole.** Drawn geometry, not a block and not a model with legs: a flat-coloured dark post 1 block tall with a
-wider dark head and a bright cyan band, after Astroneer's tether. Ribbons attach at the head. An anchor is taller
-with a gold band. The shape can be iterated later without touching anything else.
+wider dark head and a bright cyan band, after Astroneer's tether. Ribbons attach at the middle of the band, 0.86
+block up, on poles and anchors alike: the line-of-sight test and the drawn ribbon then always agree, and switching
+a pole to an anchor changes no link. An anchor has a gold band and, above the head, a short mast with a gold tip.
+The shape can be iterated later without touching anything else.
+
+**Looking at a pole** (for `K` and `U`) is a ray from the eye against the pole's box, slightly widened, within 6
+blocks and not through walls. Poles are not blocks or entities, so the game's own targeting does not see them.
 
 **Bulk removal.** A client-side command: `/tetherline clear <radius>` and `/tetherline clear all` (this dimension),
 confirmed by repeating the command within 10 seconds. On a server with the mod, clearing is the server's decision
@@ -110,9 +115,9 @@ it toward the anchor.
   shader clock (`GameTime`) is not used: it follows the server's tick count, wraps every 20 minutes and jumps when
   a server lags. The phase is wrapped in double precision on the CPU, so the motion stays smooth for any speed and
   spacing. The waves keep moving while the game is paused.
-- **Where `d` peaks inside a link** (between two anchors, or on a link that is on no shortest path) the mesh must
-  use `min(dA + s, dB + length - s)` at each vertex, so the bands part there and run to both sides. A group with
-  no anchor has steady ribbons. Both are done when the meshes are driven by the model (step 4).
+- **Where `d` peaks inside a link** (between two anchors, or on a link that is on no shortest path) the mesh uses
+  `min(dA + s, dB + length - s)` at each vertex, so the bands part there and run to both sides. A group with no
+  anchor has steady ribbons (a negative `d` in the vertex tells the shader).
 
 ## 5. The spool
 
@@ -122,16 +127,19 @@ view in first person. It is registered through Fabric API's HUD element registry
 
 | State | When | What the spool shows |
 | --- | --- | --- |
-| Connected | A pole passes the connection rule | Thread wound on the spool in proportion to the line left (`1 - distance / L`); cyan, blending to red over the last quarter |
+| Connected | A pole passes the connection rule | Thread wound on the spool in proportion to the line left (`1 - distance / L`); cyan, red once a quarter or less is left |
 | Blocked | Poles are in range but none is in line of sight | The thread that range would give, in red, with a vertical bar (a wall) across the spool |
-| Snapped | The connection was just lost by distance | An empty red spool for 2 seconds |
+| Snapped | The connection was just lost by distance (not by removing the pole) | An empty red spool for 2 seconds |
 | Hidden | No pole in range | Nothing |
 
-The connection is re-evaluated a few times a second and when you have moved, never per frame: nearest poles first,
-at most 8 rays.
+The connection is re-evaluated every 5 ticks and at once after a tether is placed, switched or removed, never per
+frame: nearest poles first, at most 8 rays. The spool's logic is a small state machine without Minecraft classes,
+unit-tested; the drawing is rectangles on whole screen pixels, about the size of a hotbar slot, crisp at GUI
+scales 1 to 4.
 
 A ribbon is also drawn from the connected pole to the player's waist, as in Astroneer (visible in third person and
-when you look back). It carries no information of its own and can be switched off.
+when you look down or back). It carries no information of its own and will be switchable in the settings. Its
+waves continue from the pole's path distance.
 
 ## 6. How it is drawn
 
@@ -145,7 +153,14 @@ cells within 256 blocks of the camera, are built at most 8 per frame, nearest fi
 view frustum by their bounding box. This needs the lower-level path (the mod's own `RenderPipeline`
 and buffers, drawn on the level's `RenderPass` from Fabric API's `LevelRenderEvents`), the same family of calls
 Litematica and Chest Tracker use in Aidan's mod set. The simpler path (`submitCustomGeometry`, which Footsteps Trail
-uses) rebuilds all geometry on the CPU every frame and is kept only for the one ribbon to the player.
+uses) rebuilds all geometry on the CPU every frame and is not used. The one ribbon that moves every frame, the one
+to the player, has its own small reusable buffer and one extra draw with the same pipeline.
+
+**Driven by the model.** The renderer listens to the tether set and marks stale only the cells a change touches:
+the pole's own cell and, because a link is meshed in the cell of its lower-id pole, the cells of its neighbours.
+Stale cells in range are rebuilt at most 8 per frame, nearest first, and a cell's old mesh is drawn until its
+replacement exists. Building a cell reads positions, flags, distances and links straight from the set; nothing
+per pole is kept outside it.
 
 **The ribbon** looks like a glowing cylinder and costs like a flat strip:
 
@@ -198,8 +213,11 @@ Ribbons are depth-tested: rock hides them. Seeing the trail through walls is not
   compound per pole: positions as steps from the previous pole, links as "how many poles back", ids as runs. A
   trail is then nearly the same few numbers repeated, which compresses to a few bytes a pole. Path distances are
   not stored; they are recomputed on load. The same encoding is used by the server side and on the wire.
-- **Writing:** shortly after the last change and on leaving the world, off the render thread, to a temporary file
-  that is then renamed, with the previous file kept as `.bak`.
+- **Writing:** 2 seconds after the last change and on leaving the dimension or the game, on a thread of its own
+  that handles files one at a time and in order, to a temporary file that is then renamed, with the previous file
+  kept as `.bak`. Quitting waits for the last save. A failed save is logged, not shown to the player.
+- **Path distances after a removal** are recomputed on that same thread from a snapshot and applied on the game
+  thread if the set has not changed meanwhile.
 - **A file that cannot be read** (damaged, or written by a newer version) is moved aside as `.unreadable`, never
   overwritten; the backup is used instead, or an empty set.
 
@@ -279,7 +297,8 @@ require it; Cloth Config is required by one). Both are optional at runtime.
 - Compile-only against Mod Menu 22.0.0-rc.3, YACL 3.9.12+26.4 and the LambDynamicLights API 4.14.1+26.4.
 - **Packages:** `core` is the tether model (poles, links, the connection rule, path distances) with no Minecraft
   imports, unit-tested with JUnit (`./gradlew test`); `io` is the NBT format and the files; `render` is the
-  drawing; `dev` is the self-test scaffolding; `compat` the optional integrations.
+  drawing; `client` is the tether set of the current dimension, keys, the command, the connection check and the
+  spool; `dev` is the self-test scaffolding; `compat` the optional integrations.
 - **Source sets:** still one. It is split into `main` (what client and server share) and `client` when the server
   side is built (step 7).
 - **Testing in the game:** `tools/launch_test.py` starts 26.4 in a throwaway game folder beside a copy of the real
@@ -294,7 +313,8 @@ require it; Cloth Config is required by one). Both are optional at runtime.
    tethers, with screenshots for Aidan and a frame-time benchmark. **Done.**
 3. The model: poles, links, the connection rule, path distances, files; unit-tested. **Done.**
 4. Playable client: keys, placing and removing, cell meshes driven by the model, the spool, the ribbon to the
-   player, saving per world.
+   player, saving per world. **Done**, checked by the scripted `play` and `play-verify` self-tests on Vulkan. Not
+   yet done by hand or at all: real key presses, a multiplayer server, OpenGL with the model-driven meshes.
 5. Settings screen.
 6. Pole light.
 7. Server side.
