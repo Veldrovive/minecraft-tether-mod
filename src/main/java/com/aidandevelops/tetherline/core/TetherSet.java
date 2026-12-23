@@ -29,8 +29,11 @@ public final class TetherSet {
 	public static final int NO_POLE = -1;
 	/** The distance of a pole with no path to an anchor. */
 	public static final double UNREACHABLE = Double.POSITIVE_INFINITY;
-	/** Ribbons attach this far above a pole's base, in blocks, on anchors too. */
-	public static final double HEAD_HEIGHT = 1.0;
+	/**
+	 * Ribbons attach this far above a pole's base, in blocks, on anchors too: the middle of the drawn pole's bright band.
+	 * Lines of sight and link lengths are measured between these points.
+	 */
+	public static final double HEAD_HEIGHT = 0.86;
 
 	private static final byte REMOVED = 0;
 	private static final byte PLAIN = 1;
@@ -150,7 +153,7 @@ public final class TetherSet {
 		for (int i = 0; i < chosen.size(); i++) {
 			int neighbour = chosen.getInt(i);
 			links.link(slot, neighbour);
-			distance[slot] = Math.min(distance[slot], distance[neighbour] + length(slot, neighbour));
+			distance[slot] = Math.min(distance[slot], distance[neighbour] + lengthOfSlots(slot, neighbour));
 		}
 		IntOpenHashSet lowered = new IntOpenHashSet();
 		lowerFrom(slot, lowered);
@@ -201,7 +204,7 @@ public final class TetherSet {
 			int neighbour = links.target(edge);
 			listener.linkRemoved(Math.min(id, ids[neighbour]), Math.max(id, ids[neighbour]));
 			// Exact, because a distance is stored as the very sum that is computed here.
-			if (distance[slot] != UNREACHABLE && distance[neighbour] == distance[slot] + length(slot, neighbour)) {
+			if (distance[slot] != UNREACHABLE && distance[neighbour] == distance[slot] + lengthOfSlots(slot, neighbour)) {
 				distancesStale = true;
 			}
 		}
@@ -416,7 +419,7 @@ public final class TetherSet {
 				x[slot] + 0.5, y[slot] / 16.0 + HEAD_HEIGHT, z[slot] + 0.5);
 	}
 
-	private double length(int a, int b) {
+	private double lengthOfSlots(int a, int b) {
 		return PathDistances.length(x, y, z, a, b);
 	}
 
@@ -448,9 +451,18 @@ public final class TetherSet {
 		return distance[slotOf(id)];
 	}
 
+	/** Blocks between the heads of two poles, which is what a link between them adds to a path distance. */
+	public double length(int a, int b) {
+		return lengthOfSlots(slotOf(a), slotOf(b));
+	}
+
 	/** The {@link TetherCell} a pole is in, and with it the links to poles with higher ids. */
 	public long cellOf(int id) {
 		return cellOfSlot(slotOf(id));
+	}
+
+	public boolean hasPoles(long cell) {
+		return grid.first(cell) != PoleGrid.END;
 	}
 
 	/** Visits every cell that holds a pole. */

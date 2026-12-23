@@ -74,8 +74,8 @@ class PlacingTest {
 		pole(set, 4, 0);
 		int farButVisible = pole(set, -10, 0);
 		Placement placement = set.place(0, 8, 0, false, TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> {
-			assertArrayEquals(new double[] {0.5, 1.5, 0.5}, new double[] {ax, ay, az});
-			assertEquals(1.0, by);
+			assertArrayEquals(new double[] {0.5, 0.5 + TetherSet.HEAD_HEIGHT, 0.5}, new double[] {ax, ay, az});
+			assertEquals(TetherSet.HEAD_HEIGHT, by);
 			return wallAt(3).clear(ax, ay, az, bx, by, bz);
 		});
 		assertEquals(IntList.of(farButVisible), linkedTo(placement));

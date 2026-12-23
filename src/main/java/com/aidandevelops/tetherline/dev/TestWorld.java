@@ -39,20 +39,22 @@ final class TestWorld {
 	}
 
 	/** Height of the first free block, or {@code fallback} where the client has no chunk. */
-	static double groundY(Level level, double x, double z, double fallback) {
-		int blockX = (int) Math.floor(x);
-		int blockZ = (int) Math.floor(z);
-		if (!level.hasChunk(blockX >> 4, blockZ >> 4)) {
+	static double groundY(Level level, int blockX, int blockZ, double fallback) {
+		if (!hasChunkAt(level, blockX, blockZ)) {
 			return fallback;
 		}
 		return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, blockX, blockZ);
 	}
 
 	/** Whether the ground at a height from {@link #groundY} is loaded, dry and not under a tree. */
-	static boolean isOpenGround(Level level, double x, double y, double z) {
-		BlockPos pos = BlockPos.containing(x, y, z);
-		return level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-				&& level.getFluidState(pos.below()).isEmpty()
-				&& level.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ()) == pos.getY();
+	static boolean isOpenGround(Level level, int blockX, double y, int blockZ) {
+		return hasChunkAt(level, blockX, blockZ)
+				&& level.getFluidState(BlockPos.containing(blockX, y - 1.0, blockZ)).isEmpty()
+				&& level.getHeight(Heightmap.Types.MOTION_BLOCKING, blockX, blockZ) == Math.floor(y);
+	}
+
+	/** Asks the chunk source, because {@code ClientLevel.hasChunk} is true everywhere. */
+	private static boolean hasChunkAt(Level level, int blockX, int blockZ) {
+		return level.getChunkSource().hasChunk(blockX >> 4, blockZ >> 4);
 	}
 }

@@ -11,6 +11,8 @@ public final class TetherStyle {
 	public static final double MAX_SAG = 0.5;
 	public static final double BLOCKS_PER_SEGMENT = 1.5;
 	public static final int MIN_SEGMENTS = 4;
+	/** Bounds the buffer of the ribbon to the player, which a teleport can make very long for a moment. */
+	public static final int MAX_SEGMENTS = 64;
 
 	/** Blocks per second, toward the anchor. */
 	public static final double WAVE_SPEED = 3.0;

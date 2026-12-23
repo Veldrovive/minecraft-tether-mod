@@ -34,7 +34,9 @@ void main() {
         discard;
     }
 
-    float brightness = 1.0 - WaveDepth * wave_pulse(fract(pathDistance / WaveSpacing + WavePhase));
+    // Negative where no anchor can be reached: a steady ribbon.
+    float dimming = pathDistance < 0.0 ? 0.0 : wave_pulse(fract(pathDistance / WaveSpacing + WavePhase));
+    float brightness = 1.0 - WaveDepth * dimming;
     // The white core goes out faster than the colour: a dimmed white would turn grey instead of deep blue.
     float core = (1.0 - smoothstep(0.0, CORE_RADIUS, fromCentre)) * brightness * brightness;
     vec3 glow = mix(RibbonColor, vec3(1.0), core * CORE_WHITENESS);

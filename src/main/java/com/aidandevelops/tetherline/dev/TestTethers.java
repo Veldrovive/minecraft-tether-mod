@@ -1,18 +1,16 @@
 package com.aidandevelops.tetherline.dev;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
 
-import com.aidandevelops.tetherline.render.CellContents;
-import com.aidandevelops.tetherline.render.Link;
-import com.aidandevelops.tetherline.render.Pole;
-import com.aidandevelops.tetherline.render.TetherRenderer;
+import com.aidandevelops.tetherline.core.Placement;
+import com.aidandevelops.tetherline.core.SightTest;
+import com.aidandevelops.tetherline.core.TetherRules;
+import com.aidandevelops.tetherline.core.TetherSet;
 
-/** Hard-coded poles and links for the self-tests, sorted into the renderer's cells. */
+/** Laid-out poles for the self-tests, on the ground and linked as if nothing stood in the way. */
 final class TestTethers {
 	/** Bends of the look test's chain: step length and heading relative to the view, in degrees. */
 	private static final double[][] CHAIN_STEPS = {
@@ -20,38 +18,57 @@ final class TestTethers {
 	};
 	private static final double[][] BRANCH_STEPS = {{9, -75}, {11, -40}, {8, -10}};
 	private static final int BRANCH_START = 2;
+	/** Blocks around the player that are searched for open ground. */
+	private static final int SEARCH_RADIUS = 160;
+	private static final int SEARCH_STEP = 16;
 	private static final double UNSUITABLE_GROUND_PENALTY = 10.0;
 
-	final Map<Long, CellContents> cells = new HashMap<>();
-	final List<Pole> poles = new ArrayList<>();
+	private static final SightTest ALWAYS_CLEAR = (ax, ay, az, bx, by, bz) -> true;
+
+	final TetherSet set = new TetherSet();
+	/** Ids in the order of placing. */
+	final IntList poles = new IntArrayList();
 	private final Level level;
-	private double roughness;
 	private final double fallbackY;
+	private double roughness;
 
 	TestTethers(Level level, double fallbackY) {
 		this.level = level;
 		this.fallbackY = fallbackY;
 	}
 
-	void show() {
-		cells.forEach(TetherRenderer.get()::setCell);
+	/** Tries the chain at many places around the player and keeps the one on the flattest, driest ground. */
+	static TestTethers chainOnOpenGround(Minecraft client) {
+		TestTethers best = null;
+		for (int x = -SEARCH_RADIUS; x <= SEARCH_RADIUS; x += SEARCH_STEP) {
+			for (int z = -SEARCH_RADIUS; z <= SEARCH_RADIUS; z += SEARCH_STEP) {
+				for (int heading = 0; heading < 360; heading += 45) {
+					TestTethers chain = new TestTethers(client.level, client.player.getY());
+					chain.addChain(client.player.getX() + x, client.player.getZ() + z, heading);
+					if (best == null || chain.roughness < best.roughness) {
+						best = chain;
+					}
+				}
+			}
+		}
+		return best;
 	}
 
 	/** A winding chain that leads away from an anchor at the given place, with a short branch. */
-	void addChain(double x, double z, double headingDegrees) {
-		Pole anchor = addPole(x, z, true);
-		addSteps(anchor, 0.0, headingDegrees, CHAIN_STEPS);
-
-		double distance = 0.0;
-		for (int i = 1; i <= BRANCH_START; i++) {
-			distance += new Link(poles.get(i - 1), poles.get(i), 0.0, 0.0).length();
-		}
-		addSteps(poles.get(BRANCH_START), distance, headingDegrees, BRANCH_STEPS);
+	private void addChain(double x, double z, double headingDegrees) {
+		int anchor = addPole(x, z, true);
+		addSteps(anchor, headingDegrees, CHAIN_STEPS);
+		addSteps(poles.getInt(BRANCH_START), headingDegrees, BRANCH_STEPS);
 	}
 
-	/** How unsuitable the ground is for looking at the tethers: the climbs, plus a penalty for water and trees. */
-	double roughness() {
-		return roughness;
+	private void addSteps(int start, double headingDegrees, double[][] steps) {
+		int previous = start;
+		for (double[] step : steps) {
+			double heading = Math.toRadians(headingDegrees + step[1]);
+			int pole = addPole(x(previous) - Math.sin(heading) * step[0], z(previous) + Math.cos(heading) * step[0], false);
+			roughness += Math.abs(y(pole) - y(previous));
+			previous = pole;
+		}
 	}
 
 	/** Parallel chains that fill a square around the given place, each with an anchor at one end. */
@@ -60,52 +77,37 @@ final class TestTethers {
 		int polesPerRow = Math.ceilDiv(count, rows);
 		for (int row = 0; row < rows; row++) {
 			double z = centreZ + (row - rows / 2.0) * rowSpacing;
-			Pole previous = null;
-			double distance = 0.0;
 			for (int i = 0; i < polesPerRow; i++) {
-				Pole pole = addPole(centreX + (i - polesPerRow / 2.0) * poleSpacing, z, i == 0);
-				if (previous != null) {
-					distance = addLink(previous, pole, distance);
-				}
-				previous = pole;
+				addPole(centreX + (i - polesPerRow / 2.0) * poleSpacing, z, i == 0);
 			}
 		}
 	}
 
-	private void addSteps(Pole start, double startDistance, double headingDegrees, double[][] steps) {
-		Pole previous = start;
-		double distance = startDistance;
-		for (double[] step : steps) {
-			double heading = Math.toRadians(headingDegrees + step[1]);
-			Pole pole = addPole(previous.x() - Math.sin(heading) * step[0], previous.z() + Math.cos(heading) * step[0],
-					false);
-			distance = addLink(previous, pole, distance);
-			previous = pole;
-		}
-	}
-
-	private Pole addPole(double x, double z, boolean anchor) {
-		double blockX = Math.floor(x) + 0.5;
-		double blockZ = Math.floor(z) + 0.5;
-		Pole pole = new Pole(blockX, TestWorld.groundY(level, blockX, blockZ, fallbackY), blockZ, anchor);
-		if (!TestWorld.isOpenGround(level, pole.x(), pole.y(), pole.z())) {
+	/** Places a pole on the ground, or gives the one that is already there. */
+	private int addPole(double x, double z, boolean anchor) {
+		int blockX = (int) Math.floor(x);
+		int blockZ = (int) Math.floor(z);
+		double y = TestWorld.groundY(level, blockX, blockZ, fallbackY);
+		if (!TestWorld.isOpenGround(level, blockX, y, blockZ)) {
 			roughness += UNSUITABLE_GROUND_PENALTY;
 		}
-		poles.add(pole);
-		cellOf(pole).poles().add(pole);
-		return pole;
+		int id = switch (set.place(blockX, (int) Math.round(y * 16.0), blockZ, anchor, TetherRules.DEFAULT, ALWAYS_CLEAR)) {
+			case Placement.Placed placed -> placed.id();
+			case Placement.TooClose tooClose -> tooClose.nearestId();
+		};
+		poles.add(id);
+		return id;
 	}
 
-	/** Links a pole to the next one away from the anchor; returns that one's distance to the anchor. */
-	private double addLink(Pole from, Pole to, double fromDistance) {
-		roughness += Math.abs(to.y() - from.y());
-		double toDistance = fromDistance + new Link(from, to, 0.0, 0.0).length();
-		cellOf(from).links().add(new Link(from, to, fromDistance, toDistance));
-		return toDistance;
+	double x(int id) {
+		return set.blockX(id) + 0.5;
 	}
 
-	private CellContents cellOf(Pole pole) {
-		return cells.computeIfAbsent(CellContents.keyAt(pole.x(), pole.y(), pole.z()),
-				key -> new CellContents(new ArrayList<>(), new ArrayList<>()));
+	double y(int id) {
+		return set.ySixteenths(id) / 16.0;
+	}
+
+	double z(int id) {
+		return set.blockZ(id) + 0.5;
 	}
 }

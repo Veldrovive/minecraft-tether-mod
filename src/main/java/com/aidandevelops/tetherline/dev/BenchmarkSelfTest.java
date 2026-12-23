@@ -11,7 +11,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
 import com.aidandevelops.tetherline.TetherlineClient;
-import com.aidandevelops.tetherline.render.CellContents;
 import com.aidandevelops.tetherline.render.CellGeometry;
 import com.aidandevelops.tetherline.render.TetherRenderer;
 
@@ -53,6 +52,7 @@ final class BenchmarkSelfTest implements ClientTickEvents.EndTick {
 		}
 	}
 
+	private final TetherRenderer renderer;
 	private int ticks;
 	private Case[] cases;
 	private int frame;
@@ -62,7 +62,8 @@ final class BenchmarkSelfTest implements ClientTickEvents.EndTick {
 	private TimerQuery gpuTimer;
 	private boolean gpuTimerRunning;
 
-	BenchmarkSelfTest() {
+	BenchmarkSelfTest(TetherRenderer renderer) {
+		this.renderer = renderer;
 		Identifier before = Identifier.fromNamespaceAndPath(TetherlineClient.MOD_ID, "benchmark_before");
 		Identifier after = Identifier.fromNamespaceAndPath(TetherlineClient.MOD_ID, "benchmark_after");
 		LevelRenderEvents.BEFORE_RENDER_PASS.addPhaseOrdering(before, Event.DEFAULT_PHASE);
@@ -140,14 +141,13 @@ final class BenchmarkSelfTest implements ClientTickEvents.EndTick {
 		int frameInTurn = frame % FRAMES_PER_TURN;
 		Case current = cases[turn % cases.length];
 		if (frameInTurn == 0) {
-			TetherRenderer.get().clear();
-			current.tethers.show();
+			renderer.show(current.tethers.set);
 		} else if (frameInTurn >= WARM_UP_FRAMES) {
 			int sample = turn / cases.length * FRAMES_PER_ROUND + frameInTurn - WARM_UP_FRAMES;
 			current.frameNanos[sample] = now - lastFrameEnd;
 			current.ownNanos[sample] = ownNanos;
 			current.gpuNanos[sample] = gpuTimer.get();
-			current.stats = TetherRenderer.get().stats();
+			current.stats = renderer.stats();
 		}
 		lastFrameEnd = System.nanoTime();
 		frame++;
@@ -156,7 +156,7 @@ final class BenchmarkSelfTest implements ClientTickEvents.EndTick {
 	private static void report(Case measured, Case baseline) {
 		TetherlineClient.LOGGER.info(String.format(Locale.ROOT,
 				"Benchmark %s: %d poles, frame %s, %s; main pass on the GPU %s, %s; Tetherline's own CPU time %s; %s",
-				measured.name, measured.tethers.poles.size(), summary(measured.frameNanos),
+				measured.name, measured.tethers.set.poleCount(), summary(measured.frameNanos),
 				difference(measured.frameNanos, baseline.frameNanos), summary(measured.gpuNanos),
 				difference(measured.gpuNanos, baseline.gpuNanos), summary(measured.ownNanos),
 				measured.stats));
@@ -183,13 +183,13 @@ final class BenchmarkSelfTest implements ClientTickEvents.EndTick {
 
 	/** The renderer only builds cells in range; this is what the whole dimension would cost. */
 	private static void reportFullBuild(Case measured) {
+		int[] cells = {0};
 		long start = System.nanoTime();
-		for (var cell : measured.tethers.cells.entrySet()) {
-			long key = cell.getKey();
-			CellContents contents = cell.getValue();
-			CellGeometry.build(key, contents).close();
-		}
+		measured.tethers.set.forEachCell(cell -> {
+			CellGeometry.build(measured.tethers.set, cell).close();
+			cells[0]++;
+		});
 		TetherlineClient.LOGGER.info("Benchmark {}: building the geometry of all {} cells took {} ms", measured.name,
-				measured.tethers.cells.size(), (System.nanoTime() - start) / 1_000_000);
+				cells[0], (System.nanoTime() - start) / 1_000_000);
 	}
 }

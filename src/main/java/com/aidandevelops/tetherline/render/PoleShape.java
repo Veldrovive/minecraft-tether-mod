@@ -2,70 +2,70 @@ package com.aidandevelops.tetherline.render;
 
 import java.nio.ByteBuffer;
 
+import com.aidandevelops.tetherline.core.TetherSet;
+
 /** The boxes a pole is made of, and how they are written as position-and-colour quads. */
-final class PoleShape {
+public final class PoleShape {
 	/** Position (3 floats) and colour (4 bytes). */
 	static final int VERTEX_BYTES = 16;
-	static final double MAX_RADIUS = 0.22;
+	public static final double MAX_RADIUS = 0.22;
 
 	private static final int FACES_PER_BOX = 6;
-	private static final int VERTICES_PER_FACE = 4;
-	private static final double ANCHOR_EXTRA_HEIGHT = 0.6;
-	private static final double POST_TOP = 0.74;
-	private static final double BAND_BOTTOM = 0.79;
-	private static final double BAND_TOP = 0.93;
+	private static final double BAND_BOTTOM = TetherSet.HEAD_HEIGHT - 0.07;
+	private static final double BAND_TOP = TetherSet.HEAD_HEIGHT + 0.07;
+	private static final double POST_TOP = BAND_BOTTOM - 0.05;
+	private static final double HEAD_TOP = BAND_TOP + 0.07;
+	private static final double MAST_TOP = HEAD_TOP + 0.45;
+	private static final double TIP_TOP = MAST_TOP + 0.15;
 
-	/**
-	 * Heights are for an ordinary pole. An anchor's post is longer and carries the rest higher.
-	 *
-	 * @param glowing the same brightness on every side, as if it gave off light
-	 */
-	private record Box(double bottom, double top, double radius, int color, int anchorColor, boolean glowing) {
-		static Box dark(double bottom, double top, double radius, int color) {
-			return new Box(bottom, top, radius, color, color, false);
-		}
+	/** @param glowing the same brightness on every side, as if it gave off light */
+	private record Box(double bottom, double top, double radius, int color, boolean glowing) {
 	}
 
-	private static final Box POST = Box.dark(0.0, POST_TOP, 0.06, TetherStyle.POST_COLOR);
-	private static final Box[] HEAD = {
-			Box.dark(POST_TOP, BAND_BOTTOM, MAX_RADIUS, TetherStyle.HEAD_COLOR),
-			new Box(BAND_BOTTOM, BAND_TOP, 0.14, TetherStyle.BAND_COLOR, TetherStyle.ANCHOR_BAND_COLOR, true),
-			Box.dark(BAND_TOP, 1.0, 0.16, TetherStyle.HEAD_COLOR),
-	};
+	private static final Box POST = new Box(0.0, POST_TOP, 0.06, TetherStyle.POST_COLOR, false);
+	private static final Box PLATE = new Box(POST_TOP, BAND_BOTTOM, MAX_RADIUS, TetherStyle.HEAD_COLOR, false);
+	private static final Box CAP = new Box(BAND_TOP, HEAD_TOP, 0.16, TetherStyle.HEAD_COLOR, false);
 
-	static final int VERTICES = (1 + HEAD.length) * FACES_PER_BOX * VERTICES_PER_FACE;
+	private static final Box[] POLE = {POST, PLATE, band(TetherStyle.BAND_COLOR), CAP};
+	/** The same pole with a gold band and a mast on top, so ribbons attach at the same height. */
+	private static final Box[] ANCHOR = {
+			POST, PLATE, band(TetherStyle.ANCHOR_BAND_COLOR), CAP,
+			new Box(HEAD_TOP, MAST_TOP, 0.04, TetherStyle.POST_COLOR, false),
+			new Box(MAST_TOP, TIP_TOP, 0.08, TetherStyle.ANCHOR_BAND_COLOR, true),
+	};
 
 	private PoleShape() {
 	}
 
-	static double headHeight(boolean anchor) {
-		return (BAND_BOTTOM + BAND_TOP) / 2.0 + extraHeight(anchor);
+	private static Box band(int color) {
+		return new Box(BAND_BOTTOM, BAND_TOP, 0.14, color, true);
 	}
 
-	static double height(boolean anchor) {
-		return 1.0 + extraHeight(anchor);
+	private static Box[] boxes(boolean anchor) {
+		return anchor ? ANCHOR : POLE;
 	}
 
-	private static double extraHeight(boolean anchor) {
-		return anchor ? ANCHOR_EXTRA_HEIGHT : 0.0;
+	static int vertices(boolean anchor) {
+		return boxes(anchor).length * FACES_PER_BOX * CellGeometry.VERTICES_PER_QUAD;
+	}
+
+	public static double height(boolean anchor) {
+		return anchor ? TIP_TOP : HEAD_TOP;
 	}
 
 	/** Writes a pole whose foot is at the given position, relative to the mesh's origin. */
 	static void write(ByteBuffer out, double x, double y, double z, boolean anchor) {
-		double extra = extraHeight(anchor);
-		writeBox(out, x, y, z, POST.bottom, POST.top + extra, POST, anchor);
-		for (Box box : HEAD) {
-			writeBox(out, x, y, z, box.bottom + extra, box.top + extra, box, anchor);
+		for (Box box : boxes(anchor)) {
+			writeBox(out, x, y, z, box);
 		}
 	}
 
-	private static void writeBox(ByteBuffer out, double x, double y, double z, double bottom, double top, Box box,
-			boolean anchor) {
-		int color = anchor ? box.anchorColor : box.color;
+	private static void writeBox(ByteBuffer out, double x, double y, double z, Box box) {
+		int color = box.color;
 		float x0 = (float) (x - box.radius);
 		float x1 = (float) (x + box.radius);
-		float y0 = (float) (y + bottom);
-		float y1 = (float) (y + top);
+		float y0 = (float) (y + box.bottom);
+		float y1 = (float) (y + box.top);
 		float z0 = (float) (z - box.radius);
 		float z1 = (float) (z + box.radius);
 

@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 
 import com.aidandevelops.tetherline.TetherlineClient;
-import com.aidandevelops.tetherline.render.Pole;
+import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.render.TetherRenderer;
 
 /**
@@ -18,10 +18,6 @@ final class LookSelfTest implements ClientTickEvents.EndTick {
 	private static final int TICKS_BEFORE_VIEW = 60;
 	private static final int TICKS_BETWEEN_PAIR = 20;
 	private static final int TICKS_PER_VIEW = TICKS_BEFORE_VIEW + TICKS_BETWEEN_PAIR + 1;
-
-	/** Blocks around the player that are searched for open ground. */
-	private static final int SEARCH_RADIUS = 160;
-	private static final int SEARCH_STEP = 16;
 
 	/**
 	 * A camera position relative to one pole, looking at another.
@@ -38,8 +34,13 @@ final class LookSelfTest implements ClientTickEvents.EndTick {
 			new View("along the chain at night", 0, 3, 5.0, 3.0, "midnight"),
 	};
 
+	private final TetherRenderer renderer;
 	private int ticks;
 	private TestTethers tethers;
+
+	LookSelfTest(TetherRenderer renderer) {
+		this.renderer = renderer;
+	}
 
 	@Override
 	public void onEndTick(Minecraft client) {
@@ -55,8 +56,8 @@ final class LookSelfTest implements ClientTickEvents.EndTick {
 		}
 
 		if (tethers == null) {
-			tethers = chainOnOpenGround(client);
-			tethers.show();
+			tethers = TestTethers.chainOnOpenGround(client);
+			renderer.show(tethers.set);
 		}
 		int sinceChunks = ticks - TICKS_FOR_CHUNKS;
 		int view = sinceChunks / TICKS_PER_VIEW;
@@ -73,36 +74,19 @@ final class LookSelfTest implements ClientTickEvents.EndTick {
 			moveTo(client, VIEWS[view]);
 		} else if (tick >= TICKS_BEFORE_VIEW && (tick - TICKS_BEFORE_VIEW) % TICKS_BETWEEN_PAIR == 0) {
 			TetherlineClient.LOGGER.info("Self-test: screenshot '{}' at {} ms, {}", VIEWS[view].name,
-					System.nanoTime() / 1_000_000, TetherRenderer.get().stats());
+					System.nanoTime() / 1_000_000, renderer.stats());
 			Screenshot.grab(client, false);
 		}
 	}
 
-	/** Tries the chain at many places around the player and keeps the one on the flattest, driest ground. */
-	private static TestTethers chainOnOpenGround(Minecraft client) {
-		TestTethers best = null;
-		for (int x = -SEARCH_RADIUS; x <= SEARCH_RADIUS; x += SEARCH_STEP) {
-			for (int z = -SEARCH_RADIUS; z <= SEARCH_RADIUS; z += SEARCH_STEP) {
-				for (int heading = 0; heading < 360; heading += 45) {
-					TestTethers chain = new TestTethers(client.level, client.player.getY());
-					chain.addChain(client.player.getX() + x, client.player.getZ() + z, heading);
-					if (best == null || chain.roughness() < best.roughness()) {
-						best = chain;
-					}
-				}
-			}
-		}
-		return best;
-	}
-
 	private void moveTo(Minecraft client, View view) {
-		Pole from = tethers.poles.get(view.fromPole);
-		Pole to = tethers.poles.get(view.toPole);
-		double dx = to.x() - from.x();
-		double dz = to.z() - from.z();
+		int from = tethers.poles.getInt(view.fromPole);
+		int to = tethers.poles.getInt(view.toPole);
+		double dx = tethers.x(to) - tethers.x(from);
+		double dz = tethers.z(to) - tethers.z(from);
 		double scale = view.back / Math.sqrt(dx * dx + dz * dz);
 		TestWorld.command(client, "time set " + view.time);
-		TestWorld.lookFrom(client, from.x() - dx * scale, from.y() + view.up, from.z() - dz * scale,
-				to.x(), to.headY(), to.z());
+		TestWorld.lookFrom(client, tethers.x(from) - dx * scale, tethers.y(from) + view.up,
+				tethers.z(from) - dz * scale, tethers.x(to), tethers.y(to) + TetherSet.HEAD_HEIGHT, tethers.z(to));
 	}
 }

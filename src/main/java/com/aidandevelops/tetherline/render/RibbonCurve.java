@@ -6,7 +6,8 @@ public final class RibbonCurve {
 	}
 
 	public static int segments(double length) {
-		return Math.max(TetherStyle.MIN_SEGMENTS, (int) Math.ceil(length / TetherStyle.BLOCKS_PER_SEGMENT));
+		return Math.clamp((long) Math.ceil(length / TetherStyle.BLOCKS_PER_SEGMENT), TetherStyle.MIN_SEGMENTS,
+				TetherStyle.MAX_SEGMENTS);
 	}
 
 	/** Droop at the middle of a link. */

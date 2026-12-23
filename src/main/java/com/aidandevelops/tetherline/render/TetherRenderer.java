@@ -1,6 +1,5 @@
 package com.aidandevelops.tetherline.render;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -9,43 +8,49 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import it.unimi.dsi.fastutil.ints.IntCollection;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderPassRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
+import com.aidandevelops.tetherline.core.TetherCell;
+import com.aidandevelops.tetherline.core.TetherListener;
+import com.aidandevelops.tetherline.core.TetherSet;
+
 /**
- * Draws all poles and ribbons. The world is divided into cells; each cell near the camera has a mesh on the GPU that
- * is built once, so a frame costs two draws per visible cell and nothing per tether. Render thread only.
+ * Draws a {@link TetherSet}. Each {@link TetherCell} near the camera has a mesh on the GPU that is built when
+ * something in it changes, so a frame costs two draws per visible cell and nothing per tether. Render thread only,
+ * which in the client is also the game thread that changes the set.
  */
 public final class TetherRenderer {
-	private static final TetherRenderer INSTANCE = new TetherRenderer();
-	/** Keeps the frame smooth when many cells come into range at once. */
+	/** Keeps the frame smooth when many cells come into range or change at once. */
 	private static final int MAX_MESHES_PER_FRAME = 8;
-	private static final int CELL_RANGE = Math.ceilDiv(TetherStyle.DRAW_DISTANCE, CellContents.SIZE);
+	private static final int CELL_RANGE = Math.ceilDiv(TetherStyle.DRAW_DISTANCE, TetherCell.SIZE);
+	/** When more poles than this change distance at once, finding their cells costs more than meshing all in range. */
+	private static final int MAX_CHANGES_TO_LOCATE = 2_000;
 
+	/** A cell in range that holds poles, or did when its mesh was built. */
 	private static final class Cell {
 		final long key;
-		final CellContents contents;
+		/** Stays in use while the cell is stale, until its replacement is built. */
 		CellMesh mesh;
+		boolean stale;
 
-		Cell(long key, CellContents contents) {
+		Cell(long key) {
 			this.key = key;
-			this.contents = contents;
 		}
 
 		double distanceSquared(Vec3 point) {
-			double half = CellContents.SIZE / 2.0;
-			return point.distanceToSqr(BlockPos.getX(key) * CellContents.SIZE + half,
-					BlockPos.getY(key) * CellContents.SIZE + half, BlockPos.getZ(key) * CellContents.SIZE + half);
+			double half = TetherCell.SIZE / 2.0;
+			return point.distanceToSqr(TetherCell.x(key) * TetherCell.SIZE + half,
+					TetherCell.y(key) * TetherCell.SIZE + half, TetherCell.z(key) * TetherCell.SIZE + half);
 		}
 
 		void closeMesh() {
@@ -56,65 +61,92 @@ public final class TetherRenderer {
 		}
 	}
 
+	/** Marks the cells a change touches: that of the pole, and that of each link, which is its lower pole's. */
+	private final class StaleCellMarker implements TetherListener {
+		@Override
+		public void poleAdded(int id) {
+			markStale(tethers.cellOf(id));
+		}
+
+		@Override
+		public void poleRemoved(int id) {
+			markStale(tethers.cellOf(id));
+		}
+
+		@Override
+		public void linkAdded(int lowerId, int higherId) {
+			markStale(tethers.cellOf(lowerId));
+		}
+
+		@Override
+		public void linkRemoved(int lowerId, int higherId) {
+			markStale(tethers.cellOf(lowerId));
+		}
+
+		@Override
+		public void anchorChanged(int id, boolean anchor) {
+			markStale(tethers.cellOf(id));
+		}
+
+		@Override
+		public void distancesChanged(IntCollection ids) {
+			if (ids.size() > MAX_CHANGES_TO_LOCATE) {
+				cells.forEach(TetherRenderer.this::markStale);
+				return;
+			}
+			ids.forEach(id -> {
+				markStale(tethers.cellOf(id));
+				tethers.forEachNeighbour(id, neighbour -> {
+					if (neighbour < id) {
+						markStale(tethers.cellOf(neighbour));
+					}
+				});
+			});
+		}
+	}
+
 	/**
 	 * What the renderer holds and did in the last frame.
 	 *
-	 * @param buildNanos time spent building and uploading meshes since the last {@link #clear}
+	 * @param cells cells with poles within the draw distance
+	 * @param buildNanos time spent building and uploading meshes since the last {@link #show}
 	 */
 	public record Stats(int cells, int meshedCells, int visibleCells, int drawCalls, long meshBytes, long buildNanos) {
 	}
 
-	private final Long2ObjectMap<Cell> cells = new Long2ObjectOpenHashMap<>();
-	private List<Cell> nearCells = new ArrayList<>();
-	private final ArrayDeque<Cell> cellsToMesh = new ArrayDeque<>();
+	private TetherSet tethers = new TetherSet();
+	/** The same cells twice: to look one up, and to go through them every frame without an iterator. */
+	private final Long2ObjectMap<Cell> cellsByKey = new Long2ObjectOpenHashMap<>();
+	private final List<Cell> cells = new ArrayList<>();
+	private final List<Cell> staleCells = new ArrayList<>();
 	private final List<CellMesh> visibleMeshes = new ArrayList<>();
-	private long nearCentre;
-	private boolean nearCellsStale;
+	/** The cell the camera was in when {@link #cells} was last worked out. */
+	private long centre;
+	private boolean centreKnown;
 	private FrameUniforms uniforms;
 	private int drawCalls;
 	private long buildNanos;
-
-	private TetherRenderer() {
-	}
-
-	public static TetherRenderer get() {
-		return INSTANCE;
-	}
 
 	public void register() {
 		LevelRenderEvents.BEFORE_RENDER_PASS.register(this::prepare);
 		// With the solid geometry, not the translucent: that part of the frame is the same in both of the game's
 		// transparency modes, and water and glass in front of a ribbon then blend over it.
 		LevelRenderEvents.AFTER_SOLID_FEATURES.register(this::draw);
-		ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> clear());
-		ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> client.execute(this::clear));
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> close());
 	}
 
-	/** Sets what a cell holds, replacing what it held. */
-	public void setCell(long key, CellContents contents) {
-		Cell previous = cells.put(key, new Cell(key, contents));
-		if (previous != null) {
-			previous.closeMesh();
-		}
-		nearCellsStale = true;
-	}
-
-	public void clear() {
-		for (Cell cell : nearCells) {
-			cell.closeMesh();
-		}
-		cells.clear();
-		nearCells.clear();
-		cellsToMesh.clear();
-		visibleMeshes.clear();
+	/** Draws this set from now on, and keeps up with its changes, in place of the one before. */
+	public void show(TetherSet shown) {
+		dropCells();
+		tethers = shown;
+		tethers.setListener(new StaleCellMarker());
 		buildNanos = 0;
 	}
 
 	public Stats stats() {
 		int meshed = 0;
 		long bytes = 0;
-		for (Cell cell : nearCells) {
+		for (Cell cell : cells) {
 			if (cell.mesh != null) {
 				meshed++;
 				bytes += cell.mesh.bytes();
@@ -123,8 +155,17 @@ public final class TetherRenderer {
 		return new Stats(cells.size(), meshed, visibleMeshes.size(), drawCalls, bytes, buildNanos);
 	}
 
+	private void dropCells() {
+		cells.forEach(Cell::closeMesh);
+		cells.clear();
+		cellsByKey.clear();
+		staleCells.clear();
+		visibleMeshes.clear();
+		centreKnown = false;
+	}
+
 	private void close() {
-		clear();
+		dropCells();
 		if (uniforms != null) {
 			uniforms.close();
 			uniforms = null;
@@ -133,16 +174,13 @@ public final class TetherRenderer {
 
 	private void prepare(LevelTerrainRenderContext context) {
 		visibleMeshes.clear();
-		if (cells.isEmpty()) {
-			return;
-		}
-
 		CameraRenderState camera = context.levelState().cameraRenderState;
-		long centre = CellContents.keyAt(camera.pos.x, camera.pos.y, camera.pos.z);
-		if (nearCellsStale || centre != nearCentre) {
-			findNearCells(centre, camera.pos);
+		long cameraCell = TetherCell.containing(Mth.floor(camera.pos.x), Mth.floor(camera.pos.y * 16.0),
+				Mth.floor(camera.pos.z));
+		if (!centreKnown || cameraCell != centre) {
+			moveCentre(cameraCell);
 		}
-		buildMeshes();
+		buildMeshes(camera.pos);
 		findVisibleMeshes(camera.cullFrustum);
 		if (visibleMeshes.isEmpty()) {
 			return;
@@ -154,60 +192,87 @@ public final class TetherRenderer {
 		uniforms.write(RenderSystem.getModelViewStack());
 	}
 
-	private void findNearCells(long centre, Vec3 camera) {
-		List<Cell> found = new ArrayList<>();
+	/** Lets go of the cells that are now out of range and takes in those that are new. */
+	private void moveCentre(long newCentre) {
+		centre = newCentre;
+		centreKnown = true;
+		staleCells.removeIf(cell -> !isInRange(cell.key));
+		cells.removeIf(cell -> {
+			if (isInRange(cell.key)) {
+				return false;
+			}
+			cell.closeMesh();
+			cellsByKey.remove(cell.key);
+			return true;
+		});
 		for (int x = -CELL_RANGE; x <= CELL_RANGE; x++) {
 			for (int y = -CELL_RANGE; y <= CELL_RANGE; y++) {
 				for (int z = -CELL_RANGE; z <= CELL_RANGE; z++) {
-					Cell cell = cells.get(BlockPos.offset(centre, x, y, z));
-					if (cell != null) {
-						found.add(cell);
+					long key = TetherCell.key(TetherCell.x(centre) + x, TetherCell.y(centre) + y, TetherCell.z(centre) + z);
+					if (tethers.hasPoles(key) && !cellsByKey.containsKey(key)) {
+						markStale(key);
 					}
 				}
 			}
 		}
-		found.sort(Comparator.comparingDouble(cell -> cell.distanceSquared(camera)));
-
-		for (Cell cell : nearCells) {
-			if (!isNear(cell.key, centre)) {
-				cell.closeMesh();
-			}
-		}
-		cellsToMesh.clear();
-		for (Cell cell : found) {
-			if (cell.mesh == null) {
-				cellsToMesh.add(cell);
-			}
-		}
-		nearCells = found;
-		nearCentre = centre;
-		nearCellsStale = false;
 	}
 
-	private static boolean isNear(long key, long centre) {
-		return Math.abs(BlockPos.getX(key) - BlockPos.getX(centre)) <= CELL_RANGE
-				&& Math.abs(BlockPos.getY(key) - BlockPos.getY(centre)) <= CELL_RANGE
-				&& Math.abs(BlockPos.getZ(key) - BlockPos.getZ(centre)) <= CELL_RANGE;
+	private boolean isInRange(long key) {
+		return Math.abs(TetherCell.x(key) - TetherCell.x(centre)) <= CELL_RANGE
+				&& Math.abs(TetherCell.y(key) - TetherCell.y(centre)) <= CELL_RANGE
+				&& Math.abs(TetherCell.z(key) - TetherCell.z(centre)) <= CELL_RANGE;
 	}
 
-	private void buildMeshes() {
-		if (cellsToMesh.isEmpty()) {
+	/** Has a cell's mesh rebuilt. One out of range is built when it comes into range, so nothing is noted for it. */
+	private void markStale(long key) {
+		if (!centreKnown || !isInRange(key)) {
+			return;
+		}
+		Cell cell = cellsByKey.get(key);
+		if (cell == null) {
+			cell = new Cell(key);
+			cellsByKey.put(key, cell);
+			cells.add(cell);
+		}
+		markStale(cell);
+	}
+
+	private void markStale(Cell cell) {
+		if (!cell.stale) {
+			cell.stale = true;
+			staleCells.add(cell);
+		}
+	}
+
+	private void buildMeshes(Vec3 camera) {
+		if (staleCells.isEmpty()) {
 			return;
 		}
 		long start = System.nanoTime();
-		for (int i = 0; i < MAX_MESHES_PER_FRAME && !cellsToMesh.isEmpty(); i++) {
-			Cell cell = cellsToMesh.remove();
-			try (CellGeometry geometry = CellGeometry.build(cell.key, cell.contents)) {
-				cell.mesh = new CellMesh(geometry);
-			}
-		}
+		staleCells.sort(Comparator.comparingDouble(cell -> cell.distanceSquared(camera)));
+		List<Cell> nearest = staleCells.subList(0, Math.min(MAX_MESHES_PER_FRAME, staleCells.size()));
+		nearest.forEach(this::rebuild);
+		nearest.clear();
 		buildNanos += System.nanoTime() - start;
+	}
+
+	private void rebuild(Cell cell) {
+		cell.stale = false;
+		cell.closeMesh();
+		if (!tethers.hasPoles(cell.key)) {
+			cells.remove(cell);
+			cellsByKey.remove(cell.key);
+			return;
+		}
+		try (CellGeometry geometry = CellGeometry.build(tethers, cell.key)) {
+			cell.mesh = new CellMesh(geometry);
+		}
 	}
 
 	private void findVisibleMeshes(Frustum frustum) {
 		int maxIndices = 0;
-		for (int i = 0; i < nearCells.size(); i++) {
-			CellMesh mesh = nearCells.get(i).mesh;
+		for (int i = 0; i < cells.size(); i++) {
+			CellMesh mesh = cells.get(i).mesh;
 			if (mesh != null && frustum.isVisible(mesh.bounds)) {
 				visibleMeshes.add(mesh);
 				maxIndices = Math.max(maxIndices, Math.max(mesh.ribbonIndices, mesh.poleIndices));
@@ -235,22 +300,22 @@ public final class TetherRenderer {
 		pass.setPipeline(RenderSystem.getCompiledPipeline(TetherPipelines.POLE, pass.activeSubpass()));
 		for (int i = 0; i < visibleMeshes.size(); i++) {
 			CellMesh mesh = visibleMeshes.get(i);
-			drawPart(pass, mesh, mesh.poles, mesh.poleIndices);
+			drawQuads(pass, mesh.origin, mesh.poles, mesh.poleIndices);
 		}
 		pass.setPipeline(RenderSystem.getCompiledPipeline(TetherPipelines.RIBBON, pass.activeSubpass()));
 		for (int i = 0; i < visibleMeshes.size(); i++) {
 			CellMesh mesh = visibleMeshes.get(i);
-			drawPart(pass, mesh, mesh.ribbons, mesh.ribbonIndices);
+			drawQuads(pass, mesh.origin, mesh.ribbons, mesh.ribbonIndices);
 		}
 		pass.popDebugGroup();
 	}
 
-	private void drawPart(RenderPass pass, CellMesh mesh, GpuBufferSlice vertices, int indexCount) {
+	private void drawQuads(RenderPass pass, GpuBufferSlice origin, GpuBufferSlice vertices, int indexCount) {
 		if (indexCount == 0) {
 			return;
 		}
 		pass.setVertexBuffer(TetherPipelines.VERTEX_BINDING, vertices);
-		pass.setVertexBuffer(TetherPipelines.ORIGIN_BINDING, mesh.origin);
+		pass.setVertexBuffer(TetherPipelines.ORIGIN_BINDING, origin);
 		pass.drawIndexed(indexCount, 1, 0, 0, 0);
 		drawCalls++;
 	}
