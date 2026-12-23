@@ -9,6 +9,8 @@ import net.minecraft.util.Util;
 import org.joml.Matrix4fc;
 import org.lwjgl.system.MemoryStack;
 
+import com.aidandevelops.tetherline.TetherlineConfig;
+
 /**
  * The one small buffer the mod writes per frame, the {@code TetherFrame} block of {@code frame.glsl}. The waves use
  * their own clock because the game's shader clock follows the server's tick count, which jumps when a server lags.
@@ -21,18 +23,24 @@ final class FrameUniforms implements AutoCloseable {
 	private final GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "Tetherline frame",
 			GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, BYTES);
 	private final GpuBufferSlice slice = buffer.slice();
+	private final TetherlineConfig config = TetherlineConfig.get();
+	private double wavePhase;
+	private long lastWriteNanos = Util.getNanos();
 
 	/** Must run outside a render pass. */
 	void write(Matrix4fc view) {
-		int color = TetherStyle.RIBBON_COLOR;
+		long now = Util.getNanos();
+		wavePhase = RibbonWaves.advance(wavePhase, now - lastWriteNanos, config.waveSpeed, config.waveSpacing);
+		lastWriteNanos = now;
+		int color = config.tetherColor;
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			RenderSystem.getDevice().createCommandEncoder().writeToBuffer(slice, Std140Builder.onStack(stack, BYTES)
 					.putMat4f(view)
 					.putVec3((color >> 16 & 0xFF) / 255.0F, (color >> 8 & 0xFF) / 255.0F, (color & 0xFF) / 255.0F)
-					.putFloat(TetherStyle.RIBBON_RADIUS)
-					.putFloat(RibbonWaves.phase(Util.getNanos(), TetherStyle.WAVE_SPEED, TetherStyle.WAVE_SPACING))
-					.putFloat((float) TetherStyle.WAVE_SPACING)
-					.putFloat(TetherStyle.WAVE_DEPTH)
+					.putFloat(config.ribbonWidth / 2.0F)
+					.putFloat((float) wavePhase)
+					.putFloat(config.waveSpacing)
+					.putFloat(config.waves ? config.waveDepthPercent / 100.0F : 0.0F)
 					.get());
 		}
 	}

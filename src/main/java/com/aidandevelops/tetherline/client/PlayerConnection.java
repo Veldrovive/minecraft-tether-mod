@@ -5,6 +5,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 
+import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.core.ConnectionProbe;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
@@ -12,11 +13,13 @@ import com.aidandevelops.tetherline.render.TetherRenderer;
 
 /**
  * Keeps track of which pole the player is connected to, by asking what a pole placed now would link to: a few times a
- * second, and at once when a tether was placed, switched or removed. Tells the renderer and the spool. Game thread only.
+ * second, and at once when a tether was placed, switched or removed or the settings changed. Tells the renderer and the
+ * spool. Game thread only.
  */
 public final class PlayerConnection {
 	private static final int TICKS_BETWEEN_CHECKS = 5;
 
+	private final TetherlineConfig config = TetherlineConfig.get();
 	private final TetherWorld world;
 	private final TetherRenderer renderer;
 	private final SpoolGauge spool = new SpoolGauge();
@@ -29,6 +32,7 @@ public final class PlayerConnection {
 	public PlayerConnection(TetherWorld world, TetherRenderer renderer) {
 		this.world = world;
 		this.renderer = renderer;
+		config.onChange(() -> ticksSinceCheck = TICKS_BETWEEN_CHECKS);
 	}
 
 	public SpoolGauge spool() {
@@ -60,12 +64,13 @@ public final class PlayerConnection {
 		boolean lastPoleStands = probe != null && tethers.contains(probe.poleId());
 		BlockSight sight = new BlockSight(player.level());
 		PolePosition position = sight.polePosition(player);
-		probe = tethers.probe(position.blockX(), position.ySixteenths(), position.blockZ(), TetherRules.DEFAULT, sight);
+		TetherRules rules = config.rules();
+		probe = tethers.probe(position.blockX(), position.ySixteenths(), position.blockZ(), rules, sight);
 		checkedVersion = tethers.version();
 		ticksSinceCheck = 0;
 
-		spool.update(probe, TetherRules.DEFAULT.linkDistance(), lastPoleStands, Util.getMillis());
-		if (probe.state() == ConnectionProbe.State.CONNECTED) {
+		spool.update(probe, rules.linkDistance(), lastPoleStands, Util.getMillis());
+		if (probe.state() == ConnectionProbe.State.CONNECTED && config.ribbonToPlayer) {
 			renderer.connectPlayer(probe.poleId());
 		} else {
 			renderer.disconnectPlayer();

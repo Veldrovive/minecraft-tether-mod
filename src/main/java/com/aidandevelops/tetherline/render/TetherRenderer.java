@@ -21,6 +21,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.core.TetherCell;
 import com.aidandevelops.tetherline.core.TetherListener;
 import com.aidandevelops.tetherline.core.TetherSet;
@@ -33,7 +34,6 @@ import com.aidandevelops.tetherline.core.TetherSet;
 public final class TetherRenderer {
 	/** Keeps the frame smooth when many cells come into range or change at once. */
 	private static final int MAX_MESHES_PER_FRAME = 8;
-	private static final int CELL_RANGE = Math.ceilDiv(TetherStyle.DRAW_DISTANCE, TetherCell.SIZE);
 	/** When more poles than this change distance at once, finding their cells costs more than meshing all in range. */
 	private static final int MAX_CHANGES_TO_LOCATE = 2_000;
 
@@ -115,6 +115,7 @@ public final class TetherRenderer {
 	public record Stats(int cells, int meshedCells, int visibleCells, int drawCalls, long meshBytes, long buildNanos) {
 	}
 
+	private final TetherlineConfig config = TetherlineConfig.get();
 	private TetherSet tethers = new TetherSet();
 	/** The same cells twice: to look one up, and to go through them every frame without an iterator. */
 	private final Long2ObjectMap<Cell> cellsByKey = new Long2ObjectOpenHashMap<>();
@@ -124,6 +125,8 @@ public final class TetherRenderer {
 	/** The cell the camera was in when {@link #cells} was last worked out. */
 	private long centre;
 	private boolean centreKnown;
+	/** How many cells away from the camera's, in every direction, are drawn. */
+	private int cellRange = rangeInCells();
 	/** Made when first needed, because there is no GPU device yet when mods load. */
 	private @Nullable FrameUniforms uniforms;
 	private @Nullable PlayerRibbon playerRibbon;
@@ -136,6 +139,21 @@ public final class TetherRenderer {
 		// transparency modes, and water and glass in front of a ribbon then blend over it.
 		LevelRenderEvents.AFTER_SOLID_FEATURES.register(this::draw);
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> close());
+		config.onChange(this::applySettings);
+	}
+
+	private int rangeInCells() {
+		return Math.ceilDiv(config.drawDistance, TetherCell.SIZE);
+	}
+
+	/**
+	 * Works out anew which cells are in range and has all of them meshed again, because colours and droop are in the
+	 * meshes. The old meshes are drawn until then, so nothing flickers. All else is read from the settings every frame.
+	 */
+	private void applySettings() {
+		cellRange = rangeInCells();
+		centreKnown = false;
+		cells.forEach(this::markStale);
 	}
 
 	/** Draws this set from now on, and keeps up with its changes, in place of the one before. */
@@ -234,9 +252,9 @@ public final class TetherRenderer {
 			cellsByKey.remove(cell.key);
 			return true;
 		});
-		for (int x = -CELL_RANGE; x <= CELL_RANGE; x++) {
-			for (int y = -CELL_RANGE; y <= CELL_RANGE; y++) {
-				for (int z = -CELL_RANGE; z <= CELL_RANGE; z++) {
+		for (int x = -cellRange; x <= cellRange; x++) {
+			for (int y = -cellRange; y <= cellRange; y++) {
+				for (int z = -cellRange; z <= cellRange; z++) {
 					long key = TetherCell.key(TetherCell.x(centre) + x, TetherCell.y(centre) + y, TetherCell.z(centre) + z);
 					if (tethers.hasPoles(key) && !cellsByKey.containsKey(key)) {
 						markStale(key);
@@ -247,9 +265,9 @@ public final class TetherRenderer {
 	}
 
 	private boolean isInRange(long key) {
-		return Math.abs(TetherCell.x(key) - TetherCell.x(centre)) <= CELL_RANGE
-				&& Math.abs(TetherCell.y(key) - TetherCell.y(centre)) <= CELL_RANGE
-				&& Math.abs(TetherCell.z(key) - TetherCell.z(centre)) <= CELL_RANGE;
+		return Math.abs(TetherCell.x(key) - TetherCell.x(centre)) <= cellRange
+				&& Math.abs(TetherCell.y(key) - TetherCell.y(centre)) <= cellRange
+				&& Math.abs(TetherCell.z(key) - TetherCell.z(centre)) <= cellRange;
 	}
 
 	/** Has a cell's mesh rebuilt. One out of range is built when it comes into range, so nothing is noted for it. */
@@ -293,7 +311,7 @@ public final class TetherRenderer {
 			cellsByKey.remove(cell.key);
 			return;
 		}
-		try (CellGeometry geometry = CellGeometry.build(tethers, cell.key)) {
+		try (CellGeometry geometry = CellGeometry.build(tethers, cell.key, config)) {
 			cell.mesh = new CellMesh(geometry);
 		}
 	}

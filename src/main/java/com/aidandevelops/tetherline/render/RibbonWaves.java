@@ -16,12 +16,16 @@ public final class RibbonWaves {
 	}
 
 	/**
-	 * How far the pattern has moved toward the anchor, as a fraction of the spacing. Wrapping here, in double
-	 * precision, keeps the motion smooth however long the game has been running and whatever the speed and spacing.
+	 * Moves the pattern on. Its phase is how far it has come toward the anchor, as a fraction of the spacing. Going on
+	 * from the phase before, rather than from a clock, keeps it from jumping when the speed or the spacing changes;
+	 * wrapping it here, in double precision, keeps the motion smooth however long the game has been running.
+	 *
+	 * @param nanos the time since the phase before
+	 * @return from 0 up to but not including 1
 	 */
-	public static float phase(long nanos, double speed, double spacing) {
-		double cycles = nanos / NANOS_PER_SECOND * speed / spacing;
-		return (float) (cycles - Math.floor(cycles));
+	public static double advance(double phase, long nanos, double speed, double spacing) {
+		double moved = phase + nanos / NANOS_PER_SECOND * speed / spacing;
+		return moved - Math.floor(moved);
 	}
 
 	/**

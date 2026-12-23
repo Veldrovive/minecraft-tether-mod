@@ -35,6 +35,7 @@ public final class SpoolHud implements HudElement {
 	private static final int MAX_THREAD = 5;
 	private static final int WALL_RADIUS = 1;
 
+	private final TetherlineConfig config = TetherlineConfig.get();
 	private final SpoolGauge gauge;
 
 	private SpoolHud(SpoolGauge gauge) {
@@ -50,16 +51,15 @@ public final class SpoolHud implements HudElement {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		SpoolGauge.State state = gauge.state(Util.getMillis());
-		if (state == SpoolGauge.State.HIDDEN) {
+		if (state == SpoolGauge.State.HIDDEN || !config.showSpool) {
 			return;
 		}
-		TetherlineConfig config = TetherlineConfig.get();
 		int guiScale = Minecraft.getInstance().getWindow().getGuiScale();
 		int unit = Math.max(1, Math.round(guiScale * config.spoolScale));
-		int offsetX = config.spoolOffsetX * guiScale;
-		int offsetY = config.spoolOffsetY * guiScale;
-		int left = config.spoolCorner.right ? graphics.guiWidth() * guiScale - offsetX - WIDTH * unit : offsetX;
-		int top = config.spoolCorner.bottom ? graphics.guiHeight() * guiScale - offsetY - HEIGHT * unit : offsetY;
+		int left = position(config.spoolCorner.right, config.spoolOffsetX * guiScale, WIDTH * unit,
+				graphics.guiWidth() * guiScale);
+		int top = position(config.spoolCorner.bottom, config.spoolOffsetY * guiScale, HEIGHT * unit,
+				graphics.guiHeight() * guiScale);
 
 		graphics.pose().pushMatrix();
 		graphics.pose().scale(1.0F / guiScale);
@@ -72,6 +72,13 @@ public final class SpoolHud implements HudElement {
 			drawWall(graphics, unit);
 		}
 		graphics.pose().popMatrix();
+	}
+
+	/** Where the drawing starts on one axis. A large offset on a small screen still leaves all of it visible. */
+	private static int position(boolean fromFarEdge, int offset, int size, int screenSize) {
+		int room = Math.max(0, screenSize - size);
+		int kept = Math.min(offset, room);
+		return fromFarEdge ? room - kept : kept;
 	}
 
 	private static void drawSpool(GuiGraphicsExtractor graphics, int unit, boolean red) {
@@ -95,7 +102,7 @@ public final class SpoolHud implements HudElement {
 		int thread = (int) Math.round((MIN_THREAD + (MAX_THREAD - MIN_THREAD) * gauge.lineLeft()) * unit);
 		int left = (WIDTH / 2 - CORE_RADIUS) * unit - thread;
 		int right = (WIDTH / 2 + CORE_RADIUS) * unit + thread;
-		int color = ARGB.opaque(gauge.isWarning() ? TetherStyle.WARNING_COLOR : TetherStyle.RIBBON_COLOR);
+		int color = ARGB.opaque(gauge.isWarning() ? TetherStyle.WARNING_COLOR : config.tetherColor);
 		int shadow = ARGB.scaleRGB(color, 0.65F);
 		for (int winding = 0; winding < WINDINGS; winding++) {
 			int top = (THREAD_TOP + winding * WINDING_HEIGHT) * unit;

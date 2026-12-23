@@ -10,9 +10,9 @@ public final class RibbonCurve {
 				TetherStyle.MAX_SEGMENTS);
 	}
 
-	/** Droop at the middle of a link. */
-	public static double sag(double length) {
-		return Math.min(length * TetherStyle.SAG_RATIO, TetherStyle.MAX_SAG);
+	/** Droop at the middle of a link, in blocks. */
+	public static double sag(double length, int droopPercent) {
+		return Math.min(length, TetherStyle.MAX_DROOPING_LENGTH) * droopPercent / 100.0;
 	}
 
 	/** Height relative to the straight line, at {@code t} from 0 to 1 along the link. */

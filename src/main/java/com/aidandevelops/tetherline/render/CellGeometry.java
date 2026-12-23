@@ -2,9 +2,11 @@ package com.aidandevelops.tetherline.render;
 
 import java.nio.ByteBuffer;
 
+import net.minecraft.util.ARGB;
 import net.minecraft.world.phys.AABB;
 import org.lwjgl.system.MemoryUtil;
 
+import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.core.TetherCell;
 import com.aidandevelops.tetherline.core.TetherSet;
 
@@ -30,8 +32,8 @@ public final class CellGeometry implements AutoCloseable {
 	}
 
 	/** Reads a cell's poles and links straight from the set. The cell must hold at least one pole. */
-	public static CellGeometry build(TetherSet set, long cell) {
-		Builder builder = new Builder(set, cell);
+	public static CellGeometry build(TetherSet set, long cell, TetherlineConfig config) {
+		Builder builder = new Builder(set, cell, config);
 		set.forEachLinkIn(cell, builder::countLink);
 		set.forEachPoleIn(cell, builder::countPole);
 		builder.allocate();
@@ -41,7 +43,13 @@ public final class CellGeometry implements AutoCloseable {
 	}
 
 	private static final class Builder {
+		/** The width is not in the mesh and can change without a new one, so the bounds allow for the greatest. */
+		private static final double MAX_RIBBON_RADIUS = TetherlineConfig.RIBBON_WIDTH.max() / 2.0;
+
 		private final TetherSet set;
+		private final int droopPercent;
+		private final int bandColor;
+		private final int anchorColor;
 		private final int originX;
 		private final int originY;
 		private final int originZ;
@@ -57,8 +65,11 @@ public final class CellGeometry implements AutoCloseable {
 		private double maxY = Double.NEGATIVE_INFINITY;
 		private double maxZ = Double.NEGATIVE_INFINITY;
 
-		Builder(TetherSet set, long cell) {
+		Builder(TetherSet set, long cell, TetherlineConfig config) {
 			this.set = set;
+			droopPercent = config.droopPercent;
+			bandColor = ARGB.srgbLerp(TetherStyle.BAND_WHITENESS, config.tetherColor, 0xFFFFFF);
+			anchorColor = config.anchorColor;
 			originX = TetherCell.x(cell) * TetherCell.SIZE;
 			originY = TetherCell.y(cell) * TetherCell.SIZE;
 			originZ = TetherCell.z(cell) * TetherCell.SIZE;
@@ -85,14 +96,16 @@ public final class CellGeometry implements AutoCloseable {
 			double toX = x(higherId);
 			double toY = y(higherId) + TetherSet.HEAD_HEIGHT;
 			double toZ = z(higherId);
-			RibbonShape.write(data, fromX, fromY, fromZ, set.distance(lowerId), toX, toY, toZ, set.distance(higherId));
-			include(fromX, fromY - TetherStyle.MAX_SAG, fromY, fromZ, TetherStyle.RIBBON_RADIUS);
-			include(toX, toY - TetherStyle.MAX_SAG, toY, toZ, TetherStyle.RIBBON_RADIUS);
+			RibbonShape.write(data, fromX, fromY, fromZ, set.distance(lowerId), toX, toY, toZ, set.distance(higherId),
+					droopPercent);
+			double sag = RibbonCurve.sag(set.length(lowerId, higherId), droopPercent);
+			include(fromX, fromY - sag, fromY, fromZ, MAX_RIBBON_RADIUS);
+			include(toX, toY - sag, toY, toZ, MAX_RIBBON_RADIUS);
 		}
 
 		void addPole(int id) {
 			boolean anchor = set.isAnchor(id);
-			PoleShape.write(data, x(id), y(id), z(id), anchor);
+			PoleShape.write(data, x(id), y(id), z(id), anchor, anchor ? anchorColor : bandColor);
 			include(x(id), y(id), y(id) + PoleShape.height(anchor), z(id), PoleShape.MAX_RADIUS);
 		}
 

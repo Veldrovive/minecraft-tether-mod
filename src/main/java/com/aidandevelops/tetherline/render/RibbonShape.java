@@ -22,14 +22,15 @@ final class RibbonShape {
 	 *
 	 * @param fromDistance path distance at the first point, or {@code UNREACHABLE}
 	 * @param toDistance path distance at the second point, or {@code UNREACHABLE}
+	 * @param droopPercent as in the settings
 	 */
 	static void write(ByteBuffer out, double fromX, double fromY, double fromZ, double fromDistance,
-			double toX, double toY, double toZ, double toDistance) {
+			double toX, double toY, double toZ, double toDistance, int droopPercent) {
 		double dx = toX - fromX;
 		double dy = toY - fromY;
 		double dz = toZ - fromZ;
 		double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
-		double sag = RibbonCurve.sag(length);
+		double sag = RibbonCurve.sag(length, droopPercent);
 		int segments = RibbonCurve.segments(length);
 		// Both quads at a joint use the tangent of the curve there, so the strip has no gaps when it bends.
 		for (int corner = 0; corner < segments * CellGeometry.VERTICES_PER_QUAD; corner++) {

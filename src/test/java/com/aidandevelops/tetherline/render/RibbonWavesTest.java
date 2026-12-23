@@ -9,6 +9,8 @@ import com.aidandevelops.tetherline.core.TetherSet;
 
 class RibbonWavesTest {
 	private static final double UNREACHABLE = TetherSet.UNREACHABLE;
+	private static final long SECOND = 1_000_000_000L;
+	private static final long FRAME = 16_000_000L;
 
 	@Test
 	void distanceRunsFromEndToEndOnAShortestPath() {
@@ -44,20 +46,35 @@ class RibbonWavesTest {
 
 	@Test
 	void phaseIsAFractionThatMovesAtTheGivenSpeed() {
-		assertEquals(0.0F, RibbonWaves.phase(0, 3, 10));
-		assertEquals(0.3F, RibbonWaves.phase(1_000_000_000L, 3, 10), 1e-6F);
-		assertEquals(0.2F, RibbonWaves.phase(4_000_000_000L, 3, 10), 1e-6F);
+		assertEquals(0.3, RibbonWaves.advance(0, SECOND, 3, 10), 1e-9);
+		assertEquals(0.2, RibbonWaves.advance(0, 4 * SECOND, 3, 10), 1e-9);
+		assertEquals(0.1, RibbonWaves.advance(0.8, SECOND, 3, 10), 1e-9);
 	}
 
 	@Test
-	void phaseStaysSmoothAfterMonths() {
-		long months = 10_000_000L * 1_000_000_000L;
-		float before = RibbonWaves.phase(months, 3, 10);
-		float after = RibbonWaves.phase(months + 16_000_000L, 3, 10);
-		assertTrue(before >= 0 && before < 1);
-		assertEquals(0.0048, (after - before + 1) % 1, 1e-5);
-		// The nanosecond clock may be negative.
-		float negative = RibbonWaves.phase(-1_000_000_000L, 3, 10);
-		assertEquals(0.7F, negative, 1e-6F);
+	void changingSpeedOrSpacingDoesNotMakeThePatternJump() {
+		double phase = 0;
+		double moved = 0;
+		for (int frame = 0; frame < 3_000; frame++) {
+			double speed = frame < 1_000 ? 3 : 16;
+			double spacing = frame < 2_000 ? 10 : 4;
+			double next = RibbonWaves.advance(phase, FRAME, speed, spacing);
+			double step = (next - phase + 1) % 1;
+			assertEquals(FRAME / 1.0e9 * speed / spacing, step, 1e-9);
+			moved += step;
+			phase = next;
+		}
+		assertEquals(16 * (0.3 + 1.6 + 4), moved, 1e-6);
+	}
+
+	@Test
+	void phaseStaysSmoothForDays() {
+		double phase = 0;
+		int frames = 20_000_100;
+		for (int frame = 0; frame < frames; frame++) {
+			phase = RibbonWaves.advance(phase, FRAME, 3, 10);
+		}
+		assertTrue(phase >= 0 && phase < 1);
+		assertEquals(frames * 0.0048 % 1, phase, 1e-6);
 	}
 }

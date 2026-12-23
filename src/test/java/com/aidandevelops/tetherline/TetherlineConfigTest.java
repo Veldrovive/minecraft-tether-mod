@@ -1,0 +1,179 @@
+package com.aidandevelops.tetherline;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import com.aidandevelops.tetherline.TetherlineConfig.Corner;
+import com.aidandevelops.tetherline.core.TetherRules;
+
+class TetherlineConfigTest {
+	@TempDir
+	private Path folder;
+	private Path file;
+
+	@BeforeEach
+	void resolveFile() {
+		file = folder.resolve("config/tetherline.json");
+	}
+
+	private TetherlineConfig read(String json) throws IOException {
+		Files.createDirectories(file.getParent());
+		Files.writeString(file, json);
+		return TetherlineConfig.read(file);
+	}
+
+	/** Goes through all settings, so that none that is added later is forgotten. */
+	private static void assertSameSettings(TetherlineConfig expected, TetherlineConfig actual) {
+		try {
+			for (Field field : TetherlineConfig.class.getFields()) {
+				if (!Modifier.isStatic(field.getModifiers())) {
+					assertEquals(field.get(expected), field.get(actual), field.getName());
+				}
+			}
+		} catch (IllegalAccessException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	@Test
+	void whatIsWrittenIsReadBack() {
+		TetherlineConfig config = new TetherlineConfig();
+		config.linkDistance = 32;
+		config.linksPerPole = 2;
+		config.drawDistance = 128;
+		config.tetherColor = 0x00000A;
+		config.anchorColor = 0xFF00FF;
+		config.ribbonWidth = 0.22F;
+		config.droopPercent = 0;
+		config.waves = false;
+		config.waveSpeed = 0.5F;
+		config.waveSpacing = 40;
+		config.waveDepthPercent = 80;
+		config.showSpool = false;
+		config.spoolCorner = Corner.TOP_LEFT;
+		config.spoolOffsetX = 200;
+		config.spoolOffsetY = 0;
+		config.spoolScale = 2.25F;
+		config.ribbonToPlayer = false;
+		config.polesCastLight = false;
+		config.poleBrightness = 1;
+		config.anchorBrightness = 15;
+		config.write(file);
+		assertSameSettings(config, TetherlineConfig.read(file));
+	}
+
+	@Test
+	void coloursAreWrittenTheWayPeopleWriteThem() throws IOException {
+		new TetherlineConfig().write(file);
+		assertTrue(Files.readString(file).contains("\"tetherColor\": \"#28D7FF\""));
+		assertEquals(0xABCDEF, read("{\"tetherColor\": \"#abcdef\"}").tetherColor);
+	}
+
+	@Test
+	void defaultsAreWithinTheirRanges() throws IOException {
+		new TetherlineConfig().write(file);
+		assertSameSettings(new TetherlineConfig(), TetherlineConfig.read(file));
+	}
+
+	@Test
+	void missingSettingsHaveTheirDefaults() throws IOException {
+		TetherlineConfig expected = new TetherlineConfig();
+		expected.linkDistance = 20;
+		assertSameSettings(expected, read("{\"linkDistance\": 20, \"unknownSetting\": 1}"));
+	}
+
+	@Test
+	void withoutAUsableFileThereAreTheDefaults() throws IOException {
+		assertSameSettings(new TetherlineConfig(), TetherlineConfig.read(file));
+		for (String broken : new String[] {"", "null", "[]", "{", "gibberish", "{\"linkDistance\": \"far\"}",
+				"{\"linkDistance\": 99999999999}", "{\"tetherColor\": \"blue\"}", "{\"tetherColor\": {}}"}) {
+			assertSameSettings(new TetherlineConfig(), read(broken));
+		}
+	}
+
+	@Test
+	void nullsAndUnknownNamesAreDefaults() throws IOException {
+		assertSameSettings(new TetherlineConfig(), read("""
+				{"linkDistance": null, "tetherColor": null, "ribbonWidth": null, "waves": null, "spoolCorner": "MIDDLE"}
+				"""));
+		assertEquals(Corner.BOTTOM_RIGHT, read("{\"spoolCorner\": null}").spoolCorner);
+	}
+
+	@Test
+	void valuesAreBroughtIntoRange() throws IOException {
+		TetherlineConfig low = read("""
+				{"linkDistance": -5, "linksPerPole": 0, "drawDistance": 0, "ribbonWidth": 0,
+				"droopPercent": -1, "waveSpeed": -3, "waveSpacing": 0, "waveDepthPercent": 0, "spoolOffsetX": -1,
+				"spoolOffsetY": -1, "spoolScale": 0, "poleBrightness": 0, "anchorBrightness": -15}
+				""");
+		assertEquals(8, low.linkDistance);
+		assertEquals(1, low.linksPerPole);
+		assertEquals(64, low.drawDistance);
+		assertEquals(0.04F, low.ribbonWidth);
+		assertEquals(0, low.droopPercent);
+		assertEquals(0.5F, low.waveSpeed);
+		assertEquals(4, low.waveSpacing);
+		assertEquals(5, low.waveDepthPercent);
+		assertEquals(0, low.spoolOffsetX);
+		assertEquals(0, low.spoolOffsetY);
+		assertEquals(0.5F, low.spoolScale);
+		assertEquals(1, low.poleBrightness);
+		assertEquals(1, low.anchorBrightness);
+
+		TetherlineConfig high = read("""
+				{"linkDistance": 1000, "linksPerPole": 1000, "drawDistance": 100000, "ribbonWidth": 9, "droopPercent": 100,
+				"waveSpeed": 1000, "waveSpacing": 1000, "waveDepthPercent": 1000, "spoolOffsetX": 1000, "spoolOffsetY": 1000,
+				"spoolScale": 1000, "poleBrightness": 16, "anchorBrightness": 1000, "anchorColor": 305419896}
+				""");
+		assertEquals(48, high.linkDistance);
+		assertEquals(8, high.linksPerPole);
+		assertEquals(512, high.drawDistance);
+		assertEquals(0.3F, high.ribbonWidth);
+		assertEquals(8, high.droopPercent);
+		assertEquals(16, high.waveSpeed);
+		assertEquals(40, high.waveSpacing);
+		assertEquals(80, high.waveDepthPercent);
+		assertEquals(200, high.spoolOffsetX);
+		assertEquals(200, high.spoolOffsetY);
+		assertEquals(3, high.spoolScale);
+		assertEquals(15, high.poleBrightness);
+		assertEquals(15, high.anchorBrightness);
+		assertEquals(0x345678, high.anchorColor);
+	}
+
+	@Test
+	void numbersThatAreNoneAreDefaults() throws IOException {
+		assertSameSettings(new TetherlineConfig(),
+				read("{\"ribbonWidth\": NaN, \"waveSpeed\": Infinity, \"spoolScale\": -Infinity}"));
+	}
+
+	@Test
+	void rulesComeFromTheSettings() {
+		TetherlineConfig config = new TetherlineConfig();
+		assertEquals(TetherRules.DEFAULT, config.rules());
+		config.linkDistance = 48;
+		config.linksPerPole = 8;
+		TetherRules rules = config.rules();
+		assertEquals(48, rules.linkDistance());
+		assertEquals(8, rules.maxLinksPerPole());
+		assertEquals(TetherRules.DEFAULT.minSpacing(), rules.minSpacing());
+		assertTrue(rules.sightTests() >= rules.maxLinksPerPole());
+	}
+
+	@Test
+	void nothingIsLeftBesideTheFile() throws IOException {
+		new TetherlineConfig().write(file);
+		assertFalse(Files.exists(file.resolveSibling("tetherline.json.tmp")));
+	}
+}

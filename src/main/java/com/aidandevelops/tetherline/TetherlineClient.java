@@ -22,8 +22,7 @@ public final class TetherlineClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
-		TetherlineConfig config = TetherlineConfig.get();
-		LOGGER.info("Tetherline loaded (poles cast light: {})", config.polesCastLight);
+		LOGGER.info("Tetherline loaded");
 		TetherRenderer renderer = new TetherRenderer();
 		renderer.register();
 		TetherWorld world = new TetherWorld(renderer);

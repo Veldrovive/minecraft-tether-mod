@@ -1,13 +1,17 @@
 package com.aidandevelops.tetherline.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+
+import com.aidandevelops.tetherline.TetherlineConfig;
+import com.aidandevelops.tetherline.core.TetherSet;
 
 class RibbonCurveTest {
 	@Test
 	void droopsMostInTheMiddleAndNotAtTheEnds() {
-		double sag = RibbonCurve.sag(8);
+		double sag = RibbonCurve.sag(8, 5);
 		assertEquals(0.4, sag, 1e-9);
 		assertEquals(0, RibbonCurve.offset(sag, 0), 0);
 		assertEquals(0, RibbonCurve.offset(sag, 1), 0);
@@ -17,7 +21,17 @@ class RibbonCurveTest {
 
 	@Test
 	void droopIsLimited() {
-		assertEquals(TetherStyle.MAX_SAG, RibbonCurve.sag(48));
+		assertEquals(0.5, RibbonCurve.sag(10, 5), 1e-9);
+		assertEquals(0.5, RibbonCurve.sag(48, 5), 1e-9);
+		assertEquals(0, RibbonCurve.sag(48, 0), 0);
+	}
+
+	@Test
+	void theDeepestDroopStaysOffLevelGround() {
+		int deepest = (int) TetherlineConfig.DROOP_PERCENT.max();
+		double widest = TetherlineConfig.RIBBON_WIDTH.max();
+		assertTrue(RibbonCurve.sag(48, deepest) < TetherSet.HEAD_HEIGHT);
+		assertTrue(RibbonCurve.sag(48, new TetherlineConfig().droopPercent) + widest / 2 < TetherSet.HEAD_HEIGHT);
 	}
 
 	@Test

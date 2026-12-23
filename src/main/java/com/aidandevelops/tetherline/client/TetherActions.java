@@ -5,8 +5,8 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 
+import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.core.Placement;
-import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 
 /** What the keys do. A refusal is explained above the hotbar. Game thread only. */
@@ -65,7 +65,7 @@ public final class TetherActions {
 		BlockSight sight = new BlockSight(player.level());
 		PolePosition position = sight.polePosition(player);
 		Placement placement = tethers.place(position.blockX(), position.ySixteenths(), position.blockZ(), anchor,
-				TetherRules.DEFAULT, sight);
+				TetherlineConfig.get().rules(), sight);
 		if (placement instanceof Placement.TooClose) {
 			player.sendOverlayMessage(Component.translatable("tetherline.message.too_close"));
 		}

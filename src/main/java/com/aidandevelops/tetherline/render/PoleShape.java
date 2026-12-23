@@ -19,27 +19,34 @@ public final class PoleShape {
 	/** Well below the eyes of someone who has just placed it where they stand. */
 	private static final double TIP_TOP = MAST_TOP + 0.12;
 
-	/** @param glowing the same brightness on every side, as if it gave off light */
+	/**
+	 * @param color not used if glowing
+	 * @param glowing the same brightness on every side, as if it gave off light, in the colour from the settings
+	 */
 	private record Box(double bottom, double top, double radius, int color, boolean glowing) {
+		Box(double bottom, double top, double radius, int color) {
+			this(bottom, top, radius, color, false);
+		}
+
+		static Box glowing(double bottom, double top, double radius) {
+			return new Box(bottom, top, radius, 0, true);
+		}
 	}
 
-	private static final Box POST = new Box(0.0, POST_TOP, 0.06, TetherStyle.POST_COLOR, false);
-	private static final Box PLATE = new Box(POST_TOP, BAND_BOTTOM, MAX_RADIUS, TetherStyle.HEAD_COLOR, false);
-	private static final Box CAP = new Box(BAND_TOP, HEAD_TOP, 0.16, TetherStyle.HEAD_COLOR, false);
+	private static final Box POST = new Box(0.0, POST_TOP, 0.06, TetherStyle.POST_COLOR);
+	private static final Box PLATE = new Box(POST_TOP, BAND_BOTTOM, MAX_RADIUS, TetherStyle.HEAD_COLOR);
+	private static final Box BAND = Box.glowing(BAND_BOTTOM, BAND_TOP, 0.14);
+	private static final Box CAP = new Box(BAND_TOP, HEAD_TOP, 0.16, TetherStyle.HEAD_COLOR);
 
-	private static final Box[] POLE = {POST, PLATE, band(TetherStyle.BAND_COLOR), CAP};
-	/** The same pole with a gold band and a mast on top, so ribbons attach at the same height. */
+	private static final Box[] POLE = {POST, PLATE, BAND, CAP};
+	/** The same pole with a mast on top, so ribbons attach at the same height. */
 	private static final Box[] ANCHOR = {
-			POST, PLATE, band(TetherStyle.ANCHOR_BAND_COLOR), CAP,
-			new Box(HEAD_TOP, MAST_TOP, 0.04, TetherStyle.POST_COLOR, false),
-			new Box(MAST_TOP, TIP_TOP, 0.08, TetherStyle.ANCHOR_BAND_COLOR, true),
+			POST, PLATE, BAND, CAP,
+			new Box(HEAD_TOP, MAST_TOP, 0.04, TetherStyle.POST_COLOR),
+			Box.glowing(MAST_TOP, TIP_TOP, 0.08),
 	};
 
 	private PoleShape() {
-	}
-
-	private static Box band(int color) {
-		return new Box(BAND_BOTTOM, BAND_TOP, 0.14, color, true);
 	}
 
 	private static Box[] boxes(boolean anchor) {
@@ -54,15 +61,18 @@ public final class PoleShape {
 		return anchor ? TIP_TOP : HEAD_TOP;
 	}
 
-	/** Writes a pole whose foot is at the given position, relative to the mesh's origin. */
-	static void write(ByteBuffer out, double x, double y, double z, boolean anchor) {
+	/**
+	 * Writes a pole whose foot is at the given position, relative to the mesh's origin.
+	 *
+	 * @param glowColor of the band, and of an anchor's tip
+	 */
+	static void write(ByteBuffer out, double x, double y, double z, boolean anchor, int glowColor) {
 		for (Box box : boxes(anchor)) {
-			writeBox(out, x, y, z, box);
+			writeBox(out, x, y, z, box, box.glowing ? glowColor : box.color);
 		}
 	}
 
-	private static void writeBox(ByteBuffer out, double x, double y, double z, Box box) {
-		int color = box.color;
+	private static void writeBox(ByteBuffer out, double x, double y, double z, Box box, int color) {
 		float x0 = (float) (x - box.radius);
 		float x1 = (float) (x + box.radius);
 		float y0 = (float) (y + box.bottom);

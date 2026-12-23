@@ -10,6 +10,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import org.lwjgl.system.MemoryStack;
 
+import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.core.TetherSet;
 
 /**
@@ -69,7 +70,8 @@ final class PlayerRibbon implements AutoCloseable {
 			data.putInt(originX).putInt(originY).putInt(originZ);
 			// Only the way through the pole leads to an anchor.
 			RibbonShape.write(data, headX - originX, headY - originY, headZ - originZ, pathDistance,
-					waistX - originX, waistY - originY, waistZ - originZ, TetherSet.UNREACHABLE);
+					waistX - originX, waistY - originY, waistZ - originZ, TetherSet.UNREACHABLE,
+					TetherlineConfig.get().droopPercent);
 			indices = CellMesh.indices((data.position() - VERTICES_START) / RibbonShape.VERTEX_BYTES);
 			RenderSystem.getDevice().createCommandEncoder().writeToBuffer(whole, data.flip());
 		}
