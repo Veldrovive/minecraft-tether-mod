@@ -1,0 +1,46 @@
+package com.aidandevelops.tetherline.client;
+
+import net.minecraft.core.SectionPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+
+import com.aidandevelops.tetherline.core.SightTest;
+
+/**
+ * What stands in the way in a level: what blocks movement does, so grass, torches and water do not. Where a chunk is
+ * not loaded nothing is known to be clear, so a line that may pass through one is not.
+ */
+record BlockSight(Level level) implements SightTest {
+	@Override
+	public boolean clear(double ax, double ay, double az, double bx, double by, double bz) {
+		return isLoaded(ax, az, bx, bz)
+				&& clip(new Vec3(ax, ay, az), new Vec3(bx, by, bz)).getType() == HitResult.Type.MISS;
+	}
+
+	/** The first obstacle on a line, or a miss at its end. */
+	HitResult clip(Vec3 from, Vec3 to) {
+		// Without an entity, so that the answer depends on the blocks only.
+		return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
+				CollisionContext.empty()));
+	}
+
+	/** Asks the chunk source, because {@code ClientLevel.hasChunk} is true everywhere. */
+	private boolean isLoaded(double ax, double az, double bx, double bz) {
+		for (int x = chunk(Math.min(ax, bx)); x <= chunk(Math.max(ax, bx)); x++) {
+			for (int z = chunk(Math.min(az, bz)); z <= chunk(Math.max(az, bz)); z++) {
+				if (!level.getChunkSource().hasChunk(x, z)) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	private static int chunk(double coordinate) {
+		return SectionPos.blockToSectionCoord(Mth.floor(coordinate));
+	}
+}
