@@ -62,9 +62,14 @@ between them passes through no block.**
   line: the droop is only how it is drawn (section 6).
 - **When a pole is placed** it links to the nearest poles that pass the rule, up to 4 of them (adjustable 1 to 8).
   The cap keeps a dense cluster from turning into a hairball and bounds the work per pole.
+- **At most 8 sight tests** per placement or connection check, on the 8 nearest poles within `L`, nearest first.
+  This bounds the rays in a dense cluster, and because placing and the connection check test the same poles in the
+  same order they cannot disagree.
 - **The player's connection uses the same rule,** tested against the head of the pole that would be placed if you
   pressed the key now. So "the spool shows a connection" and "a pole placed now will link" are the same fact, which
   is the intuitive behaviour Aidan asked for.
+- **Spacing.** A pole is refused only where one already stands (another base nearer than 1 block); the next block
+  over is allowed.
 - Links are decided at placement and stored. They are not re-tested when the world changes: wall off a tunnel and
   the ribbon stays until a pole is removed. Changing `L` later affects new poles only.
 - Dimensions are separate; nothing links through a portal (put an anchor at the portal).
@@ -159,10 +164,15 @@ Ribbons are depth-tested: rock hides them. Seeing the trail through walls is not
   config-screen library.
 - **Tethers:** `tetherline/<world>/<dimension>.dat` in the game folder: `<world>` is `singleplayer/<save folder>`
   or `multiplayer/<server address>`. One set per entry in the multiplayer list (an entry is known by its address).
-- **Format:** compressed NBT, the game's own format: poles (id, position, anchor flag) and links (pairs of ids).
-  The same encoding is used by the server side and on the wire.
+  Characters a file system refuses are percent-encoded (`minecraft%3Aoverworld.dat`), so two names never collide.
+- **Format:** compressed NBT, the game's own format, with a format number. A few arrays for the whole set, not a
+  compound per pole: positions as steps from the previous pole, links as "how many poles back", ids as runs. A
+  trail is then nearly the same few numbers repeated, which compresses to a few bytes a pole. Path distances are
+  not stored; they are recomputed on load. The same encoding is used by the server side and on the wire.
 - **Writing:** shortly after the last change and on leaving the world, off the render thread, to a temporary file
-  that is then renamed, with the previous file kept as a backup.
+  that is then renamed, with the previous file kept as `.bak`.
+- **A file that cannot be read** (damaged, or written by a newer version) is moved aside as `.unreadable`, never
+  overwritten; the backup is used instead, or an empty set.
 
 ## 8. Efficiency
 
@@ -172,13 +182,19 @@ Ribbons are depth-tested: rock hides them. Seeing the trail through walls is not
 | A tick | Nothing, except the connection check a few times a second (at most 8 rays) |
 | Placing a pole | A neighbour lookup in the cell grid, a ray per candidate, a few operations to set `d`, one or two cells re-meshed |
 | Anchor change or removal | Background recomputation; affected cells re-meshed a few per frame, nearest first |
-| Memory | About 40 bytes a pole in the model; meshes only for cells within the draw distance |
-| Disk and network | About 15 bytes a pole |
+| Memory | About 65 bytes a pole in the model; meshes only for cells within the draw distance |
+| Disk and network | About 18 bytes a pole, 4 compressed |
 
 Targets, to be measured by an automatic benchmark in the test harness: 100,000 poles in a dimension and 2,000 in
 view with no measurable change in frame time; placing a pole in that world under 1 ms on the game thread.
 
 Light is bounded separately: only the 64 poles nearest the player are registered as lights.
+
+Measured on the model alone (unit test at 100,000 poles and 129,000 links, sight tests faked, M-series Mac):
+extending a trail 0.0004 ms, placing in a built-up area 0.001 ms, a connection check 0.001 ms, removing a pole
+0.0005 ms, a new anchor that lowers 1,000 poles 0.05 ms, a full distance recomputation 11 ms (done off the game
+thread from a snapshot that takes 2 ms), saving 106 ms and loading 8 ms (both off the game thread), file size
+3.85 bytes a pole. Frame-time numbers come from the look test (section 13, step 2).
 
 ## 9. Server side (optional)
 
@@ -194,8 +210,11 @@ The same jar, installed on a Fabric server, turns the tethers into a shared feat
   link distance, links per pole, whether poles may cast client-side light, tethers per player, who may remove.
 - **One shared set** for everyone on the server (Aidan's decision), as in Astroneer co-op. Each pole remembers who
   placed it. Who may remove a pole is still open (question below).
-- First version sends a whole dimension on join (about 15 bytes a pole: 1.5 MB for 100,000). Sending by region is
-  the later optimisation if that proves too much.
+- First version sends a whole dimension on join (about 4 bytes a pole compressed: 0.4 MB for 100,000). Sending by
+  region is the later optimisation if that proves too much.
+- **Still to add to the model for this step:** an owner per pole (in memory and in the file format, as a new
+  format number), and a way to apply a change the server decided (a pole with a given id and given links), since
+  today only `place` chooses ids and links.
 
 Custom packets exist only between a client and a server that both have the mod.
 
