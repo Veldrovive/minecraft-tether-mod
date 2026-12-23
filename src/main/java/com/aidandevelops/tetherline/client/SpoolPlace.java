@@ -4,7 +4,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.ARGB;
 
 import com.aidandevelops.tetherline.TetherlineConfig;
-import com.aidandevelops.tetherline.render.TetherStyle;
+import com.aidandevelops.tetherline.render.TetherLook;
 
 /**
  * Where the settings put the spool on the screen, which is also where the inventory screens have their button. All
@@ -52,7 +52,7 @@ record SpoolPlace(int guiScale, int unit, int left, int top) {
 
 	/** A rectangle, given in units, with a dark edge one unit wide around it that sets it off from any background. */
 	void fillOutlined(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, int color) {
-		fill(graphics, left - 1, top - 1, right + 1, bottom + 1, ARGB.opaque(TetherStyle.SPOOL_OUTLINE_COLOR));
+		fill(graphics, left - 1, top - 1, right + 1, bottom + 1, ARGB.opaque(TetherLook.SPOOL_OUTLINE_COLOR));
 		fill(graphics, left, top, right, bottom, color);
 	}
 }

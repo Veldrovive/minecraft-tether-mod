@@ -9,7 +9,7 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 
 import com.aidandevelops.tetherline.TetherlineConfig;
-import com.aidandevelops.tetherline.render.TetherStyle;
+import com.aidandevelops.tetherline.render.TetherLook;
 
 /** An anchor pole, drawn the way the spool is and in the spool's place, that can be pressed. */
 final class AnchorButton extends AbstractButton {
@@ -38,10 +38,10 @@ final class AnchorButton extends AbstractButton {
 	protected void extractContents(GuiGraphicsExtractor graphics) {
 		place.push(graphics);
 		// First every part's edge and then the parts, so that no edge runs across another part.
-		int outline = ARGB.opaque(isHighlighted() ? HIGHLIGHTED_OUTLINE_COLOR : TetherStyle.SPOOL_OUTLINE_COLOR);
+		int outline = ARGB.opaque(isHighlighted() ? HIGHLIGHTED_OUTLINE_COLOR : TetherLook.SPOOL_OUTLINE_COLOR);
 		drawParts(graphics, 1, outline, outline, outline);
 		int gold = ARGB.opaque(TetherlineConfig.get().anchorColor);
-		drawParts(graphics, 0, gold, ARGB.scaleRGB(gold, 0.7F), ARGB.opaque(TetherStyle.POST_COLOR));
+		drawParts(graphics, 0, gold, ARGB.scaleRGB(gold, 0.7F), ARGB.opaque(TetherLook.POST_COLOR));
 		graphics.pose().popMatrix();
 	}
 

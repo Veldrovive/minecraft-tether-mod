@@ -1,5 +1,9 @@
 package com.aidandevelops.tetherline.render;
 
+import java.util.EnumMap;
+import java.util.Locale;
+import java.util.Map;
+
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.renderpearl.api.GpuFormat;
@@ -16,22 +20,28 @@ import net.minecraft.resources.Identifier;
 import com.aidandevelops.tetherline.TetherlineClient;
 
 /**
- * The mod's two render pipelines. Attribute names are matched to the shaders' inputs by the game, which compiles the
+ * The mod's render pipelines: two for poles, which are lit by the world or not, and one for the line of each
+ * {@link TetherStyle}, each with its own fragment shader. Attribute names are matched to the shaders' inputs by the game, which compiles the
  * pipelines when they are first used: its list of pipelines to compile at start is closed before mods load.
  */
 final class TetherPipelines {
 	static final int VERTEX_BINDING = 0;
 	/** One value per draw instead of per vertex, so a cell needs no uniform of its own. */
 	static final int ORIGIN_BINDING = 1;
+	/** The lightmap, by the name under which all of the game's shaders know it. */
+	static final String LIGHTMAP = "Sampler2";
 
 	private static final VertexFormat RIBBON_VERTEX = VertexFormat.builder(0)
 			.addAttribute("Position", GpuFormat.RGB32_FLOAT)
 			.addAttribute("TangentSide", GpuFormat.RGBA8_SNORM)
 			.addAttribute("PathDistance", GpuFormat.R32_FLOAT)
+			.addAttribute("Light", GpuFormat.RG16_SINT)
+			.addAttribute("Along", GpuFormat.R32_FLOAT)
 			.build();
 	private static final VertexFormat POLE_VERTEX = VertexFormat.builder(0)
 			.addAttribute("Position", GpuFormat.RGB32_FLOAT)
 			.addAttribute("Color", GpuFormat.RGBA8_UNORM)
+			.addAttribute("Light", GpuFormat.RG16_SINT)
 			.build();
 	private static final VertexFormat ORIGIN = VertexFormat.builder(1)
 			.addAttribute("CellOrigin", GpuFormat.RGB32_SINT)
@@ -47,28 +57,55 @@ final class TetherPipelines {
 			.withDepthStencilState(DepthStencilState.DEFAULT)
 			.buildSnippet();
 
-	/**
-	 * Blended for its soft edge, yet it writes depth: it is drawn before water, glass and the sky, which would
-	 * otherwise be painted over it.
-	 */
-	static final RenderPipeline RIBBON = RenderPipeline.builder(COMMON)
-			.withLocation(id("pipeline/ribbon"))
-			.withVertexShader(id("core/ribbon"))
-			.withFragmentShader(id("core/ribbon"))
-			.withVertexBinding(VERTEX_BINDING, RIBBON_VERTEX)
-			.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-			.withCull(false)
-			.build();
+	private static final RenderPipeline.Snippet LIT = RenderPipeline.builder()
+			.withBindGroupLayout(BindGroupLayouts.SAMPLER2)
+			.withShaderDefine("LIT")
+			.buildSnippet();
 
-	static final RenderPipeline POLE = RenderPipeline.builder(COMMON)
-			.withLocation(id("pipeline/pole"))
-			.withVertexShader(id("core/pole"))
-			.withFragmentShader(id("core/pole"))
-			.withVertexBinding(VERTEX_BINDING, POLE_VERTEX)
-			.withColorTargetState(ColorTargetState.DEFAULT)
-			.build();
+	private static final RenderPipeline POLE = createPole("pole").build();
+	private static final RenderPipeline LIT_POLE = createPole("lit_pole").withSnippet(LIT).build();
+	private static final Map<TetherStyle, RenderPipeline> LINES = new EnumMap<>(TetherStyle.class);
+
+	static {
+		for (TetherStyle style : TetherStyle.values()) {
+			LINES.put(style, createLine(style));
+		}
+	}
 
 	private TetherPipelines() {
+	}
+
+	static RenderPipeline pole(TetherStyle style) {
+		return style.lit ? LIT_POLE : POLE;
+	}
+
+	static RenderPipeline line(TetherStyle style) {
+		return LINES.get(style);
+	}
+
+	private static RenderPipeline.Builder createPole(String name) {
+		return RenderPipeline.builder(COMMON)
+				.withLocation(id("pipeline/" + name))
+				.withVertexShader(id("core/pole"))
+				.withFragmentShader(id("core/pole"))
+				.withVertexBinding(VERTEX_BINDING, POLE_VERTEX)
+				.withColorTargetState(ColorTargetState.DEFAULT);
+	}
+
+	private static RenderPipeline createLine(TetherStyle style) {
+		String name = style.name().toLowerCase(Locale.ROOT);
+		RenderPipeline.Builder builder = RenderPipeline.builder(COMMON)
+				.withLocation(id("pipeline/" + name))
+				.withVertexShader(id("core/ribbon"))
+				.withFragmentShader(id("core/" + name))
+				.withVertexBinding(VERTEX_BINDING, RIBBON_VERTEX)
+				.withCull(false);
+		if (style.lit) {
+			return builder.withSnippet(LIT).withColorTargetState(ColorTargetState.DEFAULT).build();
+		}
+		// Blended for its soft edge, yet it writes depth: it is drawn before water, glass and the sky, which would
+		// otherwise be painted over it.
+		return builder.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build();
 	}
 
 	private static Identifier id(String path) {

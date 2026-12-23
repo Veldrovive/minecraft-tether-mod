@@ -16,6 +16,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.aidandevelops.tetherline.TetherlineConfig.Corner;
 import com.aidandevelops.tetherline.core.TetherRules;
+import com.aidandevelops.tetherline.render.TetherStyle;
 
 class TetherlineConfigTest {
 	@TempDir
@@ -53,6 +54,7 @@ class TetherlineConfigTest {
 		config.linksPerPole = 2;
 		config.drawDistance = 128;
 		config.clickRemovesPole = false;
+		config.style = TetherStyle.CHAIN;
 		config.tetherColor = 0x00000A;
 		config.anchorColor = 0xFF00FF;
 		config.ribbonWidth = 0.22F;
@@ -108,9 +110,11 @@ class TetherlineConfigTest {
 	@Test
 	void nullsAndUnknownNamesAreDefaults() throws IOException {
 		assertSameSettings(new TetherlineConfig(), read("""
-				{"linkDistance": null, "tetherColor": null, "ribbonWidth": null, "waves": null, "spoolCorner": "MIDDLE"}
+				{"linkDistance": null, "tetherColor": null, "ribbonWidth": null, "waves": null, "spoolCorner": "MIDDLE",
+				"style": "SPAGHETTI"}
 				"""));
 		assertEquals(Corner.BOTTOM_RIGHT, read("{\"spoolCorner\": null}").spoolCorner);
+		assertEquals(TetherStyle.GLOW, read("{\"style\": null}").style);
 	}
 
 	@Test

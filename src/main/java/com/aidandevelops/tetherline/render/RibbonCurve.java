@@ -6,13 +6,13 @@ public final class RibbonCurve {
 	}
 
 	public static int segments(double length) {
-		return Math.clamp((long) Math.ceil(length / TetherStyle.BLOCKS_PER_SEGMENT), TetherStyle.MIN_SEGMENTS,
-				TetherStyle.MAX_SEGMENTS);
+		return Math.clamp((long) Math.ceil(length / TetherLook.BLOCKS_PER_SEGMENT), TetherLook.MIN_SEGMENTS,
+				TetherLook.MAX_SEGMENTS);
 	}
 
 	/** Droop at the middle of a link, in blocks. */
 	public static double sag(double length, int droopPercent) {
-		return Math.min(length, TetherStyle.MAX_DROOPING_LENGTH) * droopPercent / 100.0;
+		return Math.min(length, TetherLook.MAX_DROOPING_LENGTH) * droopPercent / 100.0;
 	}
 
 	/** Height relative to the straight line, at {@code t} from 0 to 1 along the link. */

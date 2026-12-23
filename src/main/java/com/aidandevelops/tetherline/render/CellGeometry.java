@@ -31,9 +31,13 @@ public final class CellGeometry implements AutoCloseable {
 		this.bounds = bounds;
 	}
 
-	/** Reads a cell's poles and links straight from the set. The cell must hold at least one pole. */
-	public static CellGeometry build(TetherSet set, long cell, TetherlineConfig config) {
-		Builder builder = new Builder(set, cell, config);
+	/**
+	 * Reads a cell's poles and links straight from the set. The cell must hold at least one pole.
+	 *
+	 * @param light only asked where the style is lit by the world
+	 */
+	public static CellGeometry build(TetherSet set, long cell, TetherlineConfig config, LightSource light) {
+		Builder builder = new Builder(set, cell, config, light);
 		set.forEachLinkIn(cell, builder::countLink);
 		set.forEachPoleIn(cell, builder::countPole);
 		builder.allocate();
@@ -44,9 +48,11 @@ public final class CellGeometry implements AutoCloseable {
 
 	private static final class Builder {
 		/** The width is not in the mesh and can change without a new one, so the bounds allow for the greatest. */
-		private static final double MAX_RIBBON_RADIUS = TetherlineConfig.RIBBON_WIDTH.max() / 2.0;
+		private final double maxRibbonRadius;
 
 		private final TetherSet set;
+		private final TetherStyle style;
+		private final LightSource light;
 		private final int droopPercent;
 		private final int bandColor;
 		private final int anchorColor;
@@ -65,10 +71,13 @@ public final class CellGeometry implements AutoCloseable {
 		private double maxY = Double.NEGATIVE_INFINITY;
 		private double maxZ = Double.NEGATIVE_INFINITY;
 
-		Builder(TetherSet set, long cell, TetherlineConfig config) {
+		Builder(TetherSet set, long cell, TetherlineConfig config, LightSource light) {
 			this.set = set;
+			style = config.style;
+			this.light = style.lit ? light : LightSource.NONE;
+			maxRibbonRadius = TetherlineConfig.RIBBON_WIDTH.max() * style.lineWidth / 2.0;
 			droopPercent = config.droopPercent;
-			bandColor = ARGB.srgbLerp(TetherStyle.BAND_WHITENESS, config.tetherColor, 0xFFFFFF);
+			bandColor = ARGB.srgbLerp(TetherLook.BAND_WHITENESS, config.tetherColor, 0xFFFFFF);
 			anchorColor = config.anchorColor;
 			originX = TetherCell.x(cell) * TetherCell.SIZE;
 			originY = TetherCell.y(cell) * TetherCell.SIZE;
@@ -80,7 +89,7 @@ public final class CellGeometry implements AutoCloseable {
 		}
 
 		void countPole(int id) {
-			poleVertices += PoleShape.vertices(set.isAnchor(id));
+			poleVertices += style.shape(set.isAnchor(id)).vertices();
 		}
 
 		void allocate() {
@@ -97,16 +106,24 @@ public final class CellGeometry implements AutoCloseable {
 			double toY = y(higherId) + TetherSet.HEAD_HEIGHT;
 			double toZ = z(higherId);
 			RibbonShape.write(data, fromX, fromY, fromZ, set.distance(lowerId), toX, toY, toZ, set.distance(higherId),
-					droopPercent);
+					droopPercent,
+					// On the straight line, which is known to be clear: the droop may dip into a block, where it is dark.
+					t -> lightAt(fromX + (toX - fromX) * t, fromY + (toY - fromY) * t, fromZ + (toZ - fromZ) * t));
 			double sag = RibbonCurve.sag(set.length(lowerId, higherId), droopPercent);
-			include(fromX, fromY - sag, fromY, fromZ, MAX_RIBBON_RADIUS);
-			include(toX, toY - sag, toY, toZ, MAX_RIBBON_RADIUS);
+			include(fromX, fromY - sag, fromY, fromZ, maxRibbonRadius);
+			include(toX, toY - sag, toY, toZ, maxRibbonRadius);
 		}
 
 		void addPole(int id) {
 			boolean anchor = set.isAnchor(id);
-			PoleShape.write(data, x(id), y(id), z(id), anchor, anchor ? anchorColor : bandColor);
+			style.shape(anchor).write(data, x(id), y(id), z(id), anchor ? anchorColor : bandColor,
+					lightAt(x(id), y(id) + TetherSet.HEAD_HEIGHT, z(id)));
 			include(x(id), y(id), y(id) + PoleShape.height(anchor), z(id), PoleShape.MAX_RADIUS);
+		}
+
+		/** At a position relative to the origin. */
+		private int lightAt(double x, double y, double z) {
+			return light.at(originX + x, originY + y, originZ + z);
 		}
 
 		private double x(int id) {

@@ -45,9 +45,9 @@ class RibbonCurveTest {
 
 	@Test
 	void segmentsGrowWithLengthWithinLimits() {
-		assertEquals(TetherStyle.MIN_SEGMENTS, RibbonCurve.segments(0));
-		assertEquals(TetherStyle.MIN_SEGMENTS, RibbonCurve.segments(1));
+		assertEquals(TetherLook.MIN_SEGMENTS, RibbonCurve.segments(0));
+		assertEquals(TetherLook.MIN_SEGMENTS, RibbonCurve.segments(1));
 		assertEquals(11, RibbonCurve.segments(16));
-		assertEquals(TetherStyle.MAX_SEGMENTS, RibbonCurve.segments(1.0e6));
+		assertEquals(TetherLook.MAX_SEGMENTS, RibbonCurve.segments(1.0e6));
 	}
 }

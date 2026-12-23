@@ -4,7 +4,7 @@ import com.aidandevelops.tetherline.core.TetherSet;
 
 /**
  * What the CPU works out for the dimming bands: their clock, and the path distance at each point of a ribbon. Where a
- * band is on the ribbon is worked out from the two in {@code ribbon.fsh}.
+ * band is on the ribbon is worked out from the two in {@code waves.glsl}.
  */
 public final class RibbonWaves {
 	/** In place of a path distance: no anchor can be reached, so no bands. The shader takes any negative value so. */

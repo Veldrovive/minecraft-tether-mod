@@ -1,12 +1,13 @@
 package com.aidandevelops.tetherline.render;
 
 import java.nio.ByteBuffer;
+import java.util.function.DoubleToIntFunction;
 
 /** How a ribbon is written as quads, which {@code ribbon.vsh} turns to face the camera. */
 final class RibbonShape {
-	/** Position (3 floats), tangent and side (4 bytes), path distance (1 float). */
-	static final int VERTEX_BYTES = 20;
-	static final int MAX_VERTICES = TetherStyle.MAX_SEGMENTS * CellGeometry.VERTICES_PER_QUAD;
+	/** Position (3 floats), tangent and side (4 bytes), path distance (1 float), light (2 shorts), along (1 float). */
+	static final int VERTEX_BYTES = 28;
+	static final int MAX_VERTICES = TetherLook.MAX_SEGMENTS * CellGeometry.VERTICES_PER_QUAD;
 
 	private static final float SIGNED_BYTE_MAX = 127.0F;
 
@@ -23,15 +24,19 @@ final class RibbonShape {
 	 * @param fromDistance path distance at the first point, or {@code UNREACHABLE}
 	 * @param toDistance path distance at the second point, or {@code UNREACHABLE}
 	 * @param droopPercent as in the settings
+	 * @param light packed light by {@code t} from 0 to 1 along the ribbon, as from a {@link LightSource}
 	 */
 	static void write(ByteBuffer out, double fromX, double fromY, double fromZ, double fromDistance,
-			double toX, double toY, double toZ, double toDistance, int droopPercent) {
+			double toX, double toY, double toZ, double toDistance, int droopPercent,
+			DoubleToIntFunction light) {
 		double dx = toX - fromX;
 		double dy = toY - fromY;
 		double dz = toZ - fromZ;
 		double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
 		double sag = RibbonCurve.sag(length, droopPercent);
 		int segments = RibbonCurve.segments(length);
+		int lightedJoint = -1;
+		int lightAtJoint = 0;
 		// Both quads at a joint use the tangent of the curve there, so the strip has no gaps when it bends.
 		for (int corner = 0; corner < segments * CellGeometry.VERTICES_PER_QUAD; corner++) {
 			int cornerOfQuad = corner % CellGeometry.VERTICES_PER_QUAD;
@@ -49,6 +54,13 @@ final class RibbonShape {
 			out.put(signedByte(dz / tangentLength));
 			out.put(signedByte(side));
 			out.putFloat((float) RibbonWaves.pathDistance(fromDistance, toDistance, length, length * t));
+			if (joint != lightedJoint) {
+				lightedJoint = joint;
+				lightAtJoint = light.applyAsInt(t);
+			}
+			LightSource.write(out, lightAtJoint);
+			// Unlike the path distance this only ever grows, so the pattern of a rope or a chain can go by it.
+			out.putFloat((float) (length * t));
 		}
 	}
 

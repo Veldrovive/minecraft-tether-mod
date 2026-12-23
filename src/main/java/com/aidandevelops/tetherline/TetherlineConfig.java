@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -21,6 +22,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.core.TetherRules;
+import com.aidandevelops.tetherline.render.TetherLook;
 import com.aidandevelops.tetherline.render.TetherStyle;
 
 /**
@@ -96,24 +98,25 @@ public final class TetherlineConfig {
 	/** In blocks, as are all lengths here. */
 	public int linkDistance = (int) TetherRules.DEFAULT.linkDistance();
 	public int linksPerPole = TetherRules.DEFAULT.maxLinksPerPole();
-	public int drawDistance = TetherStyle.DEFAULT_DRAW_DISTANCE;
+	public int drawDistance = TetherLook.DEFAULT_DRAW_DISTANCE;
 	public boolean clickRemovesPole = true;
 
+	public TetherStyle style = TetherStyle.GLOW;
 	/** Colours are 0xRRGGBB. */
 	@JsonAdapter(HexColor.class)
-	public int tetherColor = TetherStyle.DEFAULT_TETHER_COLOR;
+	public int tetherColor = TetherLook.DEFAULT_TETHER_COLOR;
 	@JsonAdapter(HexColor.class)
-	public int anchorColor = TetherStyle.DEFAULT_ANCHOR_COLOR;
-	public float ribbonWidth = TetherStyle.DEFAULT_RIBBON_WIDTH;
+	public int anchorColor = TetherLook.DEFAULT_ANCHOR_COLOR;
+	public float ribbonWidth = TetherLook.DEFAULT_RIBBON_WIDTH;
 	/** Droop at the middle of a link, as a part of its length. */
-	public int droopPercent = TetherStyle.DEFAULT_DROOP_PERCENT;
+	public int droopPercent = TetherLook.DEFAULT_DROOP_PERCENT;
 
 	public boolean waves = true;
 	/** Blocks per second, toward the anchor. */
-	public float waveSpeed = TetherStyle.DEFAULT_WAVE_SPEED;
-	public int waveSpacing = TetherStyle.DEFAULT_WAVE_SPACING;
+	public float waveSpeed = TetherLook.DEFAULT_WAVE_SPEED;
+	public int waveSpacing = TetherLook.DEFAULT_WAVE_SPACING;
 	/** How much of the brightness a band takes away at its darkest. */
-	public int waveDepthPercent = TetherStyle.DEFAULT_WAVE_DEPTH_PERCENT;
+	public int waveDepthPercent = TetherLook.DEFAULT_WAVE_DEPTH_PERCENT;
 
 	public boolean showSpool = true;
 	public Corner spoolCorner = Corner.BOTTOM_RIGHT;
@@ -193,12 +196,16 @@ public final class TetherlineConfig {
 		}
 	}
 
-	/** Brings every value into its range, because the file can be edited by hand. */
+	/**
+	 * Brings every value into its range, because the file can be edited by hand. Gson makes null of a style or a corner it
+	 * does not know.
+	 */
 	private void clamp() {
 		TetherlineConfig defaults = new TetherlineConfig();
 		linkDistance = LINK_DISTANCE.clamp(linkDistance);
 		linksPerPole = LINKS_PER_POLE.clamp(linksPerPole);
 		drawDistance = DRAW_DISTANCE.clamp(drawDistance);
+		style = Objects.requireNonNullElse(style, defaults.style);
 		tetherColor &= 0xFFFFFF;
 		anchorColor &= 0xFFFFFF;
 		ribbonWidth = RIBBON_WIDTH.clamp(ribbonWidth, defaults.ribbonWidth);
@@ -206,10 +213,7 @@ public final class TetherlineConfig {
 		waveSpeed = WAVE_SPEED.clamp(waveSpeed, defaults.waveSpeed);
 		waveSpacing = WAVE_SPACING.clamp(waveSpacing);
 		waveDepthPercent = WAVE_DEPTH_PERCENT.clamp(waveDepthPercent);
-		if (spoolCorner == null) {
-			// What Gson makes of a corner it does not know.
-			spoolCorner = defaults.spoolCorner;
-		}
+		spoolCorner = Objects.requireNonNullElse(spoolCorner, defaults.spoolCorner);
 		spoolOffsetX = SPOOL_OFFSET.clamp(spoolOffsetX);
 		spoolOffsetY = SPOOL_OFFSET.clamp(spoolOffsetY);
 		spoolScale = SPOOL_SCALE.clamp(spoolScale, defaults.spoolScale);

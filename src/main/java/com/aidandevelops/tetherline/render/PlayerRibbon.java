@@ -34,14 +34,24 @@ final class PlayerRibbon implements AutoCloseable {
 	private double headY;
 	private double headZ;
 	private double pathDistance;
+	private int lightAtPole;
+	private int lightAtPlayer;
 
-	/** @param pathDistance that of the pole, from which the distance goes on toward the player */
-	void connect(double headX, double headY, double headZ, double pathDistance) {
+	/**
+	 * @param pathDistance that of the pole, from which the distance goes on toward the player
+	 * @param light asked now, for both ends, and not again every frame: whoever connects does so a few times a second
+	 */
+	void connect(double headX, double headY, double headZ, double pathDistance, LightSource light) {
 		connected = true;
 		this.headX = headX;
 		this.headY = headY;
 		this.headZ = headZ;
 		this.pathDistance = pathDistance;
+		lightAtPole = light.at(headX, headY, headZ);
+		LocalPlayer player = Minecraft.getInstance().player;
+		if (player != null) {
+			lightAtPlayer = light.at(player.getX(), player.getY() + waistHeight(player), player.getZ());
+		}
 	}
 
 	void disconnect() {
@@ -59,7 +69,7 @@ final class PlayerRibbon implements AutoCloseable {
 		// As the game places the player's own model in this frame.
 		float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(true);
 		double waistX = Mth.lerp(partialTick, player.xo, player.getX());
-		double waistY = Mth.lerp(partialTick, player.yo, player.getY()) + player.getBbHeight() * TetherStyle.WAIST_HEIGHT;
+		double waistY = Mth.lerp(partialTick, player.yo, player.getY()) + waistHeight(player);
 		double waistZ = Mth.lerp(partialTick, player.zo, player.getZ());
 
 		int originX = Mth.floor(headX);
@@ -71,10 +81,15 @@ final class PlayerRibbon implements AutoCloseable {
 			// Only the way through the pole leads to an anchor.
 			RibbonShape.write(data, headX - originX, headY - originY, headZ - originZ, pathDistance,
 					waistX - originX, waistY - originY, waistZ - originZ, TetherSet.UNREACHABLE,
-					TetherlineConfig.get().droopPercent);
+					TetherlineConfig.get().droopPercent, t -> LightSource.between(t, lightAtPole, lightAtPlayer));
 			indices = CellMesh.indices((data.position() - VERTICES_START) / RibbonShape.VERTEX_BYTES);
 			RenderSystem.getDevice().createCommandEncoder().writeToBuffer(whole, data.flip());
 		}
+	}
+
+	/** Above the feet. */
+	private static double waistHeight(LocalPlayer player) {
+		return player.getBbHeight() * TetherLook.WAIST_HEIGHT;
 	}
 
 	@Override

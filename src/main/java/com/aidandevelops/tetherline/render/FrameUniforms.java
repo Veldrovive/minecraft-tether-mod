@@ -37,7 +37,7 @@ final class FrameUniforms implements AutoCloseable {
 			RenderSystem.getDevice().createCommandEncoder().writeToBuffer(slice, Std140Builder.onStack(stack, BYTES)
 					.putMat4f(view)
 					.putVec3((color >> 16 & 0xFF) / 255.0F, (color >> 8 & 0xFF) / 255.0F, (color & 0xFF) / 255.0F)
-					.putFloat(config.ribbonWidth / 2.0F)
+					.putFloat(config.ribbonWidth * config.style.lineWidth / 2.0F)
 					.putFloat((float) wavePhase)
 					.putFloat(config.waveSpacing)
 					.putFloat(config.waves ? config.waveDepthPercent / 100.0F : 0.0F)

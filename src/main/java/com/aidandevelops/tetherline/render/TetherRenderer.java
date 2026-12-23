@@ -8,16 +8,21 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import it.unimi.dsi.fastutil.ints.IntCollection;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderPassRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -36,22 +41,23 @@ public final class TetherRenderer {
 	private static final int MAX_MESHES_PER_FRAME = 8;
 	/** When more poles than this change distance at once, finding their cells costs more than meshing all in range. */
 	private static final int MAX_CHANGES_TO_LOCATE = 2_000;
+	/** How often one cell gets new light, and how near the player it must be, in blocks. */
+	private static final int TICKS_BETWEEN_LIGHT_UPDATES = 10;
+	private static final double LIGHT_UPDATE_DISTANCE = 48.0;
 
 	/** A cell in range that holds poles, or did when its mesh was built. */
 	private static final class Cell {
 		final long key;
+		final AABB space;
 		/** Stays in use while the cell is stale, until its replacement is built. */
 		CellMesh mesh;
 		boolean stale;
 
 		Cell(long key) {
 			this.key = key;
-		}
-
-		double distanceSquared(Vec3 point) {
-			double half = TetherCell.SIZE / 2.0;
-			return point.distanceToSqr(TetherCell.x(key) * TetherCell.SIZE + half,
-					TetherCell.y(key) * TetherCell.SIZE + half, TetherCell.z(key) * TetherCell.SIZE + half);
+			space = new AABB(0.0, 0.0, 0.0, TetherCell.SIZE, TetherCell.SIZE, TetherCell.SIZE).move(
+					TetherCell.x(key) * TetherCell.SIZE, TetherCell.y(key) * TetherCell.SIZE,
+					TetherCell.z(key) * TetherCell.SIZE);
 		}
 
 		void closeMesh() {
@@ -125,6 +131,9 @@ public final class TetherRenderer {
 	/** The cell the camera was in when {@link #cells} was last worked out. */
 	private long centre;
 	private boolean centreKnown;
+	private int ticksSinceLightUpdate;
+	/** Which of {@link #cells} last got new light. */
+	private int lightedCell;
 	/** How many cells away from the camera's, in every direction, are drawn. */
 	private int cellRange = rangeInCells();
 	/** Made when first needed, because there is no GPU device yet when mods load. */
@@ -138,6 +147,7 @@ public final class TetherRenderer {
 		// With the solid geometry, not the translucent: that part of the frame is the same in both of the game's
 		// transparency modes, and water and glass in front of a ribbon then blend over it.
 		LevelRenderEvents.AFTER_SOLID_FEATURES.register(this::draw);
+		ClientTickEvents.END_CLIENT_TICK.register(this::updateLight);
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> close());
 		config.onChange(this::applySettings);
 	}
@@ -147,8 +157,8 @@ public final class TetherRenderer {
 	}
 
 	/**
-	 * Works out anew which cells are in range and has all of them meshed again, because colours and droop are in the
-	 * meshes. The old meshes are drawn until then, so nothing flickers. All else is read from the settings every frame.
+	 * Works out anew which cells are in range and has all of them meshed again, because the shapes and colours
+	 * of poles and the droop are in the meshes. The old meshes are drawn until then, so nothing flickers. All else is read from the settings every frame.
 	 */
 	private void applySettings() {
 		cellRange = rangeInCells();
@@ -171,7 +181,7 @@ public final class TetherRenderer {
 			playerRibbon = new PlayerRibbon();
 		}
 		playerRibbon.connect(tethers.blockX(poleId) + 0.5, tethers.ySixteenths(poleId) / 16.0 + TetherSet.HEAD_HEIGHT,
-				tethers.blockZ(poleId) + 0.5, tethers.distance(poleId));
+				tethers.blockZ(poleId) + 0.5, tethers.distance(poleId), lightSource());
 	}
 
 	public void disconnectPlayer() {
@@ -296,7 +306,7 @@ public final class TetherRenderer {
 			return;
 		}
 		long start = System.nanoTime();
-		staleCells.sort(Comparator.comparingDouble(cell -> cell.distanceSquared(camera)));
+		staleCells.sort(Comparator.comparingDouble(cell -> cell.space.distanceToSqr(camera)));
 		List<Cell> nearest = staleCells.subList(0, Math.min(MAX_MESHES_PER_FRAME, staleCells.size()));
 		nearest.forEach(this::rebuild);
 		nearest.clear();
@@ -311,8 +321,33 @@ public final class TetherRenderer {
 			cellsByKey.remove(cell.key);
 			return;
 		}
-		try (CellGeometry geometry = CellGeometry.build(tethers, cell.key, config)) {
+		try (CellGeometry geometry = CellGeometry.build(tethers, cell.key, config, lightSource())) {
 			cell.mesh = new CellMesh(geometry);
+		}
+	}
+
+	private LightSource lightSource() {
+		ClientLevel level = Minecraft.getInstance().level;
+		return config.style.lit && level != null ? LightSource.of(level) : LightSource.NONE;
+	}
+
+	/**
+	 * The light is in the meshes, so a torch placed or broken does not show in them by itself. The game does not say where
+	 * light changed, so the cells near the player take turns to be meshed again.
+	 */
+	private void updateLight(Minecraft client) {
+		if (!config.style.lit || client.player == null || ++ticksSinceLightUpdate < TICKS_BETWEEN_LIGHT_UPDATES) {
+			return;
+		}
+		ticksSinceLightUpdate = 0;
+		Vec3 player = client.player.position();
+		for (int i = 0; i < cells.size(); i++) {
+			lightedCell = (lightedCell + 1) % cells.size();
+			Cell cell = cells.get(lightedCell);
+			if (cell.space.distanceToSqr(player) <= LIGHT_UPDATE_DISTANCE * LIGHT_UPDATE_DISTANCE) {
+				markStale(cell);
+				return;
+			}
 		}
 	}
 
@@ -343,12 +378,18 @@ public final class TetherRenderer {
 		pass.setUniform(FrameUniforms.NAME, uniforms.slice());
 		pass.setIndexBuffer(indices.getBuffer(), indices.type());
 
-		pass.setPipeline(RenderSystem.getCompiledPipeline(TetherPipelines.POLE, pass.activeSubpass()));
+		TetherStyle style = config.style;
+		if (style.lit) {
+			pass.setUniform(TetherPipelines.LIGHTMAP, Minecraft.getInstance().gameRenderer.levelLightmap(),
+					RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+		}
+
+		pass.setPipeline(RenderSystem.getCompiledPipeline(TetherPipelines.pole(style), pass.activeSubpass()));
 		for (int i = 0; i < visibleMeshes.size(); i++) {
 			CellMesh mesh = visibleMeshes.get(i);
 			drawQuads(pass, mesh.origin, mesh.poles, mesh.poleIndices);
 		}
-		pass.setPipeline(RenderSystem.getCompiledPipeline(TetherPipelines.RIBBON, pass.activeSubpass()));
+		pass.setPipeline(RenderSystem.getCompiledPipeline(TetherPipelines.line(style), pass.activeSubpass()));
 		for (int i = 0; i < visibleMeshes.size(); i++) {
 			CellMesh mesh = visibleMeshes.get(i);
 			drawQuads(pass, mesh.origin, mesh.ribbons, mesh.ribbonIndices);

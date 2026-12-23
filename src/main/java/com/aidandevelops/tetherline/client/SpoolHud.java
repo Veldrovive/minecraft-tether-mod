@@ -13,7 +13,7 @@ import net.minecraft.util.Util;
 
 import com.aidandevelops.tetherline.TetherlineClient;
 import com.aidandevelops.tetherline.TetherlineConfig;
-import com.aidandevelops.tetherline.render.TetherStyle;
+import com.aidandevelops.tetherline.render.TetherLook;
 
 /**
  * Draws the {@link SpoolGauge}: an upright spool, two flanges and a core, with thread wound on it. The end of the thread
@@ -81,7 +81,7 @@ public final class SpoolHud implements HudElement {
 	}
 
 	private static void drawSpool(GuiGraphicsExtractor graphics, SpoolPlace place, boolean red) {
-		int color = ARGB.opaque(red ? TetherStyle.WARNING_COLOR : TetherStyle.SPOOL_COLOR);
+		int color = ARGB.opaque(red ? TetherLook.WARNING_COLOR : TetherLook.SPOOL_COLOR);
 		place.fillOutlined(graphics, MIDDLE - CORE_RADIUS, THREAD_TOP, MIDDLE + CORE_RADIUS, BOTTOM_FLANGE,
 				ARGB.scaleRGB(color, 0.6F));
 		drawFlange(graphics, place, TOP_FLANGE, color);
@@ -104,10 +104,10 @@ public final class SpoolHud implements HudElement {
 		int radius = CORE_RADIUS * unit + thread;
 		int left = MIDDLE * unit - radius;
 		int right = MIDDLE * unit + radius;
-		int color = ARGB.opaque(gauge.isWarning() ? TetherStyle.WARNING_COLOR : config.tetherColor);
+		int color = ARGB.opaque(gauge.isWarning() ? TetherLook.WARNING_COLOR : config.style.lineColor(config));
 		int shadow = ARGB.scaleRGB(color, 0.65F);
 		graphics.fill(left - unit, THREAD_TOP * unit, right + unit, BOTTOM_FLANGE * unit,
-				ARGB.opaque(TetherStyle.SPOOL_OUTLINE_COLOR));
+				ARGB.opaque(TetherLook.SPOOL_OUTLINE_COLOR));
 		for (int winding = 0; winding < WINDINGS; winding++) {
 			int top = (THREAD_TOP + winding * WINDING_HEIGHT) * unit;
 			graphics.fill(left, top, right, top + unit, color);
@@ -132,7 +132,7 @@ public final class SpoolHud implements HudElement {
 		int left = MIDDLE * unit + Math.min(side * from, side * to);
 		int right = MIDDLE * unit + Math.max(side * from, side * to);
 		int top = LINE_TOP * unit;
-		int edge = ARGB.color(alpha, TetherStyle.SPOOL_OUTLINE_COLOR);
+		int edge = ARGB.color(alpha, TetherLook.SPOOL_OUTLINE_COLOR);
 		graphics.fill(left, top - unit, right, top, edge);
 		graphics.fill(left, top, right, top + unit, ARGB.color(alpha, color));
 		graphics.fill(left, top + unit, right, top + 2 * unit, edge);
@@ -140,6 +140,6 @@ public final class SpoolHud implements HudElement {
 
 	private static void drawWall(GuiGraphicsExtractor graphics, SpoolPlace place, int side) {
 		place.fillOutlined(graphics, MIDDLE + Math.min(side * WALL_START, side * WALL_END), WALL_TOP,
-				MIDDLE + Math.max(side * WALL_START, side * WALL_END), WALL_BOTTOM, ARGB.opaque(TetherStyle.SPOOL_COLOR));
+				MIDDLE + Math.max(side * WALL_START, side * WALL_END), WALL_BOTTOM, ARGB.opaque(TetherLook.SPOOL_COLOR));
 	}
 }

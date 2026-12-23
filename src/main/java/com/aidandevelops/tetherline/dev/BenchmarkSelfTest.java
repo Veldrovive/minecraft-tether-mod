@@ -13,6 +13,7 @@ import net.minecraft.resources.Identifier;
 import com.aidandevelops.tetherline.TetherlineClient;
 import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.render.CellGeometry;
+import com.aidandevelops.tetherline.render.LightSource;
 import com.aidandevelops.tetherline.render.TetherRenderer;
 
 /**
@@ -187,7 +188,7 @@ final class BenchmarkSelfTest implements ClientTickEvents.EndTick {
 		int[] cells = {0};
 		long start = System.nanoTime();
 		measured.tethers.set.forEachCell(cell -> {
-			CellGeometry.build(measured.tethers.set, cell, TetherlineConfig.get()).close();
+			CellGeometry.build(measured.tethers.set, cell, TetherlineConfig.get(), LightSource.NONE).close();
 			cells[0]++;
 		});
 		TetherlineClient.LOGGER.info("Benchmark {}: building the geometry of all {} cells took {} ms", measured.name,

@@ -5,16 +5,29 @@
 #include <minecraft:globals.glsl>
 #include <minecraft:projection.glsl>
 #include <tetherline:frame.glsl>
+#ifdef LIT
+#include <minecraft:sample_lightmap.glsl>
+#endif
 
 layout(location = 0) in vec3 Position;
 layout(location = 1) in vec4 TangentSide;
 layout(location = 2) in float PathDistance;
 layout(location = 3) in ivec3 CellOrigin;
+#ifdef LIT
+layout(location = 4) in ivec2 Light;
+layout(location = 5) in float Along;
+
+uniform sampler2D Sampler2;
+#endif
 
 layout(location = 0) out float sphericalVertexDistance;
 layout(location = 1) out float cylindricalVertexDistance;
 layout(location = 2) out float across;
 layout(location = 3) out float pathDistance;
+#ifdef LIT
+layout(location = 4) out vec4 lightColor;
+layout(location = 5) out float along;
+#endif
 
 // Below this a distant ribbon would fall between pixels and break up into dots.
 const float MIN_HALF_WIDTH_PIXELS = 0.6;
@@ -40,6 +53,10 @@ void main() {
 
     across = sign(TangentSide.w);
     pathDistance = PathDistance;
+#ifdef LIT
+    lightColor = sample_lightmap(Sampler2, Light);
+    along = Along;
+#endif
     vec3 corner = centre + offset * across * halfWidth;
     gl_Position = ProjMat * ViewMat * vec4(corner, 1.0);
 
