@@ -1,0 +1,64 @@
+package com.aidandevelops.tetherline.client;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import it.unimi.dsi.fastutil.ints.IntList;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Util;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+import com.aidandevelops.tetherline.core.TetherSet;
+
+/** {@code /tetherline clear <radius>} and {@code /tetherline clear all}, for this dimension, on this client only. */
+public final class TetherCommand {
+	private static final String RADIUS = "radius";
+	private static final double EVERYWHERE = Double.POSITIVE_INFINITY;
+
+	private record ClearRequest(ResourceKey<Level> dimension, double radius) {
+	}
+
+	private final TetherWorld world;
+	private final Confirmation confirmation = new Confirmation();
+
+	public TetherCommand(TetherWorld world) {
+		this.world = world;
+	}
+
+	public void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+		dispatcher.register(ClientCommands.literal("tetherline")
+				.then(ClientCommands.literal("clear")
+						.then(ClientCommands.literal("all")
+								.executes(context -> clear(context.getSource(), EVERYWHERE)))
+						.then(ClientCommands.argument(RADIUS, IntegerArgumentType.integer(1))
+								.executes(context -> clear(context.getSource(),
+										IntegerArgumentType.getInteger(context, RADIUS))))));
+	}
+
+	/** @return how many tethers were removed */
+	private int clear(FabricClientCommandSource source, double radius) {
+		TetherSet tethers = world.tethers();
+		Vec3 position = source.getPosition();
+		IntList found = tethers == null ? IntList.of()
+				: tethers.nearestPoles(position.x, position.y, position.z, radius, Integer.MAX_VALUE);
+		if (found.isEmpty()) {
+			source.sendError(Component.translatable("tetherline.command.clear.none"));
+			return 0;
+		}
+		if (!confirmation.confirm(new ClearRequest(source.getLevel().dimension(), radius), Util.getMillis())) {
+			source.sendFeedback(Component.translatable("tetherline.command.clear.confirm", found.size(),
+					Confirmation.TIMEOUT_MILLIS / 1000));
+			return 0;
+		}
+		if (radius == EVERYWHERE) {
+			world.clear();
+		} else {
+			found.forEach(tethers::remove);
+		}
+		source.sendFeedback(Component.translatable("tetherline.command.clear.done", found.size()));
+		return found.size();
+	}
+}

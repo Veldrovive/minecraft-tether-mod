@@ -2,6 +2,7 @@ package com.aidandevelops.tetherline.client;
 
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
@@ -26,6 +27,16 @@ record BlockSight(Level level) implements SightTest {
 		// Without an entity, so that the answer depends on the blocks only.
 		return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
 				CollisionContext.empty()));
+	}
+
+	/** Where a pole placed by this player would stand now. */
+	PolePosition polePosition(Player player) {
+		return PolePosition.under(player.getX(), player.getY(), player.getZ(), this::floorBelow);
+	}
+
+	private double floorBelow(double x, double y, double z, double maxDrop) {
+		HitResult floor = clip(new Vec3(x, y, z), new Vec3(x, y - maxDrop, z));
+		return floor.getType() == HitResult.Type.MISS ? Double.NaN : floor.getLocation().y;
 	}
 
 	/** Asks the chunk source, because {@code ClientLevel.hasChunk} is true everywhere. */
