@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.aidandevelops.tetherline.client.InventoryButton;
 import com.aidandevelops.tetherline.client.LookedAtPole;
 import com.aidandevelops.tetherline.client.PlayerConnection;
 import com.aidandevelops.tetherline.client.PoleClick;
@@ -42,6 +43,7 @@ public final class TetherlineClient implements ClientModInitializer {
 		TetherKeys keys = new TetherKeys(actions);
 		PoleHint hint = new PoleHint(world, lookedAt, keys);
 		hint.register();
+		new InventoryButton(actions, keys).register();
 		PlayerConnection connection = new PlayerConnection(world, renderer);
 		SpoolHud.register(connection.spool());
 		TetherlineConfig config = TetherlineConfig.get();

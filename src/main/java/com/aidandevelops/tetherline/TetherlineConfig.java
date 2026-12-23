@@ -124,6 +124,7 @@ public final class TetherlineConfig {
 	public float spoolScale = 1.0F;
 	public boolean ribbonToPlayer = true;
 	public boolean showPoleHint = true;
+	public boolean showInventoryButton = true;
 
 	public boolean polesCastLight = true;
 	/** Light levels, as of a torch or a lamp. */

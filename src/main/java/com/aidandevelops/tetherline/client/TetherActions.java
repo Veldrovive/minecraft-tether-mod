@@ -7,7 +7,7 @@ import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.core.Placement;
 import com.aidandevelops.tetherline.core.TetherSet;
 
-/** What the keys and the attack click do. A refusal is explained above the hotbar. Game thread only. */
+/** What the keys, the attack click and the inventory button do. A refusal is explained above the hotbar. Game thread only. */
 public final class TetherActions {
 	private final TetherWorld world;
 	private final LookedAtPole lookedAt;
@@ -28,11 +28,15 @@ public final class TetherActions {
 	public void placeOrSwitchAnchor(LocalPlayer player) {
 		int pole = lookedAt.id();
 		if (pole == TetherSet.NO_POLE) {
-			place(player, true);
+			placeAnchor(player);
 		} else {
 			TetherSet tethers = world.tethers();
 			tethers.setAnchor(pole, !tethers.isAnchor(pole));
 		}
+	}
+
+	public void placeAnchor(LocalPlayer player) {
+		place(player, true);
 	}
 
 	/** @return whether a pole was looked at */

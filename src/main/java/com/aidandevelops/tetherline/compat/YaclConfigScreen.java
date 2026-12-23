@@ -83,7 +83,9 @@ public final class YaclConfigScreen {
 						tickBox("ribbon_to_player",
 								settings -> settings.ribbonToPlayer, value -> config.ribbonToPlayer = value),
 						tickBox("show_pole_hint",
-								settings -> settings.showPoleHint, value -> config.showPoleHint = value)))
+								settings -> settings.showPoleHint, value -> config.showPoleHint = value),
+						tickBox("show_inventory_button", settings -> settings.showInventoryButton,
+								value -> config.showInventoryButton = value)))
 				.category(category("light",
 						needsLightMod(tickBox("poles_cast_light",
 								settings -> settings.polesCastLight, value -> config.polesCastLight = value)),
