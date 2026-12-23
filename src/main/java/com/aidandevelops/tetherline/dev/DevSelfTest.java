@@ -3,6 +3,9 @@ package com.aidandevelops.tetherline.dev;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 
 import com.aidandevelops.tetherline.TetherlineClient;
+import com.aidandevelops.tetherline.client.PlayerConnection;
+import com.aidandevelops.tetherline.client.TetherActions;
+import com.aidandevelops.tetherline.client.TetherWorld;
 import com.aidandevelops.tetherline.render.TetherRenderer;
 
 /**
@@ -15,7 +18,8 @@ public final class DevSelfTest {
 	private DevSelfTest() {
 	}
 
-	public static void registerIfRequested(TetherRenderer renderer) {
+	public static void registerIfRequested(TetherRenderer renderer, TetherWorld world, TetherActions actions,
+			PlayerConnection connection) {
 		String mode = System.getProperty(PROPERTY);
 		if (mode == null) {
 			return;
@@ -23,6 +27,8 @@ public final class DevSelfTest {
 		ClientTickEvents.EndTick test = switch (mode) {
 			case "config-screen" -> new ConfigScreenSelfTest();
 			case "look" -> new LookSelfTest(renderer);
+			case "play" -> new PlaySelfTest(world, actions, connection);
+			case "play-verify" -> new PlayVerifySelfTest(world);
 			case "benchmark" -> new BenchmarkSelfTest(renderer);
 			default -> null;
 		};

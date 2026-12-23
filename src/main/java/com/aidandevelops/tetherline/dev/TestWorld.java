@@ -22,6 +22,12 @@ final class TestWorld {
 			client.gui.hud.toggle();
 		}
 		command(client, "gamemode spectator @a");
+		fixConditions(client);
+	}
+
+	/** Noon, no weather, and no chat messages from the commands used here. */
+	static void fixConditions(Minecraft client) {
+		command(client, "gamerule send_command_feedback false");
 		command(client, "gamerule advance_time false");
 		command(client, "gamerule advance_weather false");
 		command(client, "weather clear");
@@ -35,7 +41,8 @@ final class TestWorld {
 
 	static void lookFrom(Minecraft client, double x, double y, double z, double targetX, double targetY,
 			double targetZ) {
-		command(client, "tp @a %.2f %.2f %.2f facing %.2f %.2f %.2f".formatted(x, y, z, targetX, targetY, targetZ));
+		// Without "anchored eyes" the direction would be the one from the feet.
+		command(client, "execute anchored eyes run tp @a %.2f %.2f %.2f facing %.2f %.2f %.2f".formatted(x, y, z, targetX, targetY, targetZ));
 	}
 
 	/** Height of the first free block, or {@code fallback} where the client has no chunk. */

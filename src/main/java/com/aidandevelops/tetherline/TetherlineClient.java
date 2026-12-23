@@ -27,7 +27,8 @@ public final class TetherlineClient implements ClientModInitializer {
 		TetherRenderer renderer = new TetherRenderer();
 		renderer.register();
 		TetherWorld world = new TetherWorld(renderer);
-		TetherKeys keys = new TetherKeys(new TetherActions(world));
+		TetherActions actions = new TetherActions(world);
+		TetherKeys keys = new TetherKeys(actions);
 		PlayerConnection connection = new PlayerConnection(world, renderer);
 		SpoolHud.register(connection.spool());
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -38,6 +39,6 @@ public final class TetherlineClient implements ClientModInitializer {
 		ClientCommandRegistrationCallback.EVENT.register(
 				(dispatcher, buildContext) -> new TetherCommand(world).register(dispatcher));
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> world.stop());
-		DevSelfTest.registerIfRequested(renderer);
+		DevSelfTest.registerIfRequested(renderer, world, actions, connection);
 	}
 }
