@@ -31,6 +31,10 @@ look of tethers and their waves, what is on the screen (spool, hint, inventory b
 change takes effect on saving, without a restart; the link distance and the links per pole count for poles placed from
 then on.
 
+The Style on the Look tab changes the whole look: Glow (dark posts, ribbons that shine), Rope (wooden stakes, hemp rope) or
+Chain (iron rods, chains). The light of the world falls on rope and chain as on blocks; after a torch is placed they take
+a moment to follow. The tether color is for Glow only, the anchor color for all three.
+
 The settings are kept in `config/tetherline.json`, which can also be edited by hand while the game is closed. Values out
 of range are brought into range, and a file that cannot be read gives the defaults.
 
@@ -57,11 +61,14 @@ only (the access token is a dummy); add `--quickPlaySingleplayer <save name>` to
 `<game folder>/saves`.
 
 With nobody at the keyboard, add `-Dtetherline.selftest=config-screen`: the game opens the mod's settings screen
-from the title screen, saves a screenshot of each tab to `<game folder>/screenshots` and quits.
+from the title screen, saves a screenshot of each tab to `<game folder>/screenshots`, clicks through the styles without
+saving, and quits.
 
 The other modes need `--quickPlaySingleplayer <save name>` with a throwaway copy of a save, which they change
-(spectator mode, time, weather). `look` puts a chain of test tethers on open ground near the player and takes pairs of
-screenshots one second apart from several places, by day and by night. `benchmark` logs frame times with no tethers,
+(spectator mode, time, weather). `look` takes the same views in every style and saves them as
+`screenshots/look-<view>-<style>.png`: a chain of test tethers on open ground, by day (twice, one second apart, to compare
+the waves) and by night, then a levelled field with poles close up, a long row, the line to the player, a torch at night
+and a dark room. It needs a save without tethers and the default settings, and leaves others. `benchmark` logs frame times with no tethers,
 2,000 in view and 100,000 in the dimension; for it, set `enableVsync:false`, `maxFps:260` (no limit),
 `inactivityFpsLimit:"minimized"` and `pauseOnLostFocus:false` in the game folder's `options.txt` and leave out the
 Dynamic FPS mod, which slows a window in the background.
