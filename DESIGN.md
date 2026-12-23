@@ -22,7 +22,8 @@ rules (section 9).
 - **Client light is cosmetic.** Pole light changes what you see, not the real light level: mobs still spawn where
   the server knows it is dark.
 - **No automation.** The mod never moves the player.
-- **One HUD element**, the spool, shown only while a pole is in range (Aidan removed an always-on overlay before).
+- **Nothing on screen without a reason** (Aidan removed an always-on overlay before): the spool shows only while
+  a pole is in range, the hint only while a pole is looked at. Each can be switched off.
 
 ## 2. Placing and removing
 
@@ -44,9 +45,12 @@ crosshair. That click does nothing else: the block behind is not hit. A block or
 the click as usual, and holding the button to mine never removes a pole, only a fresh click does. Can be switched
 off in the settings.
 
-**An inventory button places an anchor** where you stand (Aidan's request): a small button on the inventory screen
-whose tooltip also names the key that places a pole, so the mod can be discovered without reading the Controls
-screen.
+**An inventory button places an anchor** where you stand (Aidan's request): a small button on the survival
+inventory screen, between the player picture and the crafting grid, whose tooltip also names the key that places a
+pole, so the mod can be discovered without reading the Controls screen. Pressing it closes the inventory. It
+follows the panel when the recipe book opens. The creative inventory has none (`K` works there). Its place was
+chosen against Aidan's mod set, where Extreme Sound Muffler, Chest Tracker and Inventory Profiles Next have
+buttons on that screen.
 
 There is no separate remove key: looking at the pole and clicking or pressing `J` covers it, and the clear command
 below covers many at once.
@@ -61,8 +65,12 @@ block up, on poles and anchors alike: the line-of-sight test and the drawn ribbo
 a pole to an anchor changes no link. An anchor has a gold band and, above the head, a short mast with a gold tip.
 The shape can be iterated later without touching anything else.
 
-**How a pole is looked at:** a ray from the eye against the pole's box, slightly widened, within 6 blocks and not
-through walls. Poles are not blocks or entities, so the game's own targeting does not see them.
+**How a pole is looked at:** a ray from the eye against the pole's box, slightly widened, within 6 blocks. It is
+found once per tick, and the keys, the click and the hint all use that one answer. A block with a collision shape
+or an entity in front of the pole comes first; grass, flowers and torches do not hide a pole. A pole whose box your
+own eye is inside is not looked at (otherwise sneaking right after placing one would make the next click remove
+it), and none is while a screen is open or the camera is not the player's. Poles are not blocks or entities, so the
+game's own targeting does not see them.
 
 **Bulk removal.** A client-side command: `/tetherline clear <radius>` and `/tetherline clear all` (this dimension),
 confirmed by repeating the command within 10 seconds. On a server with the mod, clearing is the server's decision
@@ -335,6 +343,11 @@ its phase is advanced frame by frame.
 - Minecraft 26.x is unobfuscated: no mappings, plugin `net.fabricmc.fabric-loom` 1.20.2, Gradle 9.9.4 (wrapper),
   JDK 25 (Temurin, pinned in `mise.toml`), Fabric Loader 0.20.1, Fabric API 0.169.5+26.4.1.
 - Compile-only against Mod Menu 22.0.0-rc.3, YACL 3.9.12+26.4 and the LambDynamicLights API 4.14.1+26.4.
+- No mixins. One access widener file (`tetherline.classtweaker`) opens the container screen's `leftPos` and
+  `topPos`, which the inventory button needs and which have no public accessor.
+- Fabric API hooks in use: level render events, HUD element registry, key mappings, client commands, client tick
+  and lifecycle events, screen events, and the client pre-attack callback (which cancels the attack for the click
+  that removes a pole; it reports new presses separately from a held button).
 - **Packages:** `core` is the tether model (poles, links, the connection rule, path distances) with no Minecraft
   imports, unit-tested with JUnit (`./gradlew test`); `io` is the NBT format and the files; `render` is the
   drawing; `client` is the tether set of the current dimension, keys, the command, the connection check, the
@@ -360,7 +373,8 @@ its phase is advanced frame by frame.
    but nobody has used it with a mouse yet.
 6. Pole light. **Done**, seen at night with LambDynamicLights in its "fancy" mode only.
 6a. Aidan's interaction round: hint when looking at a pole, `J` or a click removes it, inventory button for an
-   anchor.
+   anchor. **Done**, checked by the `play` self-test through the game's own key and click handling; no physical
+   key or mouse press yet.
 7. Server side.
 8. Install into `instances/fabric-26.4/mods` (with Aidan's go-ahead), add the mod to the client doc, and remove
    Footsteps Trail once Aidan is happy with it.
