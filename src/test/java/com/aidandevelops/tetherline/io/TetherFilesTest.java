@@ -2,6 +2,7 @@ package com.aidandevelops.tetherline.io;
 
 import static com.aidandevelops.tetherline.io.TetherNbtTest.assertSame;
 import static com.aidandevelops.tetherline.io.TetherNbtTest.sample;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -75,10 +76,24 @@ class TetherFilesTest {
 		byte[] whole = Files.readAllBytes(file);
 		Files.write(file, Arrays.copyOf(whole, whole.length / 2));
 		assertSame(older, TetherFiles.load(file));
-		Files.write(file, new byte[] {1, 2, 3});
-		assertSame(older, TetherFiles.load(file));
 		Files.write(file.resolveSibling(file.getFileName() + ".bak"), new byte[0]);
 		assertEquals(0, TetherFiles.load(file).poleCount());
+	}
+
+	@Test
+	void anUnreadableFileOutlivesLaterSaves() throws IOException {
+		Path backup = file.resolveSibling(file.getFileName() + ".bak");
+		byte[] damaged = {1, 2, 3};
+		byte[] damagedBackup = {4, 5, 6};
+		Files.createDirectories(file.getParent());
+		Files.write(file, damaged);
+		Files.write(backup, damagedBackup);
+		assertEquals(0, TetherFiles.load(file).poleCount());
+		TetherFiles.save(file, older);
+		TetherFiles.save(file, newer);
+		assertArrayEquals(damaged, Files.readAllBytes(file.resolveSibling(file.getFileName() + ".unreadable")));
+		assertArrayEquals(damagedBackup, Files.readAllBytes(backup.resolveSibling(backup.getFileName() + ".unreadable")));
+		assertSame(newer, TetherFiles.load(file));
 	}
 
 	@Test

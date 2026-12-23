@@ -54,7 +54,11 @@ public final class TetherFiles {
 		return name.toString();
 	}
 
-	/** Reads a file, or its backup if the file is missing or damaged; empty if neither can be read. */
+	/**
+	 * Reads a file, or its backup if the file is missing or unreadable; empty if neither can be read. An unreadable
+	 * one (damaged, or from a newer version of the mod) is renamed to end in {@code .unreadable}, out of the way of
+	 * later saves.
+	 */
 	public static TetherSnapshot load(Path file) {
 		for (Path candidate : new Path[] {file, backupOf(file)}) {
 			if (!Files.exists(candidate)) {
@@ -66,9 +70,20 @@ public final class TetherFiles {
 			} catch (IOException | RuntimeException e) {
 				// Minecraft reports some kinds of malformed NBT with unchecked exceptions.
 				LOGGER.warn("Could not read tethers from {}", candidate, e);
+				moveAside(candidate);
 			}
 		}
 		return TetherSnapshot.EMPTY;
+	}
+
+	private static void moveAside(Path unreadable) {
+		Path aside = unreadable.resolveSibling(unreadable.getFileName() + ".unreadable");
+		try {
+			Files.move(unreadable, aside, StandardCopyOption.REPLACE_EXISTING);
+			LOGGER.warn("Kept the unreadable file as {}", aside);
+		} catch (IOException e) {
+			LOGGER.error("Could not move the unreadable file {} aside; saving will replace it", unreadable, e);
+		}
 	}
 
 	/** Replaces a file in one step, keeping the previous one as the backup. */
