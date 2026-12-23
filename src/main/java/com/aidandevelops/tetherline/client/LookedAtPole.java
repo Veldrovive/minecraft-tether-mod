@@ -40,19 +40,22 @@ public final class LookedAtPole {
 		}
 		Vec3 eye = player.getEyePosition();
 		Vec3 direction = player.getViewVector(1.0F);
-		// The game itself looks for a target less far than a pole can be, so walls beyond that are looked for here.
+		// Not the block the game has under the crosshair: that can be grass, and poles stand in grass.
 		HitResult wall = new BlockSight(player.level()).clip(eye, eye.add(direction.scale(REACH)));
 		found = find(tethers, eye, direction, client.hitResult, wall);
 	}
 
 	/**
-	 * The first pole on a line of sight, unless something else comes before it.
+	 * The first pole on a line of sight, unless a wall or an entity comes before it. A block that stops nobody, such as
+	 * grass, a flower or a torch, does not count.
 	 *
 	 * @param direction of length 1
-	 * @param target what the game takes to be under the crosshair: a block or an entity
+	 * @param target what the game has under the crosshair; counts only if it is an entity
+	 * @param wall the first block with a collision shape
 	 */
 	static int find(TetherSet tethers, Vec3 eye, Vec3 direction, @Nullable HitResult target, HitResult wall) {
-		double reach = Math.min(REACH, Math.min(distanceTo(target, eye), distanceTo(wall, eye)));
+		HitResult entity = target != null && target.getType() == HitResult.Type.ENTITY ? target : null;
+		double reach = Math.min(REACH, Math.min(distanceTo(entity, eye), distanceTo(wall, eye)));
 		return PolePicker.pick(tethers, eye.x, eye.y, eye.z, direction.x, direction.y, direction.z, reach);
 	}
 

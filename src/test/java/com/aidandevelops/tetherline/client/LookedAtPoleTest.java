@@ -48,14 +48,20 @@ class LookedAtPoleTest {
 
 	@Test
 	void aMissIsNotInTheWayHoweverNearItsPoint() {
-		assertEquals(pole, find(BlockHitResult.miss(at(1), Direction.WEST, BlockPos.ZERO), NOTHING));
+		assertEquals(pole, find(NOTHING, BlockHitResult.miss(at(1), Direction.WEST, BlockPos.ZERO)));
 	}
 
 	@Test
-	void whatIsNearerThanThePoleWins() {
-		assertEquals(TetherSet.NO_POLE, find(block(2.6), NOTHING));
+	void aBlockWithoutCollisionIsNotInTheWay() {
+		assertEquals(pole, find(block(1), NOTHING));
+		assertEquals(pole, find(block(2.6), block(2.8)));
+	}
+
+	@Test
+	void aWallOrAnEntityNearerThanThePoleWins() {
 		assertEquals(TetherSet.NO_POLE, find(entity(2.6), NOTHING));
 		assertEquals(TetherSet.NO_POLE, find(NOTHING, block(2.6)));
+		assertEquals(TetherSet.NO_POLE, find(block(1), block(2.6)));
 	}
 
 	@Test

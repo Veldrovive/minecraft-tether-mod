@@ -18,8 +18,8 @@ right corner shows how much line is left. Still to come: the optional server sid
 
 The keys are in the "Tetherline" category of the Controls screen; the click is whatever the game's own attack key is.
 
-You look at a pole when it is the first thing under the crosshair, within 6 blocks: a block, a plant or a mob in front of
-it gets the click as usual. A line under the crosshair then names the keys that do something to it.
+You look at a pole when it is the first thing under the crosshair, within 6 blocks: a block or a mob in front of it gets
+the click as usual. Grass, flowers, torches and other blocks you can walk through do not hide it. A line under the crosshair then names the keys that do something to it.
 
 A small button in the survival inventory places an anchor where you stand, and its tooltip names the keys. The creative
 inventory does not have it.

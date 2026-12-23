@@ -21,6 +21,9 @@ import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.TetherlineClient;
@@ -41,6 +44,7 @@ final class InteractionSteps {
 	private static final int VIEW_DISTANCE = 3;
 	private static final int PANEL_WIDTH = 176;
 	private static final String BLOCK = "stone";
+	private static final String GRASS = "short_grass";
 
 	private final Minecraft client = Minecraft.getInstance();
 	private final TetherlineConfig config = TetherlineConfig.get();
@@ -68,6 +72,7 @@ final class InteractionSteps {
 		hold();
 		clickWithSettingOff();
 		blockTheView();
+		lookThroughGrass();
 		useInventoryButton();
 	}
 
@@ -161,6 +166,28 @@ final class InteractionSteps {
 		removePole();
 	}
 
+	/** Grass in the pole's own block and in the one before it, which the game then has under the crosshair. */
+	private void lookThroughGrass() {
+		placeAndLook();
+		script.run(() -> {
+			setBlock(0, 0, GRASS);
+			setBlock(1, 0, GRASS);
+		}).waitTicks(TICKS_TO_SHOW).run(() -> {
+			Script.check("the game has the grass before the pole under the crosshair",
+					client.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+							&& hit.getBlockPos().equals(blockAt(1, 0)) && isGrass(1));
+			Script.check("in grass the pole is looked at", lookedAt.id() == pole);
+			checkHint("a pole in grass", "Left Button or J: remove   K: make anchor");
+		}).screenshot("play-31-pole-in-grass").run(() -> press(client.options.keyAttack)).waitTicks(TICKS_TO_SHOW)
+				.run(() -> {
+					Script.check("a click removes the pole in grass", !set().contains(pole));
+					Script.check("the grass still stands, though the button is still down", isGrass(0) && isGrass(1));
+					release(client.options.keyAttack);
+					setBlock(0, 0, "air");
+					setBlock(1, 0, "air");
+				}).waitTicks(TICKS_TO_SHOW);
+	}
+
 	private void useInventoryButton() {
 		script.run(() -> {
 			setBlock(-1, 0, "air");
@@ -251,8 +278,11 @@ final class InteractionSteps {
 	}
 
 	private void checkBlockBehind(String what, boolean stands) {
-		BlockPos behind = BlockPos.containing(poleX() - 1.0, trail.y(), trail.z(LAST));
-		Script.check(what, client.level.getBlockState(behind).isAir() != stands);
+		Script.check(what, client.level.getBlockState(blockAt(-1, 0)).isAir() != stands);
+	}
+
+	private boolean isGrass(int dx) {
+		return client.level.getBlockState(blockAt(dx, 0)).is(Blocks.SHORT_GRASS);
 	}
 
 	/** On the panel at the same place as ever, and on top of no slot and no widget of the game or of another mod. */
@@ -323,8 +353,12 @@ final class InteractionSteps {
 
 	/** @param dx blocks from the pole toward the player */
 	private void setBlock(int dx, int dy, String block) {
-		BlockPos position = BlockPos.containing(poleX() + dx, trail.y() + dy, trail.z(LAST));
+		BlockPos position = blockAt(dx, dy);
 		TestWorld.command(client, "setblock %d %d %d %s".formatted(position.getX(), position.getY(), position.getZ(), block));
+	}
+
+	private BlockPos blockAt(int dx, int dy) {
+		return BlockPos.containing(poleX() + dx, trail.y() + dy, trail.z(LAST));
 	}
 
 	private double poleX() {
