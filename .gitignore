@@ -31,6 +31,8 @@ bin/
 # fabric
 
 run/
+# written by Minecraft's logging setup when the tests run
+logs/
 
 # java
 
