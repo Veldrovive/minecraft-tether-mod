@@ -66,12 +66,12 @@ saving, and quits.
 
 The other modes need `--quickPlaySingleplayer <save name>` with a throwaway copy of a save, which they change
 (spectator mode, time, weather). `look` takes the same views in every style and saves them as
-`screenshots/look-<view>-<style>.png`: a chain of test tethers on open ground, by day (twice, one second apart, to compare
-the waves) and by night, then a levelled field with poles close up, a long row, the line to the player, a torch at night
-and a dark room. It needs a save without tethers and the default settings, and leaves others. `benchmark` logs frame times with no tethers,
-2,000 in view and 100,000 in the dimension; for it, set `enableVsync:false`, `maxFps:260` (no limit),
-`inactivityFpsLimit:"minimized"` and `pauseOnLostFocus:false` in the game folder's `options.txt` and leave out the
-Dynamic FPS mod, which slows a window in the background.
+`screenshots/look-<view>-<style>.png`: a chain of test tethers on open ground, by day (twice, one second apart, to
+compare the waves) and by night, then a levelled field with poles close up, a long row, the line to the player, a
+torch at night and a dark room. It needs a save without tethers and the default settings, and leaves others.
+`benchmark` logs frame times with no tethers, 2,000 in view and 100,000 in the dimension; for it, set
+`enableVsync:false`, `maxFps:260` (no limit), `inactivityFpsLimit:"minimized"` and `pauseOnLostFocus:false` in the
+game folder's `options.txt` and leave out the Dynamic FPS mod, which slows a window in the background.
 
 `play` uses the mod as a player would, through the code behind the keys and the command: it levels a field, lays a trail,
 walks out of range, goes behind a wall, switches and removes poles, visits the Nether and quits right after a last change.

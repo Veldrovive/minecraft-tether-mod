@@ -20,9 +20,10 @@ import net.minecraft.resources.Identifier;
 import com.aidandevelops.tetherline.TetherlineClient;
 
 /**
- * The mod's render pipelines: two for poles, which are lit by the world or not, and one for the line of each
- * {@link TetherStyle}, each with its own fragment shader. Attribute names are matched to the shaders' inputs by the game, which compiles the
- * pipelines when they are first used: its list of pipelines to compile at start is closed before mods load.
+ * The mod's render pipelines: two for poles, which are lit by the world or not, and one for the line of each {@link
+ * TetherStyle}, each with its own fragment shader. Attribute names are matched to the shaders' inputs by the game,
+ * which compiles the pipelines when they are first used: its list of pipelines to compile at start is closed before
+ * mods load.
  */
 final class TetherPipelines {
 	static final int VERTEX_BINDING = 0;

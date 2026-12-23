@@ -158,7 +158,9 @@ public final class TetherRenderer {
 
 	/**
 	 * Works out anew which cells are in range and has all of them meshed again, because the shapes and colours
-	 * of poles and the droop are in the meshes. The old meshes are drawn until then, so nothing flickers. All else is read from the settings every frame.
+	 * of poles, their light and the droop are in the meshes. The old meshes are drawn until then, for a few frames, so
+	 * nothing disappears; those of a style that is not lit are dark in one that is. All else is read from the settings
+	 * every frame.
 	 */
 	private void applySettings() {
 		cellRange = rangeInCells();
