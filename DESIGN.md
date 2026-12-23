@@ -1,7 +1,9 @@
 # Tetherline: design
 
-Status: decisions from Aidan folded in on 2026-12-23. Built so far: an empty skeleton that loads in Fabric 26.4;
-the drawing, the model, a playable client, settings and pole light (steps 2 to 6).
+Status (2026-12-23): the client-side mod is built and installed in Aidan's Fabric 26.4 profile: drawing, model,
+playable client, settings, pole light, the interaction round and the three styles (build order steps 1 to 6b).
+The server side (step 7) is not started. How to install, use, build and test it is in `README.md`; this file is
+how it works and why.
 
 A Fabric mod for Minecraft Java 26.4. You press a key to drop a tether pole; poles that can see each other join with
 a bright, drooping, glowing ribbon, so the ribbons show the path you took. Some poles are **anchors** (the "special
@@ -207,19 +209,21 @@ per pole is kept outside it.
 They have their own small shader, because vanilla's position-and-colour shader has no fog. In the Glow style they ignore world
 light, so posts look a little light at night; in the lit styles they take it as the lines do (section 6a).
 
-**Shaders** are small GLSL files in the mod's assets (`assets/tetherline/shaders/core/ribbon.vsh|fsh`,
-`pole.vsh|fsh`, shared `include/frame.glsl`), named in the pipeline as `tetherline:core/ribbon`.
+**Shaders** are small GLSL files in the mod's assets, `assets/tetherline/shaders/`: `core/ribbon.vsh` is the
+line's vertex shader for every style, `core/glow.fsh`, `rope.fsh` and `chain.fsh` paint the line of one style
+each, `core/pole.vsh|fsh` draw the poles, and `include/frame.glsl`, `waves.glsl` and `texels.glsl` are shared.
+There are two pole pipelines (unlit and lit) and one line pipeline per style.
 
 **What the look test established** (Vulkan on MoltenVK, three runs; OpenGL 4.1, one run):
 
 - **Where it draws:** `LevelRenderEvents.AFTER_SOLID_FEATURES`, with buffers and uniforms prepared in
   `BEFORE_RENDER_PASS`. That part of the frame is the same in both transparency modes; the Fabric docs' example
   event (`AFTER_TRANSLUCENT_TERRAIN`) is skipped under improved transparency. No mixins.
-- **Blend and depth:** the ribbon is blended for its soft edge, cull off, and writes depth, because water, glass
+- **Blend and depth:** the Glow ribbon is blended for its soft edge, cull off, and writes depth, because water, glass
   and the sky are drawn after it and would paint over it otherwise; fragments under 10% alpha are discarded. Poles
   are opaque and culled.
-- **Vertex data:** a ribbon vertex is 20 bytes (position relative to the cell, tangent and side as 4 signed bytes,
-  `d`). The cell's block origin is a per-instance integer attribute, combined in the shader with the camera's block
+- **Vertex data:** a ribbon vertex was 20 bytes at the time (position relative to the cell, tangent and side as 4
+  signed bytes, `d`); the styles added light and a coordinate along the link, see section 6a. The cell's block origin is a per-instance integer attribute, combined in the shader with the camera's block
   position, so positions stay exact far from the origin and a cell needs no uniform. The colour is a uniform, so
   changing it needs no re-mesh. Quads use the game's shared quad index buffer.
 - **Pipelines compile on first use** (the game's precompile list is closed before mods load); the first-use hitch
@@ -419,8 +423,9 @@ its phase is advanced frame by frame.
 6b. Styles: Rope and Chain beside Glow. **Done**, seen in stills by day, by night, by a torch and in a dark room;
    not yet in motion or under water.
 7. Server side.
-8. Install into `instances/fabric-26.4/mods` (with Aidan's go-ahead), add the mod to the client doc, and remove
-   Footsteps Trail once Aidan is happy with it.
+8. Install into `instances/fabric-26.4/mods`. **Done** on 2026-12-23 with Aidan's go-ahead; the file there is
+   replaced with each reviewed build. Still to do: Aidan removes Footsteps Trail once he is happy with the
+   tethers.
 
 ## Open questions
 
