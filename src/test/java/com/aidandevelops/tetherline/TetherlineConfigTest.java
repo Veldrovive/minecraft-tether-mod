@@ -67,6 +67,7 @@ class TetherlineConfigTest {
 		config.spoolOffsetY = 0;
 		config.spoolScale = 2.25F;
 		config.ribbonToPlayer = false;
+		config.showPoleHint = false;
 		config.polesCastLight = false;
 		config.poleBrightness = 1;
 		config.anchorBrightness = 15;

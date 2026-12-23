@@ -123,6 +123,7 @@ public final class TetherlineConfig {
 	/** 1 is one GUI pixel for each unit of the drawing. */
 	public float spoolScale = 1.0F;
 	public boolean ribbonToPlayer = true;
+	public boolean showPoleHint = true;
 
 	public boolean polesCastLight = true;
 	/** Light levels, as of a torch or a lamp. */

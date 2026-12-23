@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import com.aidandevelops.tetherline.client.LookedAtPole;
 import com.aidandevelops.tetherline.client.PlayerConnection;
 import com.aidandevelops.tetherline.client.PoleClick;
+import com.aidandevelops.tetherline.client.PoleHint;
 import com.aidandevelops.tetherline.client.PoleLighting;
 import com.aidandevelops.tetherline.client.SpoolHud;
 import com.aidandevelops.tetherline.client.TetherActions;
@@ -39,6 +40,8 @@ public final class TetherlineClient implements ClientModInitializer {
 		LookedAtPole lookedAt = new LookedAtPole(world);
 		TetherActions actions = new TetherActions(world, lookedAt);
 		TetherKeys keys = new TetherKeys(actions);
+		PoleHint hint = new PoleHint(world, lookedAt, keys);
+		hint.register();
 		PlayerConnection connection = new PlayerConnection(world, renderer);
 		SpoolHud.register(connection.spool());
 		TetherlineConfig config = TetherlineConfig.get();
@@ -47,6 +50,7 @@ public final class TetherlineClient implements ClientModInitializer {
 			world.tick(client);
 			lookedAt.tick(client);
 			keys.tick(client);
+			hint.tick(client);
 			connection.tick(client);
 			POLE_LIGHTING.tick(client.player == null ? null : client.player.position(), world.tethers(), config);
 		});

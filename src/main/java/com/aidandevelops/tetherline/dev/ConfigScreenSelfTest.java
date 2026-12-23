@@ -10,7 +10,7 @@ import com.aidandevelops.tetherline.compat.YaclConfigScreen;
 
 /** Opens the settings screen from the title screen, saves a screenshot of each of its tabs and quits. */
 final class ConfigScreenSelfTest implements ClientTickEvents.EndTick {
-	private static final String[] TABS = {"tethers", "look", "waves", "spool", "light"};
+	private static final String[] TABS = {"tethers", "look", "waves", "screen", "light"};
 	private static final int TICKS_TO_OPEN = 40;
 	private static final int TICKS_TO_SWITCH = 10;
 

@@ -70,7 +70,7 @@ public final class YaclConfigScreen {
 								settings -> settings.waveSpacing, value -> config.waveSpacing = value),
 						slider("wave_depth", TetherlineConfig.WAVE_DEPTH_PERCENT, "percent",
 								settings -> settings.waveDepthPercent, value -> config.waveDepthPercent = value)))
-				.category(category("spool",
+				.category(category("screen",
 						tickBox("show_spool", settings -> settings.showSpool, value -> config.showSpool = value),
 						corner("spool_corner", settings -> settings.spoolCorner, value -> config.spoolCorner = value),
 						slider("spool_offset_x", TetherlineConfig.SPOOL_OFFSET, "pixels",
@@ -81,7 +81,9 @@ public final class YaclConfigScreen {
 								value -> text("unit.percent", Math.round(value * 100.0F)),
 								settings -> settings.spoolScale, value -> config.spoolScale = value),
 						tickBox("ribbon_to_player",
-								settings -> settings.ribbonToPlayer, value -> config.ribbonToPlayer = value)))
+								settings -> settings.ribbonToPlayer, value -> config.ribbonToPlayer = value),
+						tickBox("show_pole_hint",
+								settings -> settings.showPoleHint, value -> config.showPoleHint = value)))
 				.category(category("light",
 						needsLightMod(tickBox("poles_cast_light",
 								settings -> settings.polesCastLight, value -> config.polesCastLight = value)),

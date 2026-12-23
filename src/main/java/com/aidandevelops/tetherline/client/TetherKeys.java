@@ -4,7 +4,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.TetherlineClient;
 
@@ -25,6 +27,19 @@ public final class TetherKeys {
 	private static KeyMapping register(String name, int key, int order) {
 		return KeyMappingHelper.registerKeyMapping(new KeyMapping("key." + TetherlineClient.MOD_ID + "." + name,
 				InputConstants.Type.KEYBOARD, key, CATEGORY, order));
+	}
+
+	/** What the player knows a key by, or null if it is not bound to any. */
+	static @Nullable Component nameOf(KeyMapping key) {
+		return key.isUnbound() ? null : key.getTranslatedKeyMessage();
+	}
+
+	@Nullable Component tetherKeyName() {
+		return nameOf(placeTether);
+	}
+
+	@Nullable Component anchorKeyName() {
+		return nameOf(placeAnchor);
 	}
 
 	public void tick(Minecraft client) {
