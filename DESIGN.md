@@ -1,7 +1,7 @@
 # Tetherline: design
 
 Status: decisions from Aidan folded in on 2026-12-23. Built so far: an empty skeleton that loads in Fabric 26.4;
-the look test (step 2) and the model (step 3) are being implemented.
+the drawing (step 2) and the model (step 3).
 
 A Fabric mod for Minecraft Java 26.4. You press a key to drop a tether pole; poles that can see each other join with
 a bright, drooping, glowing ribbon, so the ribbons show the path you took. Some poles are **anchors** (the "special
@@ -105,8 +105,14 @@ it toward the anchor.
   settings, and the waves can be switched off.
 - At 3 blocks per second you outrun the bands when walking toward the anchor (4.3 blocks per second), so they
   appear to drift back past you; stand still for a moment to read the direction.
-- **Drawn in the shader, not on the CPU.** `d` is stored in each vertex; time comes from the game's own shader
-  clock (`GameTime` in the vanilla `Globals` uniform block). Nothing is recomputed per frame.
+- **Drawn in the shader, not on the CPU.** `d` is stored in each vertex and the fragment shader places the bands.
+  Time is the mod's own real-time clock, sent as a wave phase in one small uniform block per frame. The game's
+  shader clock (`GameTime`) is not used: it follows the server's tick count, wraps every 20 minutes and jumps when
+  a server lags. The phase is wrapped in double precision on the CPU, so the motion stays smooth for any speed and
+  spacing. The waves keep moving while the game is paused.
+- **Where `d` peaks inside a link** (between two anchors, or on a link that is on no shortest path) the mesh must
+  use `min(dA + s, dB + length - s)` at each vertex, so the bands part there and run to both sides. A group with
+  no anchor has steady ribbons. Both are done when the meshes are driven by the model (step 4).
 
 ## 5. The spool
 
@@ -132,9 +138,11 @@ when you look back). It carries no information of its own and can be switched of
 Verified against the 26.4 jars on Aidan's Mac. 26.x replaced the renderer: draws go through Mojang's `renderpearl`
 API, with OpenGL and Vulkan backends (this Mac runs Vulkan on MoltenVK).
 
-**Cached meshes, animated by the shader.** The world is divided into 32-block cells. Each cell that holds links has
-one mesh in a GPU buffer, built when something in the cell changes and otherwise left alone. A frame costs one draw
-per visible cell, whatever the number of tethers. This needs the lower-level path (the mod's own `RenderPipeline`
+**Cached meshes, animated by the shader.** The world is divided into 32-block cells. Each cell that holds tethers
+has one GPU buffer (ribbons, then poles), built when something in the cell changes and otherwise left alone. A
+frame costs two draws per visible cell (poles, ribbons), whatever the number of tethers. Meshes exist only for
+cells within 256 blocks of the camera, are built at most 8 per frame, nearest first, and are culled against the
+view frustum by their bounding box. This needs the lower-level path (the mod's own `RenderPipeline`
 and buffers, drawn on the level's `RenderPass` from Fabric API's `LevelRenderEvents`), the same family of calls
 Litematica and Chest Tracker use in Aidan's mod set. The simpler path (`submitCustomGeometry`, which Footsteps Trail
 uses) rebuilds all geometry on the CPU every frame and is kept only for the one ribbon to the player.
@@ -148,13 +156,34 @@ uses) rebuilds all geometry on the CPU every frame and is kept only for the one 
 - The fragment shader shades across the width: a near-white core, the tether colour around it, and a soft edge that
   fades out. That profile is what reads as a round, glowing tube. Fog is applied the way vanilla does, so distant
   ribbons fade like terrain.
-- Far cells use fewer segments per link; the droop is invisible at that distance.
+- A ribbon is never drawn thinner than about 1.2 pixels, so a distant one stays a line instead of breaking into
+  dots.
+- Not done yet: fewer segments per link in far cells (the droop is invisible at that distance).
 
-**Poles** are flat-coloured boxes in a second cached mesh per cell, drawn with vanilla's plain position-and-colour
-shader.
+**Poles** are flat-coloured boxes with vanilla's fixed per-face shading, in the same buffer as the cell's ribbons.
+They have their own small shader, because vanilla's position-and-colour shader has no fog. They ignore world light
+for now, so posts look a little light at night.
 
-**Shaders** are two small GLSL files shipped in the mod's assets. This is the part of the new renderer with the most
-risk (two backends), so it is proven first, in the look test.
+**Shaders** are small GLSL files in the mod's assets (`assets/tetherline/shaders/core/ribbon.vsh|fsh`,
+`pole.vsh|fsh`, shared `include/frame.glsl`), named in the pipeline as `tetherline:core/ribbon`.
+
+**What the look test established** (Vulkan on MoltenVK, three runs; OpenGL 4.1, one run):
+
+- **Where it draws:** `LevelRenderEvents.AFTER_SOLID_FEATURES`, with buffers and uniforms prepared in
+  `BEFORE_RENDER_PASS`. That part of the frame is the same in both transparency modes; the Fabric docs' example
+  event (`AFTER_TRANSLUCENT_TERRAIN`) is skipped under improved transparency. No mixins.
+- **Blend and depth:** the ribbon is blended for its soft edge, cull off, and writes depth, because water, glass
+  and the sky are drawn after it and would paint over it otherwise; fragments under 10% alpha are discarded. Poles
+  are opaque and culled.
+- **Vertex data:** a ribbon vertex is 20 bytes (position relative to the cell, tangent and side as 4 signed bytes,
+  `d`). The cell's block origin is a per-instance integer attribute, combined in the shader with the camera's block
+  position, so positions stay exact far from the origin and a cell needs no uniform. The colour is a uniform, so
+  changing it needs no re-mesh. Quads use the game's shared quad index buffer.
+- **Pipelines compile on first use** (the game's precompile list is closed before mods load); the first-use hitch
+  is not measured.
+- **Open:** the one OpenGL run (with improved transparency) showed holes in the terrain. Tethers drew correctly;
+  whether the holes come from OpenGL, improved transparency, Distant Horizons on a busy machine or this mod is not
+  settled. To settle: the same run without Tetherline. Aidan's Mac uses Vulkan, where it did not appear.
 
 Ribbons are depth-tested: rock hides them. Seeing the trail through walls is not planned.
 
@@ -194,7 +223,12 @@ Measured on the model alone (unit test at 100,000 poles and 129,000 links, sight
 extending a trail 0.0004 ms, placing in a built-up area 0.001 ms, a connection check 0.001 ms, removing a pole
 0.0005 ms, a new anchor that lowers 1,000 poles 0.05 ms, a full distance recomputation 11 ms (done off the game
 thread from a snapshot that takes 2 ms), saving 106 ms and loading 8 ms (both off the game thread), file size
-3.85 bytes a pole. Frame-time numbers come from the look test (section 13, step 2).
+3.85 bytes a pole. In the game (Vulkan, render distance 16, 300 frames a case, cases interleaved, taken before the Mac got busy):
+the mod's own CPU time per frame averaged 0.06 ms with 2,035 poles in view and 0.09 ms with 100,160 poles in the
+dimension (231 draw calls, 5.7 MB of meshes for the 330 cells in range); GPU time for the main pass was within
+noise of the run without tethers. Whole-frame times were paced to 120 Hz by macOS in most runs, so they prove
+little; the one unpaced run showed +0.3 to +0.5 ms on average, not separated from noise. Aidan's call: good enough,
+no further measuring.
 
 ## 9. Server side (optional)
 
@@ -243,9 +277,11 @@ require it; Cloth Config is required by one). Both are optional at runtime.
 - Minecraft 26.x is unobfuscated: no mappings, plugin `net.fabricmc.fabric-loom` 1.20.2, Gradle 9.9.4 (wrapper),
   JDK 25 (Temurin, pinned in `mise.toml`), Fabric Loader 0.20.1, Fabric API 0.169.5+26.4.1.
 - Compile-only against Mod Menu 22.0.0-rc.3, YACL 3.9.12+26.4 and the LambDynamicLights API 4.14.1+26.4.
-- **Source sets:** `main` holds what client and server share (the tether model, the connection rule, path
-  distances, the file and wire format, the server logic); `client` holds drawing, keys, the spool, settings and
-  integrations. The model has no Minecraft rendering in it and is unit-tested with JUnit.
+- **Packages:** `core` is the tether model (poles, links, the connection rule, path distances) with no Minecraft
+  imports, unit-tested with JUnit (`./gradlew test`); `io` is the NBT format and the files; `render` is the
+  drawing; `dev` is the self-test scaffolding; `compat` the optional integrations.
+- **Source sets:** still one. It is split into `main` (what client and server share) and `client` when the server
+  side is built (step 7).
 - **Testing in the game:** `tools/launch_test.py` starts 26.4 in a throwaway game folder beside a copy of the real
   mod set; `-Dtetherline.selftest=<mode>` makes the game run a scripted check, save screenshots and quit.
 - Implementation is done by subagents from briefs; the design and the review of what comes back stay with the
@@ -255,10 +291,10 @@ require it; Cloth Config is required by one). Both are optional at runtime.
 
 1. Skeleton that builds, loads beside the real mod set and shows in Mod Menu. **Done.**
 2. Look test: the ribbon, waves and poles drawn from cached meshes with the mod's own shaders, on hard-coded
-   tethers, with screenshots for Aidan and a frame-time benchmark. Proves the riskiest part first.
-3. The model: poles, links, the connection rule, path distances, files; unit-tested. Source sets split.
+   tethers, with screenshots for Aidan and a frame-time benchmark. **Done.**
+3. The model: poles, links, the connection rule, path distances, files; unit-tested. **Done.**
 4. Playable client: keys, placing and removing, cell meshes driven by the model, the spool, the ribbon to the
-   player.
+   player, saving per world.
 5. Settings screen.
 6. Pole light.
 7. Server side.
