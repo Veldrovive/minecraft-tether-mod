@@ -26,16 +26,30 @@ rules (section 9).
 
 ## 2. Placing and removing
 
-Three key binds in their own "Tetherline" category of the vanilla Controls screen (Fabric's key mapping API), so
+Two key binds in their own "Tetherline" category of the vanilla Controls screen (Fabric's key mapping API), so
 Controlling's search and Amecs' modifier keys work on them.
 
 | Action | Default key | What it does |
 | --- | --- | --- |
-| Place tether | `J` | Drops a pole where you stand |
-| Place anchor | `K` | Drops an anchor; pressed while looking at a pole, switches it between pole and anchor |
-| Remove tether | `U` | Removes the pole you are looking at (within 6 blocks), else the nearest within 3 blocks |
+| Tether | `J` | Drops a pole where you stand; pressed while looking at a pole, removes that pole |
+| Anchor | `K` | Drops an anchor; pressed while looking at a pole, switches it between pole and anchor |
 
-`J`, `K` and `U` are free in Aidan's current `options.txt`; every key nearer to WASD is taken.
+`J` and `K` are free in Aidan's current `options.txt`; every key nearer to WASD is taken.
+
+**Looking at a pole** shows a small hint under the crosshair with the keys as they are bound: click or `J` to
+remove, `K` to make it an anchor (or a plain pole again). It appears only then (Aidan's request).
+
+**Clicking a pole removes it** (Aidan's request): the attack click, when the pole is the first thing under the
+crosshair. That click does nothing else: the block behind is not hit. A block or a mob in front of the pole gets
+the click as usual, and holding the button to mine never removes a pole, only a fresh click does. Can be switched
+off in the settings.
+
+**An inventory button places an anchor** where you stand (Aidan's request): a small button on the inventory screen
+whose tooltip also names the key that places a pole, so the mod can be discovered without reading the Controls
+screen.
+
+There is no separate remove key: looking at the pole and clicking or pressing `J` covers it, and the clear command
+below covers many at once.
 
 **Position.** A pole stands in the block column you are in: x and z snap to the centre of the block, y is your feet.
 In the air or swimming it drops to the first floor within 4 blocks below; with no floor it floats where you are.
@@ -47,8 +61,8 @@ block up, on poles and anchors alike: the line-of-sight test and the drawn ribbo
 a pole to an anchor changes no link. An anchor has a gold band and, above the head, a short mast with a gold tip.
 The shape can be iterated later without touching anything else.
 
-**Looking at a pole** (for `K` and `U`) is a ray from the eye against the pole's box, slightly widened, within 6
-blocks and not through walls. Poles are not blocks or entities, so the game's own targeting does not see them.
+**How a pole is looked at:** a ray from the eye against the pole's box, slightly widened, within 6 blocks and not
+through walls. Poles are not blocks or entities, so the game's own targeting does not see them.
 
 **Bulk removal.** A client-side command: `/tetherline clear <radius>` and `/tetherline clear all` (this dimension),
 confirmed by repeating the command within 10 seconds. On a server with the mod, clearing is the server's decision
@@ -127,8 +141,8 @@ view in first person. It is registered through Fabric API's HUD element registry
 
 | State | When | What the spool shows |
 | --- | --- | --- |
-| Connected | A pole passes the connection rule | Thread wound on the spool in proportion to the line left (`1 - distance / L`); cyan, red once a quarter or less is left |
-| Blocked | Poles are in range but none is in line of sight | The thread that range would give, in red, with a vertical bar (a wall) across the spool |
+| Connected | A pole passes the connection rule | Thread wound on the spool in proportion to the line left (`1 - distance / L`), and a line running off it toward the middle of the screen; cyan, red once a quarter or less is left |
+| Blocked | Poles are in range but none is in line of sight | The thread that range would give, in red, and the line running off stops at a vertical bar (a wall) standing in its way (Aidan's request: the bar blocks the line, it is not across the spool) |
 | Snapped | The connection was just lost by distance (not by removing the pole) | An empty red spool for 2 seconds |
 | Hidden | No pole in range | Nothing |
 
@@ -210,6 +224,11 @@ Ribbons are depth-tested: rock hides them. Seeing the trail through walls is not
   config-screen library.
 - **Tethers:** `tetherline/<world>/<dimension>.dat` in the game folder: `<world>` is `singleplayer/<save folder>`
   or `multiplayer/<server address>`. One set per entry in the multiplayer list (an entry is known by its address).
+- **Every world has its own set** (Aidan's requirement): the file is named by the dimension's id, so the
+  Overworld, the Nether, the End, a datapack dimension and each world of a multi-world server (which the server
+  presents to the client as a dimension with its own id) are separate. Known limit: a proxy network that puts
+  several servers behind one address, each with a `minecraft:overworld`, cannot be told apart by address and id;
+  the server-side component solves that for servers that install it.
   Characters a file system refuses are percent-encoded (`minecraft%3Aoverworld.dat`), so two names never collide.
 - **Format:** compressed NBT, the game's own format, with a format number. A few arrays for the whole set, not a
   compound per pole: positions as steps from the previous pole, links as "how many poles back", ids as runs. A
