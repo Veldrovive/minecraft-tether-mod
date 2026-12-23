@@ -133,8 +133,8 @@ class TetherlineConfigTest {
 
 		TetherlineConfig high = read("""
 				{"linkDistance": 1000, "linksPerPole": 1000, "drawDistance": 100000, "ribbonWidth": 9, "droopPercent": 100,
-				"waveSpeed": 1000, "waveSpacing": 1000, "waveDepthPercent": 1000, "spoolOffsetX": 1000, "spoolOffsetY": 1000,
-				"spoolScale": 1000, "poleBrightness": 16, "anchorBrightness": 1000, "anchorColor": 305419896}
+				"waveSpeed": 1000, "waveSpacing": 1000, "waveDepthPercent": 1000, "spoolOffsetX": 1000,
+				"spoolOffsetY": 1000, "spoolScale": 1000, "poleBrightness": 16, "anchorBrightness": 1000, "anchorColor": 305419896}
 				""");
 		assertEquals(48, high.linkDistance);
 		assertEquals(8, high.linksPerPole);

@@ -29,6 +29,7 @@ public final class DevSelfTest {
 			case "look" -> new LookSelfTest(renderer);
 			case "play" -> new PlaySelfTest(world, actions, connection);
 			case "play-verify" -> new PlayVerifySelfTest(world);
+			case "settings" -> new SettingsSelfTest(renderer, world, actions, connection);
 			case "benchmark" -> new BenchmarkSelfTest(renderer);
 			default -> null;
 		};

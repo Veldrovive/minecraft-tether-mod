@@ -3,50 +3,48 @@ package com.aidandevelops.tetherline.dev;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.tabs.TabNavigationBar;
 import net.minecraft.client.gui.screens.TitleScreen;
 
-import com.aidandevelops.tetherline.TetherlineClient;
 import com.aidandevelops.tetherline.compat.YaclConfigScreen;
 
-/** Opens the settings screen from the title screen, saves a screenshot and quits. */
+/** Opens the settings screen from the title screen, saves a screenshot of each of its tabs and quits. */
 final class ConfigScreenSelfTest implements ClientTickEvents.EndTick {
-	/** Long enough for the screen to be drawn at least once before the screenshot. */
-	private static final int TICKS_BEFORE_SCREENSHOT = 40;
-	/** Long enough after that for the screenshot to be written before the game quits. */
-	private static final int TICKS_BEFORE_QUIT = 100;
+	private static final String[] TABS = {"tethers", "look", "waves", "spool", "light"};
+	private static final int TICKS_TO_OPEN = 40;
+	private static final int TICKS_TO_SWITCH = 10;
 
-	private int ticksSinceOpened = -1;
+	private final Minecraft client = Minecraft.getInstance();
+	private final Script script = new Script();
 
-	@Override
-	public void onEndTick(Minecraft client) {
-		if (ticksSinceOpened < 0) {
-			if (client.gui.overlay() == null && client.gui.screen() instanceof TitleScreen titleScreen) {
-				open(client, titleScreen);
-			}
-			return;
+	ConfigScreenSelfTest() {
+		if (FabricLoader.getInstance().isModLoaded("yet_another_config_lib_v3")) {
+			script.waitFor("the title screen shows",
+					() -> client.gui.overlay() == null && client.gui.screen() instanceof TitleScreen);
+			visitTabs();
+		} else {
+			script.run(() -> Script.check("YetAnotherConfigLib is installed, so there is a screen to open", false));
 		}
+		script.run(client::stop);
+	}
 
-		ticksSinceOpened++;
-		if (ticksSinceOpened == TICKS_BEFORE_SCREENSHOT) {
-			Screen screen = client.gui.screen();
-			TetherlineClient.LOGGER.info("Self-test: screen showing is {}",
-					screen == null ? "none" : screen.getClass().getName());
-			Screenshot.grab(client, false);
-		} else if (ticksSinceOpened == TICKS_BEFORE_QUIT) {
-			TetherlineClient.LOGGER.info("Self-test: done, quitting");
-			client.stop();
+	private void visitTabs() {
+		script.run(() -> client.gui.setScreen(YaclConfigScreen.create(client.gui.screen()))).waitTicks(TICKS_TO_OPEN)
+				.run(() -> Script.check("a tab for every group", tabBar().getTabs().size() == TABS.length));
+		for (int i = 0; i < TABS.length; i++) {
+			int tab = i;
+			script.run(() -> tabBar().selectTab(tab, false)).waitTicks(TICKS_TO_SWITCH)
+					.screenshot("config-" + (tab + 1) + "-" + TABS[tab]);
 		}
 	}
 
-	private void open(Minecraft client, TitleScreen titleScreen) {
-		if (!FabricLoader.getInstance().isModLoaded("yet_another_config_lib_v3")) {
-			TetherlineClient.LOGGER.error("Self-test: YetAnotherConfigLib is not installed, no settings screen to open");
-			client.stop();
-			return;
-		}
-		client.gui.setScreen(YaclConfigScreen.create(titleScreen));
-		ticksSinceOpened = 0;
+	private TabNavigationBar tabBar() {
+		return client.gui.screen().children().stream().filter(TabNavigationBar.class::isInstance)
+				.map(TabNavigationBar.class::cast).findFirst().orElseThrow();
+	}
+
+	@Override
+	public void onEndTick(Minecraft client) {
+		script.tick();
 	}
 }
