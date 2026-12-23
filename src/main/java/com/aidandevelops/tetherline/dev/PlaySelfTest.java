@@ -58,7 +58,7 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 		goBehindWall();
 		switchAnchor();
 		removePole();
-		new InteractionSteps(script, trail, world, lookedAt, hint).add();
+		new InteractionSteps(script, trail, world, connection, lookedAt, hint).add();
 		useCommand();
 		changeDimension();
 		leaveUnsaved();

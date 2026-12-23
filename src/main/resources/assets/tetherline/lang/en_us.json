@@ -73,7 +73,7 @@
 	"tetherline.config.show_pole_hint": "Hint when looking at a pole",
 	"tetherline.config.show_pole_hint.description": "A line of text under the crosshair says which keys remove a pole or make it an anchor, only while you look at one.",
 	"tetherline.config.show_inventory_button": "Inventory button",
-	"tetherline.config.show_inventory_button.description": "A small button in the survival inventory places an anchor where you stand.",
+	"tetherline.config.show_inventory_button.description": "While the inventory is open, the spool's place on the screen has a small button that places an anchor where you stand. It follows the corner, distances and size set for the spool.",
 
 	"tetherline.config.category.light": "Light",
 	"tetherline.config.poles_cast_light": "Poles cast light",

@@ -1,5 +1,0 @@
-accessWidener v2 official
-
-# Where the panel of the inventory screen is: the button on it has to follow when the recipe book pushes it aside.
-accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	leftPos	I
-accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	topPos	I

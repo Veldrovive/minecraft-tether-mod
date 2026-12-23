@@ -43,9 +43,10 @@ public final class TetherlineClient implements ClientModInitializer {
 		TetherKeys keys = new TetherKeys(actions);
 		PoleHint hint = new PoleHint(world, lookedAt, keys);
 		hint.register();
-		new InventoryButton(actions, keys).register();
+		InventoryButton inventoryButton = new InventoryButton(actions, keys);
+		inventoryButton.register();
 		PlayerConnection connection = new PlayerConnection(world, renderer);
-		SpoolHud.register(connection.spool());
+		SpoolHud.register(connection.spool(), inventoryButton::isShown);
 		TetherlineConfig config = TetherlineConfig.get();
 		config.onChange(POLE_LIGHTING::checkSoon);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {

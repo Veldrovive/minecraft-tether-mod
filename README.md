@@ -21,8 +21,8 @@ The keys are in the "Tetherline" category of the Controls screen; the click is w
 You look at a pole when it is the first thing under the crosshair, within 6 blocks: a block or a mob in front of it gets
 the click as usual. Grass, flowers, torches and other blocks you can walk through do not hide it. A line under the crosshair then names the keys that do something to it.
 
-A small button in the survival inventory places an anchor where you stand, and its tooltip names the keys. The creative
-inventory does not have it.
+While the inventory is open, survival or creative, a small anchor sits where the spool is otherwise (bottom right unless
+you move the spool). Clicking it places an anchor where you stand, and its tooltip names the keys.
 
 ## Settings
 
@@ -47,8 +47,6 @@ mise exec -- ./gradlew build
 
 The jar lands in `build/libs/tetherline-<version>.jar`.
 
-The two pictures of the inventory button are drawn by `tools/make_button_sprites.py`; run it again after changing them there.
-
 ## Test in the game
 
 `tools/launch_test.py <game folder>` starts Fabric 26.4 without the launcher, using the launcher's own Java,
@@ -71,7 +69,8 @@ Dynamic FPS mod, which slows a window in the background.
 `play` uses the mod as a player would, through the code behind the keys and the command: it levels a field, lays a trail,
 walks out of range, goes behind a wall, switches and removes poles, visits the Nether and quits right after a last change.
 On the way it presses the keys, the attack button and the inventory button the way the game's input handlers do, to check
-what a click on a pole does and does not do, the hint, and that the button is on top of no other widget.
+what a click on a pole does and does not do, the hint, and that the button is in the spool's place and on top of
+no other widget.
 It logs a `Self-test: PASS` or `FAIL` line for every check, and saves `screenshots/play-*.png`. Start it on a save without
 tethers, so delete `<game folder>/tetherline` first. `play-verify`, started afterwards on the same save, checks that the
 same tethers were loaded from the files, and then clears them.

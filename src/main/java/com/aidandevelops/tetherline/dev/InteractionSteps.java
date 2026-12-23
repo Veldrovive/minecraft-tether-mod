@@ -13,14 +13,21 @@ import net.minecraft.client.InputType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.ImageButton;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -29,7 +36,9 @@ import org.jspecify.annotations.Nullable;
 import com.aidandevelops.tetherline.TetherlineClient;
 import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.client.LookedAtPole;
+import com.aidandevelops.tetherline.client.PlayerConnection;
 import com.aidandevelops.tetherline.client.PoleHint;
+import com.aidandevelops.tetherline.client.SpoolGauge;
 import com.aidandevelops.tetherline.client.TetherWorld;
 import com.aidandevelops.tetherline.core.TetherSet;
 
@@ -42,7 +51,9 @@ final class InteractionSteps {
 	private static final int POLE_AT = 15;
 	/** The player looks at it from here. A block stands right behind it, still within the player's reach. */
 	private static final int VIEW_DISTANCE = 3;
-	private static final int PANEL_WIDTH = 176;
+	/** The key itself, and the character it stands for: some of the game's code goes by the one and some by the other. */
+	private static final KeyEvent ENTER = new KeyEvent(InputConstants.KEY_RETURN, '\r', 0, false);
+	private static final KeyEvent TAB = new KeyEvent(InputConstants.KEY_TAB, '\t', 0, false);
 	private static final String BLOCK = "stone";
 	private static final String GRASS = "short_grass";
 
@@ -51,16 +62,19 @@ final class InteractionSteps {
 	private final Script script;
 	private final TestTrail trail;
 	private final TetherWorld world;
+	private final PlayerConnection connection;
 	private final LookedAtPole lookedAt;
 	private final PoleHint hint;
 	private int pole;
 	private int polesBefore;
-	private int panelBefore;
+	private int recipeBookBefore;
 
-	InteractionSteps(Script script, TestTrail trail, TetherWorld world, LookedAtPole lookedAt, PoleHint hint) {
+	InteractionSteps(Script script, TestTrail trail, TetherWorld world, PlayerConnection connection,
+			LookedAtPole lookedAt, PoleHint hint) {
 		this.script = script;
 		this.trail = trail;
 		this.world = world;
+		this.connection = connection;
 		this.lookedAt = lookedAt;
 		this.hint = hint;
 	}
@@ -178,7 +192,7 @@ final class InteractionSteps {
 							&& hit.getBlockPos().equals(blockAt(1, 0)) && isGrass(1));
 			Script.check("in grass the pole is looked at", lookedAt.id() == pole);
 			checkHint("a pole in grass", "Left Button or J: remove   K: make anchor");
-		}).screenshot("play-31-pole-in-grass").run(() -> press(client.options.keyAttack)).waitTicks(TICKS_TO_SHOW)
+		}).screenshot("play-26-pole-in-grass").run(() -> press(client.options.keyAttack)).waitTicks(TICKS_TO_SHOW)
 				.run(() -> {
 					Script.check("a click removes the pole in grass", !set().contains(pole));
 					Script.check("the grass still stands, though the button is still down", isGrass(0) && isGrass(1));
@@ -188,46 +202,108 @@ final class InteractionSteps {
 				}).waitTicks(TICKS_TO_SHOW);
 	}
 
+	/** With a pole near, so that the spool would be on the screen if the button did not take its place. */
 	private void useInventoryButton() {
+		placeAndLook();
 		script.run(() -> {
 			setBlock(-1, 0, "air");
 			TestWorld.command(client, "gamemode survival @a");
+			TestWorld.command(client, "give @a stone 5");
 			polesBefore = set().poleCount();
-		});
-		openInventory();
-		script.run(() -> checkButtonPlace("recipe book closed")).screenshot("play-26-inventory")
-				.run(this::clickRecipeBook).waitTicks(TICKS_TO_SHOW).run(() -> {
-					Script.check("the recipe book pushes the panel aside", inventory().leftPos != panelBefore);
-					checkButtonPlace("recipe book open");
-				}).screenshot("play-27-inventory-recipe-book").run(this::clickRecipeBook).waitTicks(TICKS_TO_SHOW)
-				.run(() -> {
-					checkButtonPlace("recipe book closed again");
-					// A tooltip shows on a widget that was reached with the keyboard as it does under the mouse.
-					client.setLastInputType(InputType.KEYBOARD_TAB);
-					inventory().setFocused(button());
-				}).waitTicks(TICKS_TO_SHOW).screenshot("play-28-inventory-tooltip").run(() -> clickOn(button()))
-				.waitTicks(TICKS_TO_SHOW).run(() -> {
-					Script.check("the button places an anchor", set().poleCount() == polesBefore + 1
-							&& set().isAnchor(poleAtFeet()));
-					Script.check("and closes the inventory", client.gui.screen() == null);
-				}).screenshot("play-29-anchor-from-inventory");
-		openInventory();
-		script.run(() -> clickOn(button())).waitTicks(TICKS_TO_SHOW).run(() -> {
-			Script.check("where a pole stands it places none", set().poleCount() == polesBefore + 1);
+		}).waitTicks(TICKS_TO_SHOW);
+		lookAtInventoryButton();
+		openInventory(InventoryScreen.class);
+		script.run(() -> clickOn(button())).waitTicks(TICKS_TO_SHOW).run(() -> checkAnchorPlaced("a click"))
+				.screenshot("play-40-anchor-from-inventory");
+		openInventory(InventoryScreen.class);
+		script.run(() -> {
+			focusWithTab();
+			client.gui.screen().keyPressed(ENTER);
+		}).waitTicks(TICKS_TO_SHOW).run(() -> {
+			Script.check("where a pole stands it places none, pressed with the Enter key",
+					set().poleCount() == polesBefore + 1);
 			Script.check("and closes the inventory all the same", client.gui.screen() == null);
-		}).screenshot("play-30-refused-from-inventory").run(() -> {
-			config.showInventoryButton = false;
+		}).screenshot("play-41-refused-from-inventory").run(() -> set().remove(poleAtFeet()));
+		clickWithItemInHand();
+		script.run(() -> {
+			set().remove(poleAtFeet());
+			config.spoolCorner = TetherlineConfig.Corner.BOTTOM_LEFT;
 			config.save();
 		});
-		openInventory();
+		openInventory(InventoryScreen.class);
+		script.run(() -> checkButtonPlace("in the left corner")).run(this::clickRecipeBook).waitTicks(TICKS_TO_SHOW)
+				.run(() -> checkButtonPlace("in the left corner, recipe book open")).screenshot("play-42-left-corner")
+				.run(this::clickRecipeBook).run(() -> {
+					client.gui.screen().onClose();
+					config.spoolCorner = TetherlineConfig.Corner.BOTTOM_RIGHT;
+					config.save();
+					TestWorld.command(client, "gamemode creative @a");
+				}).waitTicks(TICKS_TO_ARRIVE);
+		openInventory(CreativeModeInventoryScreen.class);
+		script.run(() -> checkButtonPlace("creative")).screenshot("play-43-creative").run(() -> {
+			Script.check("the Tab key comes to the button, creative", focusWithTab());
+		}).waitTicks(TICKS_TO_SHOW).screenshot("play-44-creative-highlighted").run(() -> clickOn(button()))
+				.waitTicks(TICKS_TO_SHOW).run(() -> checkAnchorPlaced("a click in creative")).run(() -> {
+					set().remove(poleAtFeet());
+					config.showInventoryButton = false;
+					config.save();
+				});
+		openInventory(CreativeModeInventoryScreen.class);
 		script.run(() -> {
 			Script.check("with the setting off there is no button", button() == null);
+		}).screenshot("play-45-setting-off").run(() -> {
 			client.gui.screen().onClose();
 			config.showInventoryButton = true;
 			config.save();
-			set().remove(poleAtFeet());
-			TestWorld.command(client, "gamemode creative @a");
 		}).waitTicks(TICKS_TO_SHOW);
+		removePole();
+	}
+
+	private void lookAtInventoryButton() {
+		script.screenshot("play-30-spool-before-inventory");
+		openInventory(InventoryScreen.class);
+		script.run(() -> {
+			Script.check("a pole is near, so there would be a spool",
+					connection.spool().state(Util.getMillis()) == SpoolGauge.State.CONNECTED);
+			checkButtonPlace("recipe book closed");
+			recipeBookBefore = recipeBook().getX();
+		}).screenshot("play-31-inventory").run(this::clickRecipeBook).waitTicks(TICKS_TO_SHOW).run(() -> {
+			Script.check("the recipe book pushes the panel aside", recipeBook().getX() != recipeBookBefore);
+			checkButtonPlace("recipe book open");
+		}).screenshot("play-32-inventory-recipe-book").run(this::clickRecipeBook).waitTicks(TICKS_TO_SHOW)
+				.run(() -> Script.check("the Tab key comes to the button", focusWithTab())).waitTicks(TICKS_TO_SHOW)
+				.run(() -> Script.check("and lights it up", button().isHighlighted()))
+				.screenshot("play-33-inventory-tooltip");
+		for (int guiScale = 1; guiScale <= 4; guiScale++) {
+			int scale = guiScale;
+			script.run(() -> client.options.guiScale().set(scale)).waitTicks(TICKS_TO_SHOW)
+					.run(() -> checkButtonPlace("GUI scale " + scale)).screenshot("play-34-button-gui-scale-" + scale)
+					.run(this::focusWithTab).waitTicks(TICKS_TO_SHOW)
+					.screenshot("play-35-highlighted-gui-scale-" + scale);
+		}
+		script.run(() -> client.options.guiScale().set(0)).waitTicks(TICKS_TO_SHOW)
+				.run(() -> client.gui.screen().onClose()).waitTicks(TICKS_TO_SHOW);
+	}
+
+	/** Outside the panel a click throws what is held on the cursor. One on the button must not. */
+	private void clickWithItemInHand() {
+		openInventory(InventoryScreen.class);
+		script.run(() -> {
+			// Not with a click: the screen looks for the slot under the real mouse.
+			client.gameMode.handleContainerInput(inventory().getMenu().containerId, slotWith(Items.STONE).index, 0,
+					ContainerInput.PICKUP, client.player);
+			Script.check("an item is held on the cursor", inventory().getMenu().getCarried().is(Items.STONE));
+			clickOn(button());
+		}).waitTicks(TICKS_TO_ARRIVE).run(() -> {
+			checkAnchorPlaced("a click with an item held");
+			Script.check("the item is back in the inventory", client.player.getInventory().countItem(Items.STONE) == 5);
+		});
+	}
+
+	private void checkAnchorPlaced(String by) {
+		Script.check(by + " on the button places an anchor",
+				set().poleCount() == polesBefore + 1 && set().isAnchor(poleAtFeet()));
+		Script.check("and closes the inventory", client.gui.screen() == null);
 	}
 
 	/** Puts up a pole with a block behind it and goes to look at it. */
@@ -260,9 +336,9 @@ final class InteractionSteps {
 		script.run(() -> set().remove(pole));
 	}
 
-	private void openInventory() {
+	private void openInventory(Class<? extends Screen> expected) {
 		script.run(() -> press(client.options.keyInventory)).waitFor("the inventory opens",
-				() -> client.gui.screen() instanceof InventoryScreen).waitTicks(TICKS_TO_SHOW)
+				() -> expected.isInstance(client.gui.screen())).waitTicks(TICKS_TO_SHOW)
 				.run(() -> release(client.options.keyInventory));
 	}
 
@@ -285,54 +361,77 @@ final class InteractionSteps {
 		return client.level.getBlockState(blockAt(dx, 0)).is(Blocks.SHORT_GRASS);
 	}
 
-	/** On the panel at the same place as ever, and on top of no slot and no widget of the game or of another mod. */
+	/** Where the spool is with the default offsets and size, and on top of no slot and no widget of the game or another mod. */
 	private void checkButtonPlace(String when) {
-		InventoryScreen inventory = inventory();
-		ImageButton button = button();
-		TetherlineClient.LOGGER.info("Self-test: {}: panel at {}, {}", when, inventory.leftPos, inventory.topPos);
+		Screen screen = client.gui.screen();
+		AbstractWidget button = button();
+		ScreenRectangle place = button.getRectangle();
+		TetherlineClient.LOGGER.info("Self-test: the button, {}: {} on a screen of {} x {}", when, place, screen.width,
+				screen.height);
+		int left = config.spoolCorner.right ? screen.width - 4 - 12 : 4;
+		Script.check("the button is in the spool's place, " + when,
+				place.equals(new ScreenRectangle(left, screen.height - 4 - 14, 12, 14)));
 		boolean free = true;
-		for (AbstractWidget widget : Screens.getWidgets(inventory)) {
-			ScreenRectangle place = widget.getRectangle();
-			TetherlineClient.LOGGER.info("Self-test: widget {} \"{}\" at {}, {}, size {} x {}", widget.getClass().getName(),
-					widget.getMessage().getString(), place.left() - inventory.leftPos, place.top() - inventory.topPos,
-					place.width(), place.height());
-			free &= widget == button || !place.overlaps(button.getRectangle());
-		}
-		for (Slot slot : inventory.getMenu().slots) {
-			free &= !new ScreenRectangle(inventory.leftPos + slot.x - 1, inventory.topPos + slot.y - 1, 18, 18)
-					.overlaps(button.getRectangle());
+		for (AbstractWidget widget : Screens.getWidgets(screen)) {
+			ScreenRectangle other = widget.getRectangle();
+			TetherlineClient.LOGGER.info("Self-test: widget {} \"{}\" at {}", widget.getClass().getName(),
+					widget.getMessage().getString(), other);
+			free &= widget == button || !other.overlaps(place);
 		}
 		Script.check("the button is on top of nothing, " + when, free);
-		int panel = inventory.leftPos;
-		Script.check("the button is on the panel, " + when,
-				button.getX() > panel && button.getRight() < panel + PANEL_WIDTH);
-		panelBefore = panel;
+		// Nothing is under the mouse while the keyboard is in use.
+		client.setLastInputType(InputType.MOUSE);
+		GuiEventListener clicked = screen.getChildAt(place.left() + 6, place.top() + 7).orElse(null);
+		TetherlineClient.LOGGER.info("Self-test: a click there goes to {}", clicked);
+		Script.check("a click there goes to the button, " + when, clicked == button);
+	}
+
+	/** As a player without a mouse gets there. */
+	private boolean focusWithTab() {
+		client.setLastInputType(InputType.KEYBOARD_TAB);
+		Screen screen = client.gui.screen();
+		for (int presses = 1; presses <= 30; presses++) {
+			screen.keyPressed(TAB);
+			if (button().isFocused()) {
+				TetherlineClient.LOGGER.info("Self-test: the button has the focus after {} presses of Tab", presses);
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private void clickRecipeBook() {
+		clickOn(recipeBook());
+	}
+
+	private AbstractWidget recipeBook() {
 		// Vanilla's class for it is private.
-		clickOn(Screens.getWidgets(inventory()).stream()
+		return Screens.getWidgets(client.gui.screen()).stream()
 				.filter(widget -> widget.getClass().getSimpleName().equals("RecipeBookToggleButton")).findFirst()
-				.orElseThrow());
+				.orElseThrow();
+	}
+
+	private Slot slotWith(Item item) {
+		return inventory().getMenu().slots.stream().filter(slot -> slot.getItem().is(item)).findFirst().orElseThrow();
 	}
 
 	private void clickOn(AbstractWidget widget) {
 		MouseButtonEvent event = new MouseButtonEvent(widget.getX() + widget.getWidth() / 2.0,
 				widget.getY() + widget.getHeight() / 2.0, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
-		InventoryScreen inventory = inventory();
+		Screen screen = client.gui.screen();
 		// As the game does first; without it nothing is under the mouse.
 		client.setLastInputType(InputType.MOUSE);
-		inventory.mouseClicked(event, false);
-		inventory.mouseReleased(event);
+		screen.mouseClicked(event, false);
+		screen.mouseReleased(event);
 	}
 
 	private InventoryScreen inventory() {
 		return (InventoryScreen) client.gui.screen();
 	}
 
-	private @Nullable ImageButton button() {
+	private @Nullable AbstractWidget button() {
 		Component name = Component.translatable("tetherline.inventory.place_anchor");
-		return (ImageButton) Screens.getWidgets(inventory()).stream().filter(widget -> widget.getMessage().equals(name))
+		return Screens.getWidgets(client.gui.screen()).stream().filter(widget -> widget.getMessage().equals(name))
 				.findFirst().orElse(null);
 	}
 
