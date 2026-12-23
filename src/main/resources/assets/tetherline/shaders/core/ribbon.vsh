@@ -1,0 +1,42 @@
+#version 330
+#extension GL_ARB_separate_shader_objects : require
+
+#include <minecraft:fog.glsl>
+#include <minecraft:globals.glsl>
+#include <minecraft:projection.glsl>
+#include <tetherline:frame.glsl>
+
+layout(location = 0) in vec3 Position;
+layout(location = 1) in vec4 TangentSide;
+layout(location = 2) in float PathDistance;
+layout(location = 3) in ivec3 CellOrigin;
+
+layout(location = 0) out float sphericalVertexDistance;
+layout(location = 1) out float cylindricalVertexDistance;
+layout(location = 2) out float across;
+layout(location = 3) out float pathDistance;
+
+// Below this a distant ribbon would fall between pixels and break up into dots.
+const float MIN_HALF_WIDTH_PIXELS = 0.6;
+
+void main() {
+    // Integer subtraction first, so the result stays exact far from the world origin.
+    vec3 centre = Position + vec3(CellOrigin - CameraBlockPos) + CameraOffset;
+
+    float depth = max(-(ViewMat * vec4(centre, 1.0)).z, 0.0);
+    float blocksPerPixel = 2.0 * depth / (abs(ProjMat[1][1]) * ScreenSize.y);
+    float halfWidth = max(RibbonRadius, blocksPerPixel * MIN_HALF_WIDTH_PIXELS);
+
+    // Perpendicular to both the cable and the line of sight: the strip always shows its full width.
+    vec3 sideways = cross(TangentSide.xyz, centre);
+    float sidewaysLength = length(sideways);
+    vec3 offset = sidewaysLength > 1.0e-5 ? sideways / sidewaysLength : vec3(0.0);
+
+    across = sign(TangentSide.w);
+    pathDistance = PathDistance;
+    vec3 corner = centre + offset * across * halfWidth;
+    gl_Position = ProjMat * ViewMat * vec4(corner, 1.0);
+
+    sphericalVertexDistance = fog_spherical_distance(centre);
+    cylindricalVertexDistance = fog_cylindrical_distance(centre);
+}
