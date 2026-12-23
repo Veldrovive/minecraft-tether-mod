@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.aidandevelops.tetherline.client.PlayerConnection;
+import com.aidandevelops.tetherline.client.PoleLighting;
 import com.aidandevelops.tetherline.client.SpoolHud;
 import com.aidandevelops.tetherline.client.TetherActions;
 import com.aidandevelops.tetherline.client.TetherCommand;
@@ -19,6 +20,12 @@ import com.aidandevelops.tetherline.render.TetherRenderer;
 public final class TetherlineClient implements ClientModInitializer {
 	public static final String MOD_ID = "tetherline";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+	private static final PoleLighting POLE_LIGHTING = new PoleLighting();
+
+	/** For whatever mod makes the light, which starts on its own. */
+	public static PoleLighting poleLighting() {
+		return POLE_LIGHTING;
+	}
 
 	@Override
 	public void onInitializeClient() {
@@ -30,10 +37,13 @@ public final class TetherlineClient implements ClientModInitializer {
 		TetherKeys keys = new TetherKeys(actions);
 		PlayerConnection connection = new PlayerConnection(world, renderer);
 		SpoolHud.register(connection.spool());
+		TetherlineConfig config = TetherlineConfig.get();
+		config.onChange(POLE_LIGHTING::checkSoon);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			world.tick(client);
 			keys.tick(client);
 			connection.tick(client);
+			POLE_LIGHTING.tick(client.player == null ? null : client.player.position(), world.tethers(), config);
 		});
 		ClientCommandRegistrationCallback.EVENT.register(
 				(dispatcher, buildContext) -> new TetherCommand(world).register(dispatcher));

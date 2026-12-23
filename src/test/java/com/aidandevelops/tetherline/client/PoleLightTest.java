@@ -1,0 +1,64 @@
+package com.aidandevelops.tetherline.client;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
+import com.aidandevelops.tetherline.TetherlineConfig;
+import com.aidandevelops.tetherline.core.TestSets;
+import com.aidandevelops.tetherline.core.TetherRules;
+import com.aidandevelops.tetherline.core.TetherSet;
+
+class PoleLightTest {
+	private final TetherSet set = new TetherSet();
+	private final TetherlineConfig config = new TetherlineConfig();
+
+	private void place(int x, int z, boolean anchor) {
+		set.place(x, 64 * 16, z, anchor, TetherRules.DEFAULT, TestSets.CLEAR);
+	}
+
+	private Set<PoleLight> around(double x, double z) {
+		return PoleLight.around(set, x, 64, z, config);
+	}
+
+	@Test
+	void polesAndAnchorsHaveTheirOwnBrightness() {
+		place(0, 0, true);
+		place(10, 0, false);
+		config.poleBrightness = 5;
+		config.anchorBrightness = 14;
+		assertEquals(Set.of(new PoleLight(0, 1024, 0, 14), new PoleLight(10, 1024, 0, 5)), around(0.5, 0.5));
+	}
+
+	@Test
+	void onlyPolesInRangeAreLit() {
+		place(0, 0, false);
+		place(48, 0, false);
+		place(49, 0, false);
+		assertEquals(2, around(0.5, 0.5).size());
+		assertEquals(Set.of(), around(1000, 0));
+	}
+
+	@Test
+	void onlyTheNearestPolesOfManyAreLit() {
+		for (int x = -10; x < 10; x++) {
+			for (int z = -10; z < 10; z++) {
+				place(x * 2, z * 2, false);
+			}
+		}
+		Set<PoleLight> lights = around(0.5, 0.5);
+		assertEquals(PoleLight.MAX_LIGHTS, lights.size());
+		// A circle of 64 poles, 2 blocks apart, has a radius of 9 blocks.
+		assertTrue(lights.stream().allMatch(light -> Math.hypot(light.blockX(), light.blockZ()) < 10));
+	}
+
+	@Test
+	void switchedOffNothingIsLit() {
+		place(0, 0, true);
+		config.polesCastLight = false;
+		assertEquals(Set.of(), around(0.5, 0.5));
+	}
+}

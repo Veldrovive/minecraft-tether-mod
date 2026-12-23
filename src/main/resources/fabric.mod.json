@@ -13,6 +13,9 @@
 		"client": [
 			"com.aidandevelops.tetherline.TetherlineClient"
 		],
+		"lambdynlights:initializer": [
+			"com.aidandevelops.tetherline.compat.LambDynamicLightsIntegration"
+		],
 		"modmenu": [
 			"com.aidandevelops.tetherline.compat.ModMenuIntegration"
 		]
