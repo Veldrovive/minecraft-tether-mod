@@ -19,6 +19,7 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.core.TetherCell;
 import com.aidandevelops.tetherline.core.TetherListener;
@@ -26,8 +27,8 @@ import com.aidandevelops.tetherline.core.TetherSet;
 
 /**
  * Draws a {@link TetherSet}. Each {@link TetherCell} near the camera has a mesh on the GPU that is built when
- * something in it changes, so a frame costs two draws per visible cell and nothing per tether. Render thread only,
- * which in the client is also the game thread that changes the set.
+ * something in it changes, so a frame costs two draws per visible cell and one for the ribbon to the player, and
+ * nothing per tether. Render thread only, which in the client is also the game thread that changes the set.
  */
 public final class TetherRenderer {
 	/** Keeps the frame smooth when many cells come into range or change at once. */
@@ -123,7 +124,9 @@ public final class TetherRenderer {
 	/** The cell the camera was in when {@link #cells} was last worked out. */
 	private long centre;
 	private boolean centreKnown;
-	private FrameUniforms uniforms;
+	/** Made when first needed, because there is no GPU device yet when mods load. */
+	private @Nullable FrameUniforms uniforms;
+	private @Nullable PlayerRibbon playerRibbon;
 	private int drawCalls;
 	private long buildNanos;
 
@@ -138,9 +141,25 @@ public final class TetherRenderer {
 	/** Draws this set from now on, and keeps up with its changes, in place of the one before. */
 	public void show(TetherSet shown) {
 		dropCells();
+		disconnectPlayer();
 		tethers = shown;
 		tethers.setListener(new StaleCellMarker());
 		buildNanos = 0;
+	}
+
+	/** Draws a ribbon from a pole to the player from now on. It stays at this pole until told otherwise. */
+	public void connectPlayer(int poleId) {
+		if (playerRibbon == null) {
+			playerRibbon = new PlayerRibbon();
+		}
+		playerRibbon.connect(tethers.blockX(poleId) + 0.5, tethers.ySixteenths(poleId) / 16.0 + TetherSet.HEAD_HEIGHT,
+				tethers.blockZ(poleId) + 0.5, tethers.distance(poleId));
+	}
+
+	public void disconnectPlayer() {
+		if (playerRibbon != null) {
+			playerRibbon.disconnect();
+		}
 	}
 
 	public Stats stats() {
@@ -170,6 +189,10 @@ public final class TetherRenderer {
 			uniforms.close();
 			uniforms = null;
 		}
+		if (playerRibbon != null) {
+			playerRibbon.close();
+			playerRibbon = null;
+		}
 	}
 
 	private void prepare(LevelTerrainRenderContext context) {
@@ -181,11 +204,17 @@ public final class TetherRenderer {
 			moveCentre(cameraCell);
 		}
 		buildMeshes(camera.pos);
-		findVisibleMeshes(camera.cullFrustum);
-		if (visibleMeshes.isEmpty()) {
+		int maxIndices = findVisibleMeshes(camera.cullFrustum);
+		if (playerRibbon != null) {
+			playerRibbon.write();
+			maxIndices = Math.max(maxIndices, playerRibbon.indices);
+		}
+		if (maxIndices == 0) {
 			return;
 		}
 
+		// Grows the game's shared index buffer now if it must: that is not possible inside the render pass.
+		RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).getBuffer(maxIndices);
 		if (uniforms == null) {
 			uniforms = new FrameUniforms();
 		}
@@ -269,7 +298,8 @@ public final class TetherRenderer {
 		}
 	}
 
-	private void findVisibleMeshes(Frustum frustum) {
+	/** @return the most indices any draw of these meshes needs */
+	private int findVisibleMeshes(Frustum frustum) {
 		int maxIndices = 0;
 		for (int i = 0; i < cells.size(); i++) {
 			CellMesh mesh = cells.get(i).mesh;
@@ -278,15 +308,13 @@ public final class TetherRenderer {
 				maxIndices = Math.max(maxIndices, Math.max(mesh.ribbonIndices, mesh.poleIndices));
 			}
 		}
-		if (maxIndices > 0) {
-			// Grows the game's shared index buffer now if it must: that is not possible inside the render pass.
-			RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).getBuffer(maxIndices);
-		}
+		return maxIndices;
 	}
 
 	private void draw(LevelRenderPassRenderContext context) {
 		drawCalls = 0;
-		if (visibleMeshes.isEmpty()) {
+		boolean drawPlayerRibbon = playerRibbon != null && playerRibbon.indices > 0;
+		if (visibleMeshes.isEmpty() && !drawPlayerRibbon) {
 			return;
 		}
 
@@ -306,6 +334,9 @@ public final class TetherRenderer {
 		for (int i = 0; i < visibleMeshes.size(); i++) {
 			CellMesh mesh = visibleMeshes.get(i);
 			drawQuads(pass, mesh.origin, mesh.ribbons, mesh.ribbonIndices);
+		}
+		if (drawPlayerRibbon) {
+			drawQuads(pass, playerRibbon.origin, playerRibbon.vertices, playerRibbon.indices);
 		}
 		pass.popDebugGroup();
 	}

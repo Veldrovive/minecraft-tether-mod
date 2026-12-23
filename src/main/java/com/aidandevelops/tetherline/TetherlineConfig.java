@@ -21,7 +21,29 @@ public final class TetherlineConfig {
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve(TetherlineClient.MOD_ID + ".json");
 	private static TetherlineConfig instance;
 
+	/** A corner of the screen. */
+	public enum Corner {
+		TOP_LEFT(false, false),
+		TOP_RIGHT(true, false),
+		BOTTOM_LEFT(false, true),
+		BOTTOM_RIGHT(true, true);
+
+		public final boolean right;
+		public final boolean bottom;
+
+		Corner(boolean right, boolean bottom) {
+			this.right = right;
+			this.bottom = bottom;
+		}
+	}
+
 	public boolean polesCastLight = true;
+	public Corner spoolCorner = Corner.BOTTOM_RIGHT;
+	/** Distance of the spool from the edges of its corner, in GUI pixels. */
+	public int spoolOffsetX = 4;
+	public int spoolOffsetY = 4;
+	/** 1 is about the size of a hotbar slot. */
+	public float spoolScale = 1.0F;
 
 	public static synchronized TetherlineConfig get() {
 		if (instance == null) {
@@ -35,6 +57,10 @@ public final class TetherlineConfig {
 			try (Reader reader = Files.newBufferedReader(FILE)) {
 				TetherlineConfig loaded = GSON.fromJson(reader, TetherlineConfig.class);
 				if (loaded != null) {
+					if (loaded.spoolCorner == null) {
+						// What Gson makes of a corner it does not know.
+						loaded.spoolCorner = new TetherlineConfig().spoolCorner;
+					}
 					return loaded;
 				}
 			} catch (IOException | JsonParseException e) {

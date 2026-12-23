@@ -14,6 +14,9 @@ public final class TetherStyle {
 	/** Bounds the buffer of the ribbon to the player, which a teleport can make very long for a moment. */
 	public static final int MAX_SEGMENTS = 64;
 
+	/** Where the ribbon to the player ends, as a fraction of the player's height. */
+	public static final double WAIST_HEIGHT = 0.55;
+
 	/** Blocks per second, toward the anchor. */
 	public static final double WAVE_SPEED = 3.0;
 	public static final double WAVE_SPACING = 10.0;
@@ -24,6 +27,12 @@ public final class TetherStyle {
 	public static final int HEAD_COLOR = 0x23262E;
 	public static final int BAND_COLOR = 0x5FE6FF;
 	public static final int ANCHOR_BAND_COLOR = 0xFFC02E;
+
+	/** The spool's own parts; the thread on it has the ribbons' colour. */
+	public static final int SPOOL_COLOR = 0xD6DAE2;
+	public static final int SPOOL_OUTLINE_COLOR = 0x15171C;
+	/** Thread that is about to run out or is blocked, and the empty spool after it snapped. */
+	public static final int WARNING_COLOR = 0xF0382E;
 
 	private TetherStyle() {
 	}

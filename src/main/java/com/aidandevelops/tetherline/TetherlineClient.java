@@ -7,6 +7,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.aidandevelops.tetherline.client.PlayerConnection;
+import com.aidandevelops.tetherline.client.SpoolHud;
 import com.aidandevelops.tetherline.client.TetherActions;
 import com.aidandevelops.tetherline.client.TetherCommand;
 import com.aidandevelops.tetherline.client.TetherKeys;
@@ -26,9 +28,12 @@ public final class TetherlineClient implements ClientModInitializer {
 		renderer.register();
 		TetherWorld world = new TetherWorld(renderer);
 		TetherKeys keys = new TetherKeys(new TetherActions(world));
+		PlayerConnection connection = new PlayerConnection(world, renderer);
+		SpoolHud.register(connection.spool());
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			world.tick(client);
 			keys.tick(client);
+			connection.tick(client);
 		});
 		ClientCommandRegistrationCallback.EVENT.register(
 				(dispatcher, buildContext) -> new TetherCommand(world).register(dispatcher));
