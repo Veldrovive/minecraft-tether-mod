@@ -10,19 +10,26 @@ right corner shows how much line is left. Still to come: the optional server sid
 
 | Default | What it does |
 | --- | --- |
-| `J` | Place a tether where you stand |
+| `J` | Place a tether where you stand; while looking at a pole, remove it |
 | `K` | Place an anchor; while looking at a pole, switch it between tether and anchor |
-| `U` | Remove the pole you look at, else the nearest within 3 blocks |
+| Left click on a pole | Remove it, and leave what is behind it alone; holding the button to mine never removes one |
 | `/tetherline clear <radius>` | Remove all tethers within so many blocks; repeat within 10 seconds to confirm |
 | `/tetherline clear all` | Remove all tethers of this dimension; repeat within 10 seconds to confirm |
 
-The keys are in the "Tetherline" category of the Controls screen.
+The keys are in the "Tetherline" category of the Controls screen; the click is whatever the game's own attack key is.
+
+You look at a pole when it is the first thing under the crosshair, within 6 blocks: a block, a plant or a mob in front of
+it gets the click as usual. A line under the crosshair then names the keys that do something to it.
+
+A small button in the survival inventory places an anchor where you stand, and its tooltip names the keys. The creative
+inventory does not have it.
 
 ## Settings
 
 The settings screen opens from Mod Menu and needs YetAnotherConfigLib. It covers how far poles link and are drawn, the
-look of tethers and their waves, the spool, and the light. A change takes effect on saving, without a restart; the link
-distance and the links per pole count for poles placed from then on.
+look of tethers and their waves, what is on the screen (spool, hint, inventory button), clicking poles, and the light. A
+change takes effect on saving, without a restart; the link distance and the links per pole count for poles placed from
+then on.
 
 The settings are kept in `config/tetherline.json`, which can also be edited by hand while the game is closed. Values out
 of range are brought into range, and a file that cannot be read gives the defaults.
@@ -39,6 +46,8 @@ mise exec -- ./gradlew build
 ```
 
 The jar lands in `build/libs/tetherline-<version>.jar`.
+
+The two pictures of the inventory button are drawn by `tools/make_button_sprites.py`; run it again after changing them there.
 
 ## Test in the game
 
@@ -61,6 +70,8 @@ Dynamic FPS mod, which slows a window in the background.
 
 `play` uses the mod as a player would, through the code behind the keys and the command: it levels a field, lays a trail,
 walks out of range, goes behind a wall, switches and removes poles, visits the Nether and quits right after a last change.
+On the way it presses the keys, the attack button and the inventory button the way the game's input handlers do, to check
+what a click on a pole does and does not do, the hint, and that the button is on top of no other widget.
 It logs a `Self-test: PASS` or `FAIL` line for every check, and saves `screenshots/play-*.png`. Start it on a save without
 tethers, so delete `<game folder>/tetherline` first. `play-verify`, started afterwards on the same save, checks that the
 same tethers were loaded from the files, and then clears them.

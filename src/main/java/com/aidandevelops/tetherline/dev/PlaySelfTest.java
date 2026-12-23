@@ -17,7 +17,9 @@ import net.minecraft.util.Util;
 import net.minecraft.world.level.Level;
 
 import com.aidandevelops.tetherline.TetherlineClient;
+import com.aidandevelops.tetherline.client.LookedAtPole;
 import com.aidandevelops.tetherline.client.PlayerConnection;
+import com.aidandevelops.tetherline.client.PoleHint;
 import com.aidandevelops.tetherline.client.SpoolGauge;
 import com.aidandevelops.tetherline.client.TetherActions;
 import com.aidandevelops.tetherline.client.TetherWorld;
@@ -25,8 +27,8 @@ import com.aidandevelops.tetherline.core.ConnectionProbe;
 import com.aidandevelops.tetherline.core.TetherSet;
 
 /**
- * Plays the mod: lays a trail, walks out of range, goes behind a wall, switches and removes poles, uses the command and
- * changes dimension, all through the code the keys and the chat use. Takes screenshots, checks the model on the way,
+ * Plays the mod: lays a trail, walks out of range, goes behind a wall, switches and removes poles, clicks them, places an
+ * anchor from the inventory, uses the command and changes dimension, all through the code the keys and the chat use. Takes screenshots, checks the model on the way,
  * writes down what it left behind for {@link PlayVerifySelfTest} and quits.
  */
 final class PlaySelfTest implements ClientTickEvents.EndTick {
@@ -43,7 +45,8 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 	private int linksBefore;
 	private String dumpBefore;
 
-	PlaySelfTest(TetherWorld world, TetherActions actions, PlayerConnection connection) {
+	PlaySelfTest(TetherWorld world, TetherActions actions, PlayerConnection connection, LookedAtPole lookedAt,
+			PoleHint hint) {
 		this.world = world;
 		this.actions = actions;
 		this.connection = connection;
@@ -55,6 +58,7 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 		goBehindWall();
 		switchAnchor();
 		removePole();
+		new InteractionSteps(script, trail, world, lookedAt, hint).add();
 		useCommand();
 		changeDimension();
 		leaveUnsaved();

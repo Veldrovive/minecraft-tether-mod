@@ -61,6 +61,6 @@ public final class TetherlineClient implements ClientModInitializer {
 		ClientCommandRegistrationCallback.EVENT.register(
 				(dispatcher, buildContext) -> new TetherCommand(world).register(dispatcher));
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> world.stop());
-		DevSelfTest.registerIfRequested(renderer, world, actions, connection);
+		DevSelfTest.registerIfRequested(renderer, world, actions, connection, lookedAt, hint);
 	}
 }
