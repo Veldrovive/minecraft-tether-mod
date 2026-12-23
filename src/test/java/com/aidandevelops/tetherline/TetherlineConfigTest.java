@@ -52,6 +52,7 @@ class TetherlineConfigTest {
 		config.linkDistance = 32;
 		config.linksPerPole = 2;
 		config.drawDistance = 128;
+		config.clickRemovesPole = false;
 		config.tetherColor = 0x00000A;
 		config.anchorColor = 0xFF00FF;
 		config.ribbonWidth = 0.22F;

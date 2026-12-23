@@ -4,11 +4,13 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.aidandevelops.tetherline.client.LookedAtPole;
 import com.aidandevelops.tetherline.client.PlayerConnection;
+import com.aidandevelops.tetherline.client.PoleClick;
 import com.aidandevelops.tetherline.client.PoleLighting;
 import com.aidandevelops.tetherline.client.SpoolHud;
 import com.aidandevelops.tetherline.client.TetherActions;
@@ -48,6 +50,8 @@ public final class TetherlineClient implements ClientModInitializer {
 			connection.tick(client);
 			POLE_LIGHTING.tick(client.player == null ? null : client.player.position(), world.tethers(), config);
 		});
+		ClientPreAttackCallback.EVENT.register(
+				new PoleClick(() -> config.clickRemovesPole && actions.removeLookedAt()));
 		ClientCommandRegistrationCallback.EVENT.register(
 				(dispatcher, buildContext) -> new TetherCommand(world).register(dispatcher));
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> world.stop());

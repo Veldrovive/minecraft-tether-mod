@@ -50,7 +50,9 @@ public final class YaclConfigScreen {
 						slider("links_per_pole", TetherlineConfig.LINKS_PER_POLE, "links",
 								settings -> settings.linksPerPole, value -> config.linksPerPole = value),
 						slider("draw_distance", TetherlineConfig.DRAW_DISTANCE, "blocks",
-								settings -> settings.drawDistance, value -> config.drawDistance = value)))
+								settings -> settings.drawDistance, value -> config.drawDistance = value),
+						tickBox("click_removes_pole",
+								settings -> settings.clickRemovesPole, value -> config.clickRemovesPole = value)))
 				.category(category("look",
 						color("tether_color", settings -> settings.tetherColor, value -> config.tetherColor = value),
 						color("anchor_color", settings -> settings.anchorColor, value -> config.anchorColor = value),

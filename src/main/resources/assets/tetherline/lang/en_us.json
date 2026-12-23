@@ -22,6 +22,8 @@
 	"tetherline.config.links_per_pole.description": "How many of the nearest poles a new pole links to at most.",
 	"tetherline.config.draw_distance": "Draw distance",
 	"tetherline.config.draw_distance.description": "How far away tethers are drawn, unless the game's fog hides them sooner.",
+	"tetherline.config.click_removes_pole": "Click a pole to remove it",
+	"tetherline.config.click_removes_pole.description": "A click of the attack button on a pole removes it and does not hit what is behind; holding the button down to mine never does. When off, only the key that places tethers removes them.",
 
 	"tetherline.config.category.look": "Look",
 	"tetherline.config.tether_color": "Tether color",

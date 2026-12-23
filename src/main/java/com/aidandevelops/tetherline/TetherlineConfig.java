@@ -97,6 +97,7 @@ public final class TetherlineConfig {
 	public int linkDistance = (int) TetherRules.DEFAULT.linkDistance();
 	public int linksPerPole = TetherRules.DEFAULT.maxLinksPerPole();
 	public int drawDistance = TetherStyle.DEFAULT_DRAW_DISTANCE;
+	public boolean clickRemovesPole = true;
 
 	/** Colours are 0xRRGGBB. */
 	@JsonAdapter(HexColor.class)
