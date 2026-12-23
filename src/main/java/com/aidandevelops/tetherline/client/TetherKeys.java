@@ -16,7 +16,6 @@ public final class TetherKeys {
 	private final TetherActions actions;
 	private final KeyMapping placeTether = register("place_tether", InputConstants.KEY_J, 0);
 	private final KeyMapping placeAnchor = register("place_anchor", InputConstants.KEY_K, 1);
-	private final KeyMapping remove = register("remove", InputConstants.KEY_U, 2);
 
 	public TetherKeys(TetherActions actions) {
 		this.actions = actions;
@@ -33,13 +32,10 @@ public final class TetherKeys {
 			return;
 		}
 		while (placeTether.consumeClick()) {
-			actions.placeTether(client.player);
+			actions.placeOrRemoveTether(client.player);
 		}
 		while (placeAnchor.consumeClick()) {
 			actions.placeOrSwitchAnchor(client.player);
-		}
-		while (remove.consumeClick()) {
-			actions.remove(client.player);
 		}
 	}
 }

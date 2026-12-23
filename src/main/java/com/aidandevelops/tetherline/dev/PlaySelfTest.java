@@ -70,7 +70,7 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 	private void lookAtTrail() {
 		script.run(() -> {
 			log("trail laid");
-			actions.placeTether(client.player);
+			actions.placeOrRemoveTether(client.player);
 			Script.check("a second pole in the same place is refused", set().poleCount() == TestTrail.POLE_COUNT);
 		}).waitTicks(TICKS_TO_SHOW).screenshot("play-01-refused").run(() -> {
 			TestWorld.command(client, "gamemode spectator @a");
@@ -129,14 +129,11 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 		atEveryGuiScale("blocked");
 		script.run(() -> {
 			remember();
-			actions.placeTether(client.player);
+			actions.placeOrRemoveTether(client.player);
 			log("placed behind the wall");
 			Script.check("a pole placed behind the wall links to nothing",
 					set().poleCount() == polesBefore + 1 && set().linkCount() == linksBefore);
-			actions.remove(client.player);
-			Script.check("the nearest pole is removed without looking at it", set().poleCount() == polesBefore);
-			actions.remove(client.player);
-			Script.check("with none near, nothing is removed", set().poleCount() == polesBefore);
+			trail.removePoleAtFeet();
 			trail.removeWall();
 		});
 	}
@@ -162,7 +159,7 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 		script.run(() -> TestWorld.lookFrom(client, trail.x(LAST - 2) + 2.0, trail.y(), trail.z(LAST - 2),
 				trail.x(LAST - 2), trail.y() + 0.5, trail.z(LAST - 2))).waitTicks(TICKS_TO_ARRIVE).run(() -> {
 			remember();
-			actions.remove(client.player);
+			actions.placeOrRemoveTether(client.player);
 			log("removed the pole looked at");
 			Script.check("the pole looked at is gone", !set().contains(trail.id(LAST - 2)));
 			Script.check("only that one, with its links",
@@ -180,7 +177,7 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 	private void useCommand() {
 		trail.standPastLast(script, 20);
 		script.run(() -> {
-			actions.placeTether(client.player);
+			actions.placeOrRemoveTether(client.player);
 			remember();
 			client.player.connection.sendCommand("tetherline clear 3");
 			Script.check("the command first asks for confirmation", set().poleCount() == polesBefore);

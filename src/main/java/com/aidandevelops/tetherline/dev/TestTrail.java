@@ -65,7 +65,7 @@ final class TestTrail {
 				if (pole == 0) {
 					actions.placeOrSwitchAnchor(client.player);
 				} else {
-					actions.placeTether(client.player);
+					actions.placeOrRemoveTether(client.player);
 				}
 				ids[pole] = world.tethers().nearestPoles(x(pole), y(), z(pole), 1.0, 1).getInt(0);
 			});
@@ -88,6 +88,12 @@ final class TestTrail {
 			fill(MIN_X, bottom, MIN_Z, MAX_X, bottom + LAYERS_PER_FILL - 1, MAX_Z, "air");
 		}
 		fill(MIN_X, -1, MIN_Z, MAX_X, -1, MAX_Z, "grass_block");
+	}
+
+	/** Whatever the player looks at. */
+	void removePoleAtFeet() {
+		TetherSet set = world.tethers();
+		set.remove(set.nearestPoles(client.player.getX(), client.player.getY(), client.player.getZ(), 1.0, 1).getInt(0));
 	}
 
 	/** Goes some blocks past the last pole and looks back at it. */

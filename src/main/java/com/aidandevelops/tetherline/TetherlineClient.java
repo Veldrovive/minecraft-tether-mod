@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.aidandevelops.tetherline.client.LookedAtPole;
 import com.aidandevelops.tetherline.client.PlayerConnection;
 import com.aidandevelops.tetherline.client.PoleLighting;
 import com.aidandevelops.tetherline.client.SpoolHud;
@@ -33,7 +34,8 @@ public final class TetherlineClient implements ClientModInitializer {
 		TetherRenderer renderer = new TetherRenderer();
 		renderer.register();
 		TetherWorld world = new TetherWorld(renderer);
-		TetherActions actions = new TetherActions(world);
+		LookedAtPole lookedAt = new LookedAtPole(world);
+		TetherActions actions = new TetherActions(world, lookedAt);
 		TetherKeys keys = new TetherKeys(actions);
 		PlayerConnection connection = new PlayerConnection(world, renderer);
 		SpoolHud.register(connection.spool());
@@ -41,6 +43,7 @@ public final class TetherlineClient implements ClientModInitializer {
 		config.onChange(POLE_LIGHTING::checkSoon);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			world.tick(client);
+			lookedAt.tick(client);
 			keys.tick(client);
 			connection.tick(client);
 			POLE_LIGHTING.tick(client.player == null ? null : client.player.position(), world.tethers(), config);

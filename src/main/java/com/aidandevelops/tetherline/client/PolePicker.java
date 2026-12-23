@@ -15,7 +15,8 @@ final class PolePicker {
 	}
 
 	/**
-	 * The first pole on a line of sight.
+	 * The first pole on a line of sight. Not one whose box the eye is in, such as that of an anchor just placed where
+	 * someone sneaks: it is all around them and not in front.
 	 *
 	 * @param dx with {@code dy} and {@code dz}, the direction, of length 1
 	 * @param reach how far to look, in blocks
@@ -38,14 +39,14 @@ final class PolePicker {
 		return picked;
 	}
 
-	/** Distance along a ray to a pole's box: 0 from inside it, infinite if the ray misses it. */
+	/** Distance along a ray to a pole's box: infinite if the ray misses it or starts inside. */
 	private static double distanceToBox(double x, double y, double z, double dx, double dy, double dz,
 			double centreX, double bottom, double top, double centreZ) {
 		double enter = Math.max(enter(x, dx, centreX - RADIUS, centreX + RADIUS),
 				Math.max(enter(y, dy, bottom, top), enter(z, dz, centreZ - RADIUS, centreZ + RADIUS)));
 		double leave = Math.min(leave(x, dx, centreX - RADIUS, centreX + RADIUS),
 				Math.min(leave(y, dy, bottom, top), leave(z, dz, centreZ - RADIUS, centreZ + RADIUS)));
-		return enter <= leave && leave >= 0.0 ? Math.max(enter, 0.0) : Double.POSITIVE_INFINITY;
+		return enter <= leave && enter >= 0.0 ? enter : Double.POSITIVE_INFINITY;
 	}
 
 	/** Where a ray enters the space between two parallel planes: on one axis, as a distance along the ray. */

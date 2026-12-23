@@ -60,9 +60,16 @@ class PolePickerTest {
 	}
 
 	@Test
-	void worksStraightDownAndFromInside() {
+	void worksStraightDown() {
 		int pole = place(0, 0, false);
 		assertEquals(pole, PolePicker.pick(set, 0.5, EYE, 0.5, 0, -1, 0, 6));
-		assertEquals(pole, PolePicker.pick(set, 0.5, 0.5, 0.5, 0, 0, 1, 6));
+	}
+
+	@Test
+	void aPoleAroundTheEyeIsNotInFrontOfIt() {
+		place(0, 0, false);
+		int beyond = place(3, 0, false);
+		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, 0.5, 0.5, 0.5, 0, 0, 1, 6));
+		assertEquals(beyond, PolePicker.pick(set, 0.5, 0.5, 0.5, 1, 0, 0, 6));
 	}
 }

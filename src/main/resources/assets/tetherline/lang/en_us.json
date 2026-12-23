@@ -1,10 +1,8 @@
 {
 	"key.category.tetherline.tethers": "Tetherline",
-	"key.tetherline.place_tether": "Place tether",
+	"key.tetherline.place_tether": "Place tether / remove the one looked at",
 	"key.tetherline.place_anchor": "Place anchor / switch the one looked at",
-	"key.tetherline.remove": "Remove tether",
 	"tetherline.message.too_close": "There is already a tether here",
-	"tetherline.message.nothing_to_remove": "No tether to remove here",
 	"tetherline.command.clear.none": "There are no tethers there",
 	"tetherline.command.clear.confirm": "Tethers to be removed for good: %s. Repeat the command within %s seconds to confirm.",
 	"tetherline.command.clear.done": "Tethers removed: %s",

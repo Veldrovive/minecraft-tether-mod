@@ -141,10 +141,10 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 			Script.check("the spool goes by the new distance",
 					Math.abs(connection.spool().lineLeft() - (1.0 - 20.0 / 32.0)) < 0.01);
 			int links = world.tethers().linkCount();
-			actions.placeTether(client.player);
+			actions.placeOrRemoveTether(client.player);
 			Script.check("a new pole makes one link", world.tethers().poleCount() == POLE_COUNT + 1
 					&& world.tethers().linkCount() == links + 1);
-			actions.remove(client.player);
+			trail.removePoleAtFeet();
 		});
 	}
 
