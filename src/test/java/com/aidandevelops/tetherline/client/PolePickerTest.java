@@ -54,9 +54,9 @@ class PolePickerTest {
 	@Test
 	void anAnchorCanBePickedByItsMast() {
 		int pole = place(3, 0, false);
-		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, 0.5, 1.4, 0.5, 1, 0, 0, 6));
+		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, 0.5, 1.2, 0.5, 1, 0, 0, 6));
 		set.setAnchor(pole, true);
-		assertEquals(pole, PolePicker.pick(set, 0.5, 1.4, 0.5, 1, 0, 0, 6));
+		assertEquals(pole, PolePicker.pick(set, 0.5, 1.2, 0.5, 1, 0, 0, 6));
 	}
 
 	@Test

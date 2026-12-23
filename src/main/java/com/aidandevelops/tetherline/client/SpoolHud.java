@@ -95,7 +95,8 @@ public final class SpoolHud implements HudElement {
 		int thread = (int) Math.round((MIN_THREAD + (MAX_THREAD - MIN_THREAD) * gauge.lineLeft()) * unit);
 		int left = (WIDTH / 2 - CORE_RADIUS) * unit - thread;
 		int right = (WIDTH / 2 + CORE_RADIUS) * unit + thread;
-		int color = ARGB.srgbLerp((float) gauge.warning(), ARGB.opaque(TetherStyle.RIBBON_COLOR),
+		// Mixed as light, because halfway between the plain values lies a dull grey.
+		int color = ARGB.linearLerp((float) gauge.warning(), ARGB.opaque(TetherStyle.RIBBON_COLOR),
 				ARGB.opaque(TetherStyle.WARNING_COLOR));
 		int shadow = ARGB.scaleRGB(color, 0.65F);
 		for (int winding = 0; winding < WINDINGS; winding++) {

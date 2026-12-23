@@ -15,8 +15,9 @@ public final class PoleShape {
 	private static final double BAND_TOP = TetherSet.HEAD_HEIGHT + 0.07;
 	private static final double POST_TOP = BAND_BOTTOM - 0.05;
 	private static final double HEAD_TOP = BAND_TOP + 0.07;
-	private static final double MAST_TOP = HEAD_TOP + 0.45;
-	private static final double TIP_TOP = MAST_TOP + 0.15;
+	private static final double MAST_TOP = HEAD_TOP + 0.2;
+	/** Well below the eyes of someone who has just placed it where they stand. */
+	private static final double TIP_TOP = MAST_TOP + 0.12;
 
 	/** @param glowing the same brightness on every side, as if it gave off light */
 	private record Box(double bottom, double top, double radius, int color, boolean glowing) {
