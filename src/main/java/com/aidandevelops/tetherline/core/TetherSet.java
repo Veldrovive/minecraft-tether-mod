@@ -122,19 +122,24 @@ public final class TetherSet {
 
 	/**
 	 * Adds a pole and links it to the nearest poles within the link distance and in sight, unless one stands too
-	 * close. Costs a look at the poles in the surrounding cells and a sight test per candidate until enough are
-	 * linked; other poles' distances cost nothing unless the new pole is a shortcut for them.
+	 * close. Costs a look at the poles in the surrounding cells and at most {@link TetherRules#sightTests} sight
+	 * tests; other poles' distances cost nothing unless the new pole is a shortcut for them.
 	 */
 	public Placement place(int blockX, int ySixteenths, int blockZ, boolean anchor, TetherRules rules,
 			SightTest sight) {
 		findNear(blockX + 0.5, ySixteenths / 16.0, blockZ + 0.5, rules.minSpacing());
 		if (!near.isEmpty()) {
-			return new Placement.TooClose(ids[SlotQueue.slot(near.pop())]);
+			int nearest = SlotQueue.slot(near.pop());
+			if (distanceSquared(blockX + 0.5, ySixteenths / 16.0, blockZ + 0.5, nearest)
+					< rules.minSpacing() * rules.minSpacing()) {
+				return new Placement.TooClose(ids[nearest]);
+			}
 		}
 
 		findNear(blockX + 0.5, ySixteenths / 16.0, blockZ + 0.5, rules.linkDistance());
 		IntArrayList chosen = new IntArrayList(rules.maxLinksPerPole());
-		while (!near.isEmpty() && chosen.size() < rules.maxLinksPerPole()) {
+		for (int tests = 0; tests < rules.sightTests() && chosen.size() < rules.maxLinksPerPole() && !near.isEmpty();
+				tests++) {
 			int candidate = SlotQueue.slot(near.pop());
 			if (inSight(blockX, ySixteenths, blockZ, candidate, sight)) {
 				chosen.add(candidate);
@@ -314,18 +319,18 @@ public final class TetherSet {
 	// Queries
 
 	/**
-	 * What a pole placed at this position would connect to, testing the nearest poles first.
-	 *
-	 * @param rayBudget the most sight tests to make
+	 * What a pole placed at this position would connect to. It tests the same poles in the same order as
+	 * {@link #place}, so with the same rules and sight test the result is CONNECTED exactly when placing would make at
+	 * least one link, and the pole reported is the first of {@link Placement.Placed#linkedTo}. The minimum spacing is
+	 * not looked at: standing at a pole is being connected to it, though no other can be placed there.
 	 */
-	public ConnectionProbe probe(int blockX, int ySixteenths, int blockZ, TetherRules rules, SightTest sight,
-			int rayBudget) {
+	public ConnectionProbe probe(int blockX, int ySixteenths, int blockZ, TetherRules rules, SightTest sight) {
 		findNear(blockX + 0.5, ySixteenths / 16.0, blockZ + 0.5, rules.linkDistance());
 		if (near.isEmpty()) {
 			return ConnectionProbe.NONE;
 		}
 		int nearest = NO_POLE;
-		for (int rays = 0; rays < rayBudget && !near.isEmpty(); rays++) {
+		for (int tests = 0; tests < rules.sightTests() && !near.isEmpty(); tests++) {
 			int candidate = SlotQueue.slot(near.pop());
 			if (inSight(blockX, ySixteenths, blockZ, candidate, sight)) {
 				return probeResult(ConnectionProbe.State.CONNECTED, blockX, ySixteenths, blockZ, candidate);

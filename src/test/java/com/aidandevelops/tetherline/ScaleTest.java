@@ -15,7 +15,6 @@ import net.minecraft.nbt.NbtIo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.aidandevelops.tetherline.core.ConnectionProbe;
 import com.aidandevelops.tetherline.core.PathDistances;
 import com.aidandevelops.tetherline.core.Placement;
 import com.aidandevelops.tetherline.core.TestSets;
@@ -55,7 +54,7 @@ class ScaleTest {
 						TetherRules.DEFAULT, TestSets.CLEAR));
 		time("make an existing pole an anchor", 1000, 5, i -> set.setAnchor(i * 90 + 45, true));
 		time("connection probe", 1000, 1.0, i -> set.probe(set.blockX(i * 90) + 5, set.ySixteenths(i * 90),
-				set.blockZ(i * 90) + 5, TetherRules.DEFAULT, TestSets.NO_SIGHT, ConnectionProbe.DEFAULT_RAY_BUDGET));
+				set.blockZ(i * 90) + 5, TetherRules.DEFAULT, TestSets.NO_SIGHT));
 		time("remove a pole", 1000, 1.0, i -> set.remove(i * 90 + 20));
 
 		time("snapshot", 20, 200, i -> set.snapshot());

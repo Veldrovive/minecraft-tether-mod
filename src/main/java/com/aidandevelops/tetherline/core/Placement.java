@@ -14,7 +14,7 @@ public sealed interface Placement {
 	}
 
 	/**
-	 * Refused: a pole already stands within the minimum spacing.
+	 * Refused: a pole already stands nearer than the minimum spacing.
 	 *
 	 * @param nearestId the nearest such pole
 	 */

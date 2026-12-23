@@ -31,7 +31,7 @@ class PlacingTest {
 
 	@Test
 	void linksToTheNearestPolesUpToTheCap() {
-		TetherRules noLinksBetweenTargets = new TetherRules(1.5, 4, 1);
+		TetherRules noLinksBetweenTargets = new TetherRules(1.5, 4, 1, 8);
 		int[] targets = new int[6];
 		for (int i = 0; i < 6; i++) {
 			// 12, 10, 8, 6, 4 and 2 blocks from the origin
@@ -44,7 +44,7 @@ class PlacingTest {
 
 	@Test
 	void anExistingPoleMayExceedTheCap() {
-		TetherRules oneLink = new TetherRules(5, 1, 1);
+		TetherRules oneLink = new TetherRules(5, 1, 1, 8);
 		int hub = place(set, 0, 0, 0, false, oneLink).id();
 		int[][] around = {{4, 0}, {-4, 0}, {0, 4}, {0, -4}};
 		for (int[] position : around) {
@@ -59,7 +59,7 @@ class PlacingTest {
 		assertEquals(IntList.of(origin), place(set, 16, 0, 0, false, TetherRules.DEFAULT).linkedTo());
 
 		TetherSet above = new TetherSet();
-		TetherRules five = new TetherRules(5, 4, 1);
+		TetherRules five = new TetherRules(5, 4, 1, 8);
 		above.place(0, 0, 0, false, five, CLEAR);
 		assertEquals(IntList.of(), linkedTo(above.place(3, 4 * 16 + 1, 0, false, five, CLEAR)));
 		assertEquals(1, linkedTo(above.place(-3, 4 * 16, 0, false, five, CLEAR)).size());
@@ -83,16 +83,31 @@ class PlacingTest {
 	}
 
 	@Test
-	void refusesWithinTheMinimumSpacing() {
+	void refusesOnlyNearerThanTheMinimumSpacing() {
 		int first = pole(set, 0, 0);
 		long version = set.version();
 		assertEquals(new Placement.TooClose(first), set.place(0, 0, 0, false, TetherRules.DEFAULT, CLEAR));
-		assertEquals(new Placement.TooClose(first), set.place(1, 0, 0, true, TetherRules.DEFAULT, CLEAR));
-		assertEquals(new Placement.TooClose(first), set.place(0, 16, 0, false, TetherRules.DEFAULT, CLEAR));
+		assertEquals(new Placement.TooClose(first), set.place(0, 15, 0, true, TetherRules.DEFAULT, CLEAR));
+		assertEquals(new Placement.TooClose(first), set.place(0, -15, 0, false, TetherRules.DEFAULT, CLEAR));
 		assertEquals(1, set.poleCount());
 		assertEquals(version, set.version());
-		pole(set, 1, 1);
-		assertEquals(2, set.poleCount());
+		pole(set, 1, 0);
+		place(set, 0, 1, 0, false, TetherRules.DEFAULT);
+		assertEquals(3, set.poleCount());
+	}
+
+	@Test
+	void testsNoMorePolesForSightThanTheRulesAllow() {
+		for (int x = 2; x <= 14; x += 2) {
+			pole(set, x, 0);
+		}
+		int[] tests = {0};
+		SightTest counting = (ax, ay, az, bx, by, bz) -> {
+			tests[0]++;
+			return false;
+		};
+		set.place(0, 0, 0, false, new TetherRules(16, 4, 1, 5), counting);
+		assertEquals(5, tests[0]);
 	}
 
 	@Test
@@ -157,9 +172,11 @@ class PlacingTest {
 
 	@Test
 	void rulesRejectNonsense() {
-		assertThrows(IllegalArgumentException.class, () -> new TetherRules(Double.NaN, 4, 1));
-		assertThrows(IllegalArgumentException.class, () -> new TetherRules(1000, 4, 1));
-		assertThrows(IllegalArgumentException.class, () -> new TetherRules(16, 0, 1));
-		assertThrows(IllegalArgumentException.class, () -> new TetherRules(16, 4, -1));
+		assertThrows(IllegalArgumentException.class, () -> new TetherRules(Double.NaN, 4, 1, 8));
+		assertThrows(IllegalArgumentException.class, () -> new TetherRules(1000, 4, 1, 8));
+		assertThrows(IllegalArgumentException.class, () -> new TetherRules(16, 0, 1, 8));
+		assertThrows(IllegalArgumentException.class, () -> new TetherRules(16, 4, -1, 8));
+		assertThrows(IllegalArgumentException.class, () -> new TetherRules(16, 4, 1, 0));
+		assertThrows(IllegalArgumentException.class, () -> new TetherRules(16, 4, 1, 65));
 	}
 }

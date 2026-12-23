@@ -8,8 +8,6 @@ package com.aidandevelops.tetherline.core;
  * @param distance head-to-head distance to that pole in blocks, or infinity without one
  */
 public record ConnectionProbe(State state, int poleId, double distance) {
-	public static final int DEFAULT_RAY_BUDGET = 8;
-
 	static final ConnectionProbe NONE = new ConnectionProbe(State.NONE, TetherSet.NO_POLE, Double.POSITIVE_INFINITY);
 
 	public enum State {

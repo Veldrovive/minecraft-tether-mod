@@ -159,7 +159,7 @@ class PathDistancesTest {
 	@ValueSource(longs = {1, 2, 3, 4, 5, 6})
 	void incrementalDistancesEqualAFullRecomputation(long seed) {
 		Random random = new Random(seed);
-		TetherRules rules = new TetherRules(8, 3, 1);
+		TetherRules rules = new TetherRules(8, 3, 1, 8);
 		Mirror mirror = new Mirror(set);
 		set.setListener(mirror);
 		int currentWithoutRecomputing = 0;
@@ -196,6 +196,46 @@ class PathDistancesTest {
 		assertTrue(currentWithoutRecomputing > 1000);
 		assertArrayEquals(bellmanFord(set.snapshot()),
 				PathDistances.compute(set.snapshot()).distance);
+	}
+
+	/**
+	 * 20 million blocks from the anchor, where the queue's float keys are 2 blocks apart and so order many poles
+	 * wrongly. The distances must still be exact, both from scratch and kept current.
+	 */
+	@Test
+	void distancesInTheMillionsAreExact() {
+		int far = 20_000_000;
+		TetherSnapshot longLink = TetherSnapshot.of(2, new int[] {0, 1}, new int[] {0, far}, new int[2], new int[2],
+				new boolean[] {true, false}, new int[] {0, 0, 1}, new int[] {0});
+		TetherSet farSet = new TetherSet(longLink);
+		farSet.recomputeDistances();
+		assertEquals(far, farSet.distance(1));
+
+		int[] lowered = {0};
+		farSet.setListener(new TetherListener() {
+			@Override
+			public void distancesChanged(IntCollection ids) {
+				lowered[0] += ids.size();
+			}
+		});
+		Random random = new Random(31);
+		TetherRules rules = new TetherRules(5, 3, 1, 8);
+		for (int i = 0; i < 3000; i++) {
+			farSet.place(far + random.nextInt(50), random.nextInt(300), random.nextInt(50), false, rules, TestSets.CLEAR);
+		}
+		assertTrue(lowered[0] > 1000);
+
+		TetherSnapshot snapshot = farSet.snapshot();
+		double[] full = PathDistances.compute(snapshot).distance;
+		assertArrayEquals(bellmanFord(snapshot), full);
+		Set<Double> exact = new HashSet<>();
+		Set<Float> rounded = new HashSet<>();
+		for (int pole = 0; pole < full.length; pole++) {
+			assertEquals(full[pole], farSet.distance(snapshot.id(pole)));
+			exact.add(full[pole]);
+			rounded.add((float) full[pole]);
+		}
+		assertTrue(rounded.size() * 10 < exact.size());
 	}
 
 	private void assertArrayMatches(double[] full) {
