@@ -45,12 +45,13 @@ crosshair. That click does nothing else: the block behind is not hit. A block or
 the click as usual, and holding the button to mine never removes a pole, only a fresh click does. Can be switched
 off in the settings.
 
-**An inventory button places an anchor** where you stand (Aidan's request): a small button on the survival
-inventory screen, between the player picture and the crafting grid, whose tooltip also names the key that places a
-pole, so the mod can be discovered without reading the Controls screen. Pressing it closes the inventory. It
-follows the panel when the recipe book opens. The creative inventory has none (`K` works there). Its place was
-chosen against Aidan's mod set, where Extreme Sound Muffler, Chest Tracker and Inventory Profiles Next have
-buttons on that screen.
+**An inventory button places an anchor** where you stand (Aidan's request): while the survival or creative
+inventory is open, a small anchor-pole icon sits exactly where the spool sits (same corner, offsets and size), in
+the spool's pixel style, with an outline that turns white on hover or keyboard focus. Its tooltip also names the
+key that places a pole, so the mod can be discovered without reading the Controls screen. Pressing it closes the
+inventory. It shows whether or not a pole is in range and whether or not the spool is switched on; its own setting
+hides it. A first version was a framed 18-pixel button on the inventory panel; Aidan found it huge and oddly
+placed and proposed the spool's place.
 
 There is no separate remove key: looking at the pole and clicking or pressing `J` covers it, and the clear command
 below covers many at once.
@@ -158,7 +159,8 @@ The connection is re-evaluated every 5 ticks and at once after a tether is place
 frame: nearest poles first, at most 8 rays. The spool's logic is a small state machine without Minecraft classes,
 unit-tested; the drawing is rectangles on whole screen pixels, 12 by 14 GUI pixels plus 8 for the line (Aidan
 found the first, hotbar-slot-sized one too large), crisp at GUI scales 1 to 4. The line always points toward the
-middle of the screen: in a left-hand corner the drawing is mirrored. Nothing in it is animated.
+middle of the screen: in a left-hand corner the drawing is mirrored. Nothing in it is animated. While an inventory
+screen shows the anchor button in its place, the spool is not drawn; both take their place from one piece of code.
 
 A ribbon is also drawn from the connected pole to the player's waist, as in Astroneer (visible in third person and
 when you look down or back). It carries no information of its own and can be switched off in the settings. Its
@@ -361,8 +363,7 @@ its phase is advanced frame by frame.
 - Minecraft 26.x is unobfuscated: no mappings, plugin `net.fabricmc.fabric-loom` 1.20.2, Gradle 9.9.4 (wrapper),
   JDK 25 (Temurin, pinned in `mise.toml`), Fabric Loader 0.20.1, Fabric API 0.169.5+26.4.1.
 - Compile-only against Mod Menu 22.0.0-rc.3, YACL 3.9.12+26.4 and the LambDynamicLights API 4.14.1+26.4.
-- No mixins. One access widener file (`tetherline.classtweaker`) opens the container screen's `leftPos` and
-  `topPos`, which the inventory button needs and which have no public accessor.
+- No mixins and no access widener.
 - Fabric API hooks in use: level render events, HUD element registry, key mappings, client commands, client tick
   and lifecycle events, screen events, and the client pre-attack callback (which cancels the attack for the click
   that removes a pole; it reports new presses separately from a held button).
