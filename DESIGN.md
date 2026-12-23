@@ -204,8 +204,8 @@ per pole is kept outside it.
 - Not done yet: fewer segments per link in far cells (the droop is invisible at that distance).
 
 **Poles** are flat-coloured boxes with vanilla's fixed per-face shading, in the same buffer as the cell's ribbons.
-They have their own small shader, because vanilla's position-and-colour shader has no fog. They ignore world light
-for now, so posts look a little light at night.
+They have their own small shader, because vanilla's position-and-colour shader has no fog. In the Glow style they ignore world
+light, so posts look a little light at night; in the lit styles they take it as the lines do (section 6a).
 
 **Shaders** are small GLSL files in the mod's assets (`assets/tetherline/shaders/core/ribbon.vsh|fsh`,
 `pole.vsh|fsh`, shared `include/frame.glsl`), named in the pipeline as `tetherline:core/ribbon`.
@@ -230,23 +230,43 @@ for now, so posts look a little light at night.
 
 Ribbons are depth-tested: rock hides them. Seeing the trail through walls is not planned.
 
-## 6a. Styles (planned)
+## 6a. Styles
 
 Aidan asked for alternative looks, "like a stick and rope instead of the glowing ribbon". A style is a complete
-look chosen in the settings: the pole's shape and colours, the line's surface, and whether the line glows.
+look chosen in the settings (first option of the Look tab), applied on save: the pole's shape and colours, the
+line's surface, and whether the line glows or is lit by the world.
 
-| Style | Pole | Line |
-| --- | --- | --- |
-| Glow (the default, as now) | Dark post with a bright band | Glowing tube in the tether colour |
-| Rope | Wooden stake | Twisted hemp rope, lit by the world like a block, not glowing |
-| Chain | Iron rod | Chain links, lit by the world |
+| Style | Pole | Anchor | Line | Line width |
+| --- | --- | --- | --- | --- |
+| Glow (default) | Dark post, bright band | Mast with a bright tip | Glowing tube in the tether colour | 1 x the setting |
+| Rope | Wooden stake with turns of rope | Taller, cloth band with two hanging ends in the anchor colour | Twisted hemp rope | 1.25 x |
+| Chain | Iron rod with a collar | Collar and a ring on top in the anchor colour | Chain links with see-through holes | 1.5 x |
 
-- The line's geometry, the cached meshes and the cost per frame are the same in every style; a style changes the
-  fragment shader's surface and the pole's boxes.
-- Anchors stay recognisable in every style through the anchor colour (a band, a cloth tie, a coloured link).
-- The waves keep showing the direction in every style (as dimming, or as the style's own equivalent).
-- The spool's thread takes the line colour of the style in use.
-- The tether colour setting tints the line in Glow only; Rope and Chain use their material's colours.
+- **One description per style** (`render/TetherStyle`): pole parts, line width, lit or not, the colour that stands
+  for the line on the spool. The line's surface is the fragment shader `core/<style>.fsh` (`glow`, `rope`,
+  `chain`); waves and the texel pattern are shared includes. A fourth style is one enum constant, one fragment
+  shader and a name.
+- **Same geometry and cost in every style:** the same strips, buffers and draw calls. Rope and Chain are opaque
+  (Chain discards its holes); only Glow is blended.
+- **Pixel-art surface:** patterns are quantised to texels and fade to their average colour where a texel is
+  smaller than about half a pixel, so distant lines do not shimmer. The pattern runs on a coordinate along each
+  link (a float in the vertex), since the wave's path distance mirrors at the middle of a link.
+- **World light (Rope, Chain):** block and sky light are baked per vertex when a cell is meshed (lines at every
+  joint, on the straight line between the pole heads because the droop can dip into a block; poles at the head)
+  and looked up in the game's own lightmap, so time of day, the brightness setting, night vision and dynamic
+  lights behave as for blocks. The game does not say where light changed, so the cells within 48 blocks of the
+  player take turns to be re-meshed, one every 10 ticks; a new torch can take a few seconds to show. Farther cells
+  keep the light they were meshed with. Glow ignores world light.
+- **Vertices:** line 28 bytes (was 20: light as 2 shorts, the along-link float), pole 20 (was 16). Glow carries
+  the bytes unused, so there is one mesh format.
+- All styles keep the attach height, pole heights and the widest radius, so placing, linking and looking at a
+  pole are the same.
+- The waves dim the line in every style. The tether colour tints Glow only and is greyed out otherwise. The
+  spool's thread takes the style's line colour. Pole light is governed by its own settings in every style.
+
+Known weak points, seen in the look test: a rope is a plain brown line beyond about 20 blocks and shows less on
+dry grass than Glow; rope and chain are nearly black in an unlit cave (open question below); near your feet the
+pattern of the line to the player is stretched.
 
 ## 7. Persistence without a server mod
 
@@ -350,7 +370,7 @@ at once, values baked into meshes (droop, pole colours, draw distance) re-mesh t
 | Group | Settings |
 | --- | --- |
 | Tethers | Link distance (8 to 48, default 16), links per pole (1 to 8, default 4), draw distance (64 to 512, default 256), click a pole to remove it |
-| Look | Tether colour, anchor colour, ribbon width (0.04 to 0.30 block, default 0.10), droop (0 to 8%, default 5%) |
+| Look | Style (Glow, Rope, Chain), tether colour, anchor colour, ribbon width (0.04 to 0.30 block, default 0.10), droop (0 to 8%, default 5%) |
 | Waves | On/off, speed (0.5 to 16 blocks/s, default 3), spacing (4 to 40 blocks, default 10), depth (5 to 80%, default 30%) |
 | On screen | Spool on/off, corner, offsets, size (50 to 300%); ribbon to the player on/off; hint when looking at a pole; inventory button |
 | Light | Poles cast light, pole brightness (default 8), anchor brightness (default 12) |
@@ -394,6 +414,8 @@ its phase is advanced frame by frame.
 6a. Aidan's interaction round: hint when looking at a pole, `J` or a click removes it, inventory button for an
    anchor. **Done**, checked by the `play` self-test through the game's own key and click handling; no physical
    key or mouse press yet.
+6b. Styles: Rope and Chain beside Glow. **Done**, seen in stills by day, by night, by a torch and in a dark room;
+   not yet in motion or under water.
 7. Server side.
 8. Install into `instances/fabric-26.4/mods` (with Aidan's go-ahead), add the mod to the client doc, and remove
    Footsteps Trail once Aidan is happy with it.
@@ -401,4 +423,6 @@ its phase is advanced frame by frame.
 ## Open questions
 
 1. **Server side: who may remove a pole?** Recommended: the player who placed it, and operators.
-2. **Spool corner.** Recommended: bottom right (chat owns the bottom left).
+2. **Rope and Chain in the dark.** Lit like blocks, they are nearly invisible in an unlit cave unless pole light
+   is on, which defeats a trail's purpose there. Recommended: a low minimum brightness for the line in these
+   styles. Asked 2026-12-23.
