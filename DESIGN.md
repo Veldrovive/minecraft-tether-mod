@@ -228,6 +228,24 @@ for now, so posts look a little light at night.
 
 Ribbons are depth-tested: rock hides them. Seeing the trail through walls is not planned.
 
+## 6a. Styles (planned)
+
+Aidan asked for alternative looks, "like a stick and rope instead of the glowing ribbon". A style is a complete
+look chosen in the settings: the pole's shape and colours, the line's surface, and whether the line glows.
+
+| Style | Pole | Line |
+| --- | --- | --- |
+| Glow (the default, as now) | Dark post with a bright band | Glowing tube in the tether colour |
+| Rope | Wooden stake | Twisted hemp rope, lit by the world like a block, not glowing |
+| Chain | Iron rod | Chain links, lit by the world |
+
+- The line's geometry, the cached meshes and the cost per frame are the same in every style; a style changes the
+  fragment shader's surface and the pole's boxes.
+- Anchors stay recognisable in every style through the anchor colour (a band, a cloth tie, a coloured link).
+- The waves keep showing the direction in every style (as dimming, or as the style's own equivalent).
+- The spool's thread takes the line colour of the style in use.
+- The tether colour setting tints the line in Glow only; Rope and Chain use their material's colours.
+
 ## 7. Persistence without a server mod
 
 - **Settings:** `config/tetherline.json` in the game folder, written by the mod itself, so it runs without a
