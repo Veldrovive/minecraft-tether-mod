@@ -1,92 +1,221 @@
 package com.aidandevelops.tetherline.dev;
 
+import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_FOR_CHUNKS;
+import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_ARRIVE;
+import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_SHOW;
+
+import java.util.Locale;
+import java.util.function.Consumer;
+
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
 
-import com.aidandevelops.tetherline.TetherlineClient;
+import com.aidandevelops.tetherline.TetherlineConfig;
+import com.aidandevelops.tetherline.client.TetherActions;
+import com.aidandevelops.tetherline.client.TetherWorld;
+import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.render.TetherRenderer;
+import com.aidandevelops.tetherline.render.TetherStyle;
 
 /**
- * Puts a chain of test tethers on open ground near the player, takes screenshots of it from several places and quits.
- * Each view is taken twice, a known time apart, so that comparing the two shows the waves moving.
+ * Takes screenshots of the same places in every style and quits: a chain of poles on open ground, then a level field
+ * with poles close up, by night with and without a torch, in a dark room, in a long row, and the line to the player.
  */
 final class LookSelfTest implements ClientTickEvents.EndTick {
-	private static final int TICKS_FOR_CHUNKS = 300;
-	/** For the camera to arrive, chunks around it to draw and the previous screenshot to be written. */
-	private static final int TICKS_BEFORE_VIEW = 60;
+	/** For chunks around a new place to be drawn. */
+	private static final int TICKS_FOR_TERRAIN = 60;
+	/** One second, in which the waves come 3 blocks farther. */
 	private static final int TICKS_BETWEEN_PAIR = 20;
-	private static final int TICKS_PER_VIEW = TICKS_BEFORE_VIEW + TICKS_BETWEEN_PAIR + 1;
+	/** For the cells around the player to have their light updated, each in its turn. */
+	private static final int TICKS_FOR_LIGHT = 100;
 
-	/**
-	 * A camera position relative to one pole, looking at another.
-	 *
-	 * @param back blocks behind the pole, away from the pole looked at
-	 */
-	private record View(String name, int fromPole, int toPole, double back, double up, String time) {
-	}
+	/** The dark room around the last pole, relative to the field's origin, with a doorway the line comes in by. */
+	private static final int ROOM_MIN_X = 38;
+	private static final int ROOM_MAX_X = 52;
+	private static final int ROOM_MIN_Z = -2;
+	private static final int ROOM_MAX_Z = 12;
+	private static final int ROOM_HEIGHT = 5;
 
-	private static final View[] VIEWS = {
-			new View("along the chain", 0, 3, 5.0, 3.0, "noon"),
-			new View("from above", 2, 6, 12.0, 14.0, "noon"),
-			new View("close to a pole", 1, 2, 2.0, 1.2, "noon"),
-			new View("along the chain at night", 0, 3, 5.0, 3.0, "midnight"),
-	};
+	/** The long row, on a strip of its own beside the field. */
+	private static final int ROW_POLES = 36;
+	private static final int ROW_SPACING = 6;
+	private static final int ROW_Z = -30;
+	private static final int STRIP_MIN_X = -10;
+	private static final int STRIP_MAX_X = ROW_POLES * ROW_SPACING;
+	private static final int STRIP_HALF_WIDTH = 4;
+	private static final int STRIP_CLEARANCE = 14;
 
+	private final Minecraft client = Minecraft.getInstance();
+	private final TetherlineConfig config = TetherlineConfig.get();
 	private final TetherRenderer renderer;
-	private int ticks;
-	private TestTethers tethers;
+	private final TetherWorld world;
+	private final TestTrail trail;
+	private final Script script = new Script();
+	private TestTethers chain;
 
-	LookSelfTest(TetherRenderer renderer) {
+	LookSelfTest(TetherRenderer renderer, TetherWorld world, TetherActions actions) {
 		this.renderer = renderer;
+		this.world = world;
+		trail = new TestTrail(world, actions);
+
+		viewChain();
+		script.run(() -> renderer.show(world.tethers()));
+		trail.lay(script);
+		script.run(this::addRow);
+		viewCloseUp();
+		viewRow();
+		viewLineToPlayer();
+		viewAtNight();
+		viewInDarkRoom();
+		script.run(client::stop);
 	}
 
 	@Override
 	public void onEndTick(Minecraft client) {
-		if (!TestWorld.isReady(client)) {
-			return;
-		}
-		if (ticks == 0) {
-			TestWorld.prepare(client);
-		}
-		ticks++;
-		if (ticks < TICKS_FOR_CHUNKS) {
-			return;
-		}
-
-		if (tethers == null) {
-			tethers = TestTethers.chainOnOpenGround(client);
-			renderer.show(tethers.set);
-		}
-		int sinceChunks = ticks - TICKS_FOR_CHUNKS;
-		int view = sinceChunks / TICKS_PER_VIEW;
-		int tick = sinceChunks % TICKS_PER_VIEW;
-		if (view == VIEWS.length) {
-			if (tick == TICKS_BEFORE_VIEW) {
-				TetherlineClient.LOGGER.info("Self-test: done, quitting");
-				client.stop();
-			}
-			return;
-		}
-
-		if (tick == 0) {
-			moveTo(client, VIEWS[view]);
-		} else if (tick >= TICKS_BEFORE_VIEW && (tick - TICKS_BEFORE_VIEW) % TICKS_BETWEEN_PAIR == 0) {
-			TetherlineClient.LOGGER.info("Self-test: screenshot '{}' at {} ms, {}", VIEWS[view].name,
-					System.nanoTime() / 1_000_000, renderer.stats());
-			Screenshot.grab(client, false);
+		if (TestWorld.isReady(client)) {
+			script.tick();
 		}
 	}
 
-	private void moveTo(Minecraft client, View view) {
-		int from = tethers.poles.getInt(view.fromPole);
-		int to = tethers.poles.getInt(view.toPole);
-		double dx = tethers.x(to) - tethers.x(from);
-		double dz = tethers.z(to) - tethers.z(from);
-		double scale = view.back / Math.sqrt(dx * dx + dz * dz);
-		TestWorld.command(client, "time set " + view.time);
-		TestWorld.lookFrom(client, tethers.x(from) - dx * scale, tethers.y(from) + view.up,
-				tethers.z(from) - dz * scale, tethers.x(to), tethers.y(to) + TetherSet.HEAD_HEIGHT, tethers.z(to));
+	private void viewChain() {
+		script.run(() -> TestWorld.prepare(client)).waitTicks(TICKS_FOR_CHUNKS).run(() -> {
+			chain = TestTethers.chainOnOpenGround(client);
+			renderer.show(chain.set);
+		});
+		viewChain(0, 3, 5.0, 3.0);
+		script.run(() -> change(settings -> settings.waves = false)).waitTicks(TICKS_TO_SHOW)
+				.screenshot("look-chain-steady-glow").run(() -> change(settings -> settings.waves = true));
+		for (TetherStyle style : TetherStyle.values()) {
+			use(style);
+			script.screenshot(name("chain", style)).waitTicks(TICKS_BETWEEN_PAIR)
+					.screenshot(name("chain-later", style));
+		}
+		viewChain(2, 6, 12.0, 14.0);
+		inEveryStyle("chain-from-above");
+		script.run(() -> TestWorld.command(client, "time set midnight"));
+		viewChain(0, 3, 5.0, 3.0);
+		inEveryStyle("chain-night");
+		script.run(() -> TestWorld.command(client, "time set noon"));
+	}
+
+	/**
+	 * Looks from behind one pole of the chain at another.
+	 *
+	 * @param back blocks behind the pole, away from the pole looked at
+	 */
+	private void viewChain(int fromPole, int toPole, double back, double up) {
+		script.run(() -> {
+			int from = chain.poles.getInt(fromPole);
+			int to = chain.poles.getInt(toPole);
+			double dx = chain.x(to) - chain.x(from);
+			double dz = chain.z(to) - chain.z(from);
+			double scale = back / Math.sqrt(dx * dx + dz * dz);
+			TestWorld.lookFrom(client, chain.x(from) - dx * scale, chain.y(from) + up, chain.z(from) - dz * scale,
+					chain.x(to), chain.y(to) + TetherSet.HEAD_HEIGHT, chain.z(to));
+		}).waitTicks(TICKS_FOR_TERRAIN);
+	}
+
+	private void viewCloseUp() {
+		script.run(() -> TestWorld.command(client, "gamemode spectator @a"));
+		view(9.0 + 0.6, 1.2, 3.0 + 2.2, 9.0, 0.6, 3.0);
+		inEveryStyle("pole");
+		view(-1.0, 1.3, 2.0, 0.2, 0.75, 0.0);
+		inEveryStyle("anchor");
+		// Beside the middle of a link, at the height of a player's eyes.
+		view(13.5, 1.62, 0.5 - 3.0, 13.5, 0.6, 0.5);
+		inEveryStyle("line-3-blocks");
+		view(-14.0, 1.62, 14.0, 4.0, 0.9, 1.0);
+		inEveryStyle("anchor-20-blocks");
+	}
+
+	private void viewRow() {
+		view(-9.0, 3.5, ROW_Z, 60.0, 0.0, ROW_Z);
+		script.waitTicks(TICKS_FOR_TERRAIN);
+		inEveryStyle("row");
+	}
+
+	private void viewLineToPlayer() {
+		script.run(() -> {
+			client.gui.hud.toggle();
+			TestWorld.command(client, "gamemode creative @a");
+		});
+		trail.standPastLast(script, 4);
+		inEveryStyle("player");
+		script.run(() -> {
+			client.gui.hud.toggle();
+			TestWorld.command(client, "gamemode spectator @a");
+		});
+	}
+
+	private void viewAtNight() {
+		script.run(() -> {
+			TestWorld.command(client, "time set midnight");
+			// Only the light of the world, to see whether it is followed.
+			change(settings -> settings.polesCastLight = false);
+		});
+		view(20.0, 2.5, -5.0, 23.5, 0.6, 1.5);
+		use(TetherStyle.ROPE);
+		script.waitTicks(TICKS_FOR_LIGHT).screenshot("look-night-before-torch-rope")
+				// The style stays, so nothing but the update of the light can show the torch.
+				.run(() -> trail.fill(25, 0, 1, 25, 0, 1, "torch")).waitTicks(TICKS_FOR_LIGHT);
+		inEveryStyle("night-torch");
+		script.run(() -> {
+			trail.fill(25, 0, 1, 25, 0, 1, "air");
+			change(settings -> settings.polesCastLight = true);
+		}).waitTicks(TICKS_FOR_LIGHT);
+		inEveryStyle("night-pole-light");
+	}
+
+	private void viewInDarkRoom() {
+		script.run(() -> {
+			change(settings -> settings.polesCastLight = false);
+			TestWorld.command(client, "time set noon");
+			trail.fill(ROOM_MIN_X, 0, ROOM_MIN_Z, ROOM_MAX_X, ROOM_HEIGHT, ROOM_MAX_Z, "stone");
+			trail.fill(ROOM_MIN_X + 1, 0, ROOM_MIN_Z + 1, ROOM_MAX_X - 1, ROOM_HEIGHT - 1, ROOM_MAX_Z - 1, "air");
+			trail.fill(ROOM_MIN_X, 0, 0, ROOM_MIN_X, 2, 2, "air");
+		});
+		view(50.0, 2.6, 9.0, 41.0, 0.6, 2.5);
+		script.waitTicks(TICKS_FOR_LIGHT);
+		inEveryStyle("dark-room");
+	}
+
+	/** Moves the camera; coordinates are relative to the first pole of the trail. */
+	private void view(double x, double y, double z, double targetX, double targetY, double targetZ) {
+		script.run(() -> TestWorld.lookFrom(client, trail.x(0) + x, trail.y() + y, trail.z(0) + z,
+				trail.x(0) + targetX, trail.y() + targetY, trail.z(0) + targetZ)).waitTicks(TICKS_TO_ARRIVE);
+	}
+
+	private void addRow() {
+		for (int bottom : new int[] {-1, 0}) {
+			trail.fill(STRIP_MIN_X, bottom, ROW_Z - STRIP_HALF_WIDTH, STRIP_MAX_X, bottom == 0 ? STRIP_CLEARANCE : bottom,
+					ROW_Z + STRIP_HALF_WIDTH, bottom == 0 ? "air" : "grass_block");
+		}
+		TetherRules oneLink = new TetherRules(config.linkDistance, 1, TetherRules.DEFAULT.minSpacing(),
+				TetherRules.DEFAULT.sightTests());
+		for (int i = 0; i < ROW_POLES; i++) {
+			world.tethers().place((int) Math.floor(trail.x(0)) + i * ROW_SPACING, (int) (trail.y() * 16.0),
+					(int) Math.floor(trail.z(0)) + ROW_Z + i % 2, i == 0, oneLink, (ax, ay, az, bx, by, bz) -> true);
+		}
+	}
+
+	private void inEveryStyle(String view) {
+		for (TetherStyle style : TetherStyle.values()) {
+			use(style);
+			script.screenshot(name(view, style));
+		}
+	}
+
+	private void use(TetherStyle style) {
+		script.run(() -> change(settings -> settings.style = style)).waitTicks(TICKS_TO_SHOW);
+	}
+
+	private void change(Consumer<TetherlineConfig> change) {
+		change.accept(config);
+		config.save();
+	}
+
+	private static String name(String view, TetherStyle style) {
+		return "look-" + view + "-" + style.name().toLowerCase(Locale.ROOT);
 	}
 }

@@ -117,8 +117,8 @@ final class TestTrail {
 		fill(x, 0, MIN_Z, x, WALL_HEIGHT - 1, MAX_Z, block);
 	}
 
-	/** Fills a box given relative to the field's origin. */
-	private void fill(int minX, int minY, int minZ, int maxX, int maxY, int maxZ, String block) {
+	/** Fills a box given relative to the field's origin, which is the first pole. */
+	void fill(int minX, int minY, int minZ, int maxX, int maxY, int maxZ, String block) {
 		TestWorld.command(client, "fill %d %d %d %d %d %d %s".formatted(originX + minX, originY + minY, originZ + minZ,
 				originX + maxX, originY + maxY, originZ + maxZ, block));
 	}

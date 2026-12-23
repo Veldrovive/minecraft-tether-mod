@@ -6,6 +6,7 @@ import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_FOR_CHUNKS;
 import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_ARRIVE;
 import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_SHOW;
 
+import java.util.Locale;
 import java.util.function.Consumer;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -20,6 +21,7 @@ import com.aidandevelops.tetherline.client.TetherActions;
 import com.aidandevelops.tetherline.client.TetherWorld;
 import com.aidandevelops.tetherline.core.ConnectionProbe;
 import com.aidandevelops.tetherline.render.TetherRenderer;
+import com.aidandevelops.tetherline.render.TetherStyle;
 
 /**
  * Lays a trail, then changes one setting after another the way the settings screen does, takes a screenshot of what each
@@ -98,6 +100,10 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 		script.screenshot("settings-07-no-waves");
 		change("no ribbon to the player", settings -> settings.ribbonToPlayer = false);
 		script.screenshot("settings-08-no-player-ribbon");
+		for (TetherStyle style : new TetherStyle[] {TetherStyle.ROPE, TetherStyle.CHAIN, TetherStyle.GLOW}) {
+			change("the style " + style, settings -> settings.style = style);
+			script.screenshot("settings-style-" + style.name().toLowerCase(Locale.ROOT));
+		}
 	}
 
 	private void changeSpool() {

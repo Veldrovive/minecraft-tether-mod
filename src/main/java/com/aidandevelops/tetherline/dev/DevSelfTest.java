@@ -28,7 +28,7 @@ public final class DevSelfTest {
 		}
 		ClientTickEvents.EndTick test = switch (mode) {
 			case "config-screen" -> new ConfigScreenSelfTest();
-			case "look" -> new LookSelfTest(renderer);
+			case "look" -> new LookSelfTest(renderer, world, actions);
 			case "play" -> new PlaySelfTest(world, actions, connection, lookedAt, hint);
 			case "play-verify" -> new PlayVerifySelfTest(world);
 			case "settings" -> new SettingsSelfTest(renderer, world, actions, connection);
