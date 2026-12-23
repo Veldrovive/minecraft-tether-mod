@@ -119,7 +119,7 @@ public final class TetherlineConfig {
 	/** Distance of the spool from the edges of its corner, in GUI pixels. */
 	public int spoolOffsetX = 4;
 	public int spoolOffsetY = 4;
-	/** 1 is about the size of a hotbar slot. */
+	/** 1 is one GUI pixel for each unit of the drawing. */
 	public float spoolScale = 1.0F;
 	public boolean ribbonToPlayer = true;
 
