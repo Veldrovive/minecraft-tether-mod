@@ -18,14 +18,20 @@ layout(location = 3) out float pathDistance;
 
 // Below this a distant ribbon would fall between pixels and break up into dots.
 const float MIN_HALF_WIDTH_PIXELS = 0.6;
+// Above this a ribbon close to the camera, above all the one to the player, would cover the middle of the view. A part
+// of the screen's height, so that it looks the same at every resolution.
+const float MAX_HALF_WIDTH_OF_HEIGHT = 0.009;
 
 void main() {
     // Integer subtraction first, so the result stays exact far from the world origin.
     vec3 centre = Position + vec3(CellOrigin - CameraBlockPos) + CameraOffset;
 
-    float depth = max(-(ViewMat * vec4(centre, 1.0)).z, 0.0);
+    // Negative behind the camera. The upper limit needs it so: only a width that goes on in proportion to the depth
+    // keeps a segment that passes the camera equally wide on the screen up to the edge.
+    float depth = -(ViewMat * vec4(centre, 1.0)).z;
     float blocksPerPixel = 2.0 * depth / (abs(ProjMat[1][1]) * ScreenSize.y);
     float halfWidth = max(RibbonRadius, blocksPerPixel * MIN_HALF_WIDTH_PIXELS);
+    halfWidth = min(halfWidth, blocksPerPixel * ScreenSize.y * MAX_HALF_WIDTH_OF_HEIGHT);
 
     // Perpendicular to both the cable and the line of sight: the strip always shows its full width.
     vec3 sideways = cross(TangentSide.xyz, centre);

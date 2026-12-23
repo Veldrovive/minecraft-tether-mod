@@ -134,6 +134,8 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 	private void walkAway() {
 		standPastLast(1);
 		script.run(() -> checkLine("next to the pole", 1.0)).screenshot("play-03-spool-full");
+		standPastLast(4);
+		script.run(() -> checkLine("four blocks away", 4.0)).screenshot("play-03-four-blocks");
 		standPastLast(8);
 		script.run(() -> checkLine("half way", 8.0)).screenshot("play-04-spool-half");
 		for (int guiScale = 1; guiScale <= 4; guiScale++) {
