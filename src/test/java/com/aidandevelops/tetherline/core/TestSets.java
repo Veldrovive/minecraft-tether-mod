@@ -1,0 +1,74 @@
+package com.aidandevelops.tetherline.core;
+
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+
+import java.util.Random;
+
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
+
+/** Shorthand and generators shared by the tests. */
+public final class TestSets {
+	public static final SightTest CLEAR = (ax, ay, az, bx, by, bz) -> true;
+	public static final SightTest NO_SIGHT = (ax, ay, az, bx, by, bz) -> false;
+
+	private TestSets() {
+	}
+
+	/** A wall over the whole plane at this x. */
+	static SightTest wallAt(double wallX) {
+		return (ax, ay, az, bx, by, bz) -> ax < wallX == bx < wallX;
+	}
+
+	static Placement.Placed place(TetherSet set, int x, int y, int z, boolean anchor, TetherRules rules) {
+		return assertInstanceOf(Placement.Placed.class, set.place(x, y * 16, z, anchor, rules, CLEAR));
+	}
+
+	/** Places at ground level under the default rules with nothing in the way. */
+	static int pole(TetherSet set, int x, int z) {
+		return place(set, x, 0, z, false, TetherRules.DEFAULT).id();
+	}
+
+	static int anchor(TetherSet set, int x, int z) {
+		return place(set, x, 0, z, true, TetherRules.DEFAULT).id();
+	}
+
+	static IntList ids(TetherSet set) {
+		IntArrayList ids = new IntArrayList();
+		set.forEachCell(cell -> set.forEachPoleIn(cell, ids::add));
+		return ids;
+	}
+
+	/**
+	 * A plausible big world: from each of many bases (an anchor in a cluster of poles) winding trails lead away, all
+	 * spread widely enough for most trails to stay apart.
+	 */
+	public static TetherSet world(int poles, long seed) {
+		Random random = new Random(seed);
+		TetherSet set = new TetherSet();
+		while (set.poleCount() < poles) {
+			int baseX = random.nextInt(20_000) - 10_000;
+			int baseZ = random.nextInt(20_000) - 10_000;
+			set.place(baseX, 64 * 16, baseZ, true, TetherRules.DEFAULT, CLEAR);
+			for (int i = 0; i < 100 && set.poleCount() < poles; i++) {
+				set.place(baseX + random.nextInt(60) - 30, 64 * 16 + random.nextInt(160), baseZ + random.nextInt(60) - 30,
+						false, TetherRules.DEFAULT, CLEAR);
+			}
+			for (int trail = 0; trail < 3; trail++) {
+				double x = baseX;
+				double y = 64;
+				double z = baseZ;
+				double heading = random.nextDouble() * 2 * Math.PI;
+				for (int i = 0; i < 300 && set.poleCount() < poles; i++) {
+					heading += random.nextGaussian() * 0.2;
+					x += Math.cos(heading) * 12;
+					y += random.nextGaussian() * 2;
+					z += Math.sin(heading) * 12;
+					set.place((int) Math.floor(x), (int) Math.floor(y * 16), (int) Math.floor(z), false,
+							TetherRules.DEFAULT, CLEAR);
+				}
+			}
+		}
+		return set;
+	}
+}
