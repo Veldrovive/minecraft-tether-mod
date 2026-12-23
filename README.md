@@ -2,8 +2,22 @@
 
 A client-side Fabric mod for Minecraft Java 26.4: drop tether poles that link into a glowing trail showing the way
 back to an anchor. Purely visual; nothing is placed in the world or sent to the server. The design, its open
-questions and the build order are in `DESIGN.md`. So far the drawing exists (`render/`), shown only by the self-tests
-below; there is no way to place a tether yet.
+questions and the build order are in `DESIGN.md`. It is playable: poles are placed and removed with keys, link up,
+are saved per world and dimension under `<game folder>/tetherline/`, and a small spool in the bottom right corner shows
+how much line is left. Still to come: the settings screen, light from the poles, and the optional server side.
+
+## Keys and commands
+
+| Default | What it does |
+| --- | --- |
+| `J` | Place a tether where you stand |
+| `K` | Place an anchor; while looking at a pole, switch it between tether and anchor |
+| `U` | Remove the pole you look at, else the nearest within 3 blocks |
+| `/tetherline clear <radius>` | Remove all tethers within so many blocks; repeat within 10 seconds to confirm |
+| `/tetherline clear all` | Remove all tethers of this dimension; repeat within 10 seconds to confirm |
+
+The keys are in the "Tetherline" category of the Controls screen. The spool's corner, offset and scale are in
+`config/tetherline.json` (written by the settings screen) until that screen has them.
 
 ## Build
 
@@ -27,11 +41,17 @@ only (the access token is a dummy); add `--quickPlaySingleplayer <save name>` to
 With nobody at the keyboard, add `-Dtetherline.selftest=config-screen`: the game opens the mod's settings screen
 from the title screen, saves a screenshot to `<game folder>/screenshots` and quits.
 
-Two more modes need `--quickPlaySingleplayer <save name>` with a throwaway copy of a save, which they change
+The other modes need `--quickPlaySingleplayer <save name>` with a throwaway copy of a save, which they change
 (spectator mode, time, weather). `look` puts a chain of test tethers on open ground near the player and takes pairs of
 screenshots one second apart from several places, by day and by night. `benchmark` logs frame times with no tethers,
 2,000 in view and 100,000 in the dimension; for it, set `enableVsync:false`, `maxFps:260` (no limit),
 `inactivityFpsLimit:"minimized"` and `pauseOnLostFocus:false` in the game folder's `options.txt` and leave out the
 Dynamic FPS mod, which slows a window in the background.
+
+`play` uses the mod as a player would, through the code behind the keys and the command: it levels a field, lays a trail,
+walks out of range, goes behind a wall, switches and removes poles, visits the Nether and quits right after a last change.
+It logs a `Self-test: PASS` or `FAIL` line for every check, and saves `screenshots/play-*.png`. Start it on a save without
+tethers, so delete `<game folder>/tetherline` first. `play-verify`, started afterwards on the same save, checks that the
+same tethers were loaded from the files, and then clears them.
 
 Do not copy a build into the real `instances/fabric-26.4/mods` without Aidan's go-ahead.
