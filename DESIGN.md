@@ -173,6 +173,8 @@ per pole is kept outside it.
   ribbons fade like terrain.
 - A ribbon is never drawn thinner than about 1.2 pixels, so a distant one stays a line instead of breaking into
   dots.
+- Nor wider than 1.8% of the screen's height: up close, and above all on the ribbon to the player in first person,
+  the true width would cover the middle of the view.
 - Not done yet: fewer segments per link in far cells (the droop is invisible at that distance).
 
 **Poles** are flat-coloured boxes with vanilla's fixed per-face shading, in the same buffer as the cell's ribbons.
