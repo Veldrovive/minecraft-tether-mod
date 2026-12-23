@@ -16,10 +16,8 @@ public final class SpoolGauge {
 	}
 
 	static final long SNAPPED_MILLIS = 2_000;
-	/** With this part of the line left it starts to turn red. */
-	private static final double WARNING_START = 0.25;
-	/** And here it is all red: before the end, so that there is still thread to see it on. */
-	private static final double WARNING_FULL = 0.1;
+	/** With this part of the line left, or less, the thread is red. */
+	private static final double LOW_LINE = 0.25;
 
 	private State state = State.HIDDEN;
 	private double lineLeft;
@@ -60,11 +58,8 @@ public final class SpoolGauge {
 		return lineLeft;
 	}
 
-	/** How red the thread is: 0 with plenty of line left, 1 near its end, and always 1 when there is no connection. */
-	public double warning() {
-		if (state != State.CONNECTED) {
-			return 1.0;
-		}
-		return Math.clamp((WARNING_START - lineLeft) / (WARNING_START - WARNING_FULL), 0.0, 1.0);
+	/** Whether the thread is red: near the end of the line, and always when there is no connection. */
+	public boolean isWarning() {
+		return state != State.CONNECTED || lineLeft <= LOW_LINE;
 	}
 }

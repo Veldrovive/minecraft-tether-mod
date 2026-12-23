@@ -5,6 +5,8 @@ import static com.aidandevelops.tetherline.client.SpoolGauge.State.CONNECTED;
 import static com.aidandevelops.tetherline.client.SpoolGauge.State.HIDDEN;
 import static com.aidandevelops.tetherline.client.SpoolGauge.State.SNAPPED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -49,17 +51,15 @@ class SpoolGaugeTest {
 	}
 
 	@Test
-	void turnsRedOverTheLastQuarter() {
+	void turnsRedAtTheLastQuarter() {
 		connected(8, 0);
-		assertEquals(0, gauge.warning());
+		assertFalse(gauge.isWarning());
+		connected(11.9, 0);
+		assertFalse(gauge.isWarning());
 		connected(12, 0);
-		assertEquals(0, gauge.warning());
-		connected(13.2, 0);
-		assertEquals(0.5, gauge.warning(), 1e-9);
-		connected(14.4, 0);
-		assertEquals(1, gauge.warning(), 1e-9);
+		assertTrue(gauge.isWarning());
 		connected(16, 0);
-		assertEquals(1, gauge.warning());
+		assertTrue(gauge.isWarning());
 	}
 
 	@Test
@@ -67,7 +67,7 @@ class SpoolGaugeTest {
 		blocked(4, 0);
 		assertEquals(BLOCKED, gauge.state(0));
 		assertEquals(0.75, gauge.lineLeft());
-		assertEquals(1, gauge.warning());
+		assertTrue(gauge.isWarning());
 	}
 
 	@Test
