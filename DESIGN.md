@@ -265,8 +265,10 @@ line's surface, and whether the line glows or is lit by the world.
   spool's thread takes the style's line colour. Pole light is governed by its own settings in every style.
 
 Known weak points, seen in the look test: a rope is a plain brown line beyond about 20 blocks and shows less on
-dry grass than Glow; rope and chain are nearly black in an unlit cave (open question below); near your feet the
-pattern of the line to the player is stretched.
+dry grass than Glow; near your feet the pattern of the line to the player is stretched.
+
+Rope and Chain are nearly black in an unlit cave unless pole light is on. Aidan decided against a minimum
+brightness: they stay fully lit by the world, like blocks.
 
 ## 7. Persistence without a server mod
 
@@ -423,6 +425,3 @@ its phase is advanced frame by frame.
 ## Open questions
 
 1. **Server side: who may remove a pole?** Recommended: the player who placed it, and operators.
-2. **Rope and Chain in the dark.** Lit like blocks, they are nearly invisible in an unlit cave unless pole light
-   is on, which defeats a trail's purpose there. Recommended: a low minimum brightness for the line in these
-   styles. Asked 2026-12-23.
