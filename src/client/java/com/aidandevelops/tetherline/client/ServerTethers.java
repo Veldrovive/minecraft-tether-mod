@@ -28,8 +28,8 @@ public final class ServerTethers {
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.WholeSet.TYPE,
 				(set, context) -> world.showServerSet(client, set.tethers()));
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.PolePlaced.TYPE,
-				(pole, context) -> change(tethers -> tethers.add(pole.id(), pole.blockX(), pole.ySixteenths(),
-						pole.blockZ(), pole.anchor(), pole.owner(), pole.linkedTo())));
+				(pole, context) -> change(tethers -> tethers.add(pole.id(), pole.position(), pole.anchor(), pole.owner(),
+						pole.linkedTo())));
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.PoleRemoved.TYPE,
 				(pole, context) -> change(tethers -> tethers.remove(pole.id())));
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.AnchorSwitched.TYPE,

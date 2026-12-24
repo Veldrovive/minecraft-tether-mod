@@ -23,9 +23,8 @@ final class TetherDump {
 			IntArrayList neighbours = new IntArrayList();
 			set.forEachNeighbour(id, neighbours::add);
 			neighbours.sort(null);
-			text.append(String.format(Locale.ROOT, "%d %s at %d %.4f %d, %.3f and %d links to the anchor, linked to %s%n", id,
-					set.isAnchor(id) ? "anchor" : "pole", set.blockX(id), set.ySixteenths(id) / 16.0, set.blockZ(id),
-					set.distance(id), set.hops(id), neighbours));
+			text.append(String.format(Locale.ROOT, "%d %s at %s, %.3f and %d links to the anchor, linked to %s%n", id,
+					set.isAnchor(id) ? "anchor" : "pole", set.position(id), set.distance(id), set.hops(id), neighbours));
 		}
 		return text.toString();
 	}

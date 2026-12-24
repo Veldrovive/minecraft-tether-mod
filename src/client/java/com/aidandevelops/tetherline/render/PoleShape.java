@@ -3,6 +3,11 @@ package com.aidandevelops.tetherline.render;
 import java.nio.ByteBuffer;
 import java.util.stream.Stream;
 
+import net.minecraft.world.phys.AABB;
+
+import com.aidandevelops.tetherline.core.Mount;
+import com.aidandevelops.tetherline.core.PolePosition;
+
 /**
  * The boxes a pole of some {@link TetherStyle} is made of, and how they are written as quads. In every style poles have
  * the same height and lines are tied to them at the same height, so what a pole looks like changes nothing else.
@@ -27,12 +32,26 @@ public final class PoleShape {
 	 * @param glowing the same brightness on every side, as if it gave off light
 	 */
 	record Box(double x0, double y0, double z0, double x1, double y1, double z1, int color, boolean glowing) {
+		/** Turned with the pole, from standing on a floor to pointing the way it does on a mount. */
+		Box turned(Mount mount) {
+			return switch (mount) {
+				case FLOOR -> this;
+				case CEILING -> new Box(x0, -y1, -z1, x1, -y0, -z0, color, glowing);
+				case NORTH -> new Box(x0, z0, -y1, x1, z1, -y0, color, glowing);
+				case SOUTH -> new Box(x0, -z1, y0, x1, -z0, y1, color, glowing);
+				case WEST -> new Box(-y1, x0, z0, -y0, x1, z1, color, glowing);
+				case EAST -> new Box(y0, -x1, z0, y1, -x0, z1, color, glowing);
+			};
+		}
 	}
 
-	private final Box[] boxes;
+	/** The boxes as they are on each mount, by its ordinal. */
+	private final Box[][] boxes;
 
+	/** @param boxes as they are on a floor */
 	PoleShape(Box... boxes) {
-		this.boxes = boxes;
+		this.boxes = Stream.of(Mount.values())
+				.map(mount -> Stream.of(boxes).map(box -> box.turned(mount)).toArray(Box[]::new)).toArray(Box[][]::new);
 	}
 
 	static Box box(double x0, double y0, double z0, double x1, double y1, double z1, int color) {
@@ -50,25 +69,38 @@ public final class PoleShape {
 
 	/** The same with more boxes. */
 	PoleShape with(Box... more) {
-		return new PoleShape(Stream.of(boxes, more).flatMap(Stream::of).toArray(Box[]::new));
+		return new PoleShape(Stream.of(boxes[Mount.FLOOR.ordinal()], more).flatMap(Stream::of).toArray(Box[]::new));
 	}
 
 	public static double height(boolean anchor) {
 		return anchor ? ANCHOR_HEIGHT : POLE_HEIGHT;
 	}
 
+	/** The box a whole pole is in, with something around it sideways. */
+	public static AABB bounds(PolePosition position, boolean anchor, double radius) {
+		Mount mount = position.mount();
+		double height = height(anchor);
+		double endX = position.baseX() + mount.x * height;
+		double endY = position.baseY() + mount.y * height;
+		double endZ = position.baseZ() + mount.z * height;
+		// The constructor puts the two corners in order.
+		return new AABB(position.baseX(), position.baseY(), position.baseZ(), endX, endY, endZ).inflate(
+				mount.x == 0 ? radius : 0.0, mount.y == 0 ? radius : 0.0, mount.z == 0 ? radius : 0.0);
+	}
+
 	int vertices() {
-		return boxes.length * FACES_PER_BOX * CellGeometry.VERTICES_PER_QUAD;
+		return boxes[0].length * FACES_PER_BOX * CellGeometry.VERTICES_PER_QUAD;
 	}
 
 	/**
 	 * Writes a pole whose foot is at the given position, relative to the mesh's origin.
 	 *
+	 * @param mount which way it points
 	 * @param accent the colour from the settings
 	 * @param light where the pole stands, as from a {@link LightSource}
 	 */
-	void write(ByteBuffer out, double x, double y, double z, int accent, int light) {
-		for (Box box : boxes) {
+	void write(ByteBuffer out, double x, double y, double z, Mount mount, int accent, int light) {
+		for (Box box : boxes[mount.ordinal()]) {
 			writeBox(out, x, y, z, box, box.color == ACCENT ? accent : box.color, light);
 		}
 	}

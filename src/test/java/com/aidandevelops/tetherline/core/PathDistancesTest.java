@@ -127,7 +127,7 @@ class PathDistancesTest {
 	}
 
 	private void add(int id, int x, int z, int... linkedTo) {
-		set.add(id, x, 0, z, false, null, IntList.of(linkedTo));
+		set.add(id, PolePosition.onFloor(x, 0, z), false, null, IntList.of(linkedTo));
 	}
 
 	@Test
@@ -246,8 +246,8 @@ class PathDistancesTest {
 			// Phases of growing and of shrinking, so that emptied slots get cleared out too.
 			int placeShare = step / 1000 % 2 == 0 ? 85 : 30;
 			if (action < placeShare || ids.isEmpty()) {
-				set.place(random.nextInt(100) / grid * grid, grid == 1 ? random.nextInt(100) : 64 * random.nextInt(2),
-						random.nextInt(100) / grid * grid, random.nextInt(40) == 0, rules,
+				set.place(PolePosition.onFloor(random.nextInt(100) / grid * grid, grid == 1 ? random.nextInt(100) : 64 * random.nextInt(2),
+						random.nextInt(100) / grid * grid), random.nextInt(40) == 0, rules,
 						(ax, ay, az, bx, by, bz) -> random.nextInt(5) != 0);
 			} else if (action < 97) {
 				set.remove(ids.getInt(random.nextInt(ids.size())));
@@ -283,7 +283,8 @@ class PathDistancesTest {
 	void distancesInTheMillionsAreExact() {
 		int far = 20_000_000;
 		TetherSnapshot longLink = TetherSnapshot.of(2, new int[] {0, 1}, new int[] {0, far}, new int[2], new int[2],
-				new boolean[] {true, false}, new int[2], List.of(TestSets.ALEX), new int[] {0, 0, 1}, new int[] {0});
+				new byte[2], new boolean[] {true, false}, new int[2], List.of(TestSets.ALEX), new int[] {0, 0, 1},
+						new int[] {0});
 		TetherSet farSet = new TetherSet(longLink);
 		farSet.recomputeDistances();
 		assertEquals(far, farSet.distance(1));
@@ -298,7 +299,8 @@ class PathDistancesTest {
 		Random random = new Random(31);
 		TetherRules rules = new TetherRules(5, 3, 1, 8);
 		for (int i = 0; i < 3000; i++) {
-			farSet.place(far + random.nextInt(50), random.nextInt(300), random.nextInt(50), false, rules, TestSets.CLEAR);
+			farSet.place(PolePosition.onFloor(far + random.nextInt(50), random.nextInt(300), random.nextInt(50)),
+					false, rules, TestSets.CLEAR);
 		}
 		assertTrue(lowered[0] > 1000);
 
@@ -334,7 +336,8 @@ class PathDistancesTest {
 			for (int pole = 0; pole < distance.length; pole++) {
 				for (int link = snapshot.linkStart(pole); link < snapshot.linkStart(pole + 1); link++) {
 					int lower = snapshot.lowerPole(link);
-					double length = PathDistances.length(snapshot.x, snapshot.y, snapshot.z, pole, lower);
+					double length = PathDistances.length(snapshot.x, snapshot.y, snapshot.z, snapshot.mount, pole,
+							lower);
 					changed |= improve(distance, hops, lower, pole, length) | improve(distance, hops, pole, lower, length);
 				}
 			}

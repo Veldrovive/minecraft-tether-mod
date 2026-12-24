@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tetherline.TetherlineConfig;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherSet;
 
 class RibbonCurveTest {
@@ -30,8 +31,8 @@ class RibbonCurveTest {
 	void theDeepestDroopStaysOffLevelGround() {
 		int deepest = (int) TetherlineConfig.DROOP_PERCENT.max();
 		double widest = TetherlineConfig.RIBBON_WIDTH.max();
-		assertTrue(RibbonCurve.sag(48, deepest) < TetherSet.HEAD_HEIGHT);
-		assertTrue(RibbonCurve.sag(48, new TetherlineConfig().droopPercent) + widest / 2 < TetherSet.HEAD_HEIGHT);
+		assertTrue(RibbonCurve.sag(48, deepest) < PolePosition.HEAD_HEIGHT);
+		assertTrue(RibbonCurve.sag(48, new TetherlineConfig().droopPercent) + widest / 2 < PolePosition.HEAD_HEIGHT);
 	}
 
 	@Test

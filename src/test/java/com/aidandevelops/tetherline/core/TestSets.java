@@ -25,7 +25,8 @@ public final class TestSets {
 	}
 
 	static Placement.Placed place(TetherSet set, int x, int y, int z, boolean anchor, TetherRules rules) {
-		return assertInstanceOf(Placement.Placed.class, set.place(x, y * 16, z, anchor, rules, CLEAR));
+		return assertInstanceOf(Placement.Placed.class, set.place(PolePosition.onFloor(x, y * 16, z), anchor, rules,
+				CLEAR));
 	}
 
 	/** Places at ground level under the default rules with nothing in the way. */
@@ -43,6 +44,13 @@ public final class TestSets {
 		return ids;
 	}
 
+	/** Around the origin, on any mount and with any inset. */
+	public static PolePosition anyPosition(Random random, int size) {
+		Mount mount = Mount.of(random.nextInt(Mount.count()));
+		return new PolePosition(random.nextInt(size) - size / 2, random.nextInt(size * 16) - size * 8,
+				random.nextInt(size) - size / 2, mount, mount.isWall() ? random.nextInt(PolePosition.MAX_INSET + 1) : 0);
+	}
+
 	/**
 	 * A plausible big world: from each of many bases (an anchor in a cluster of poles) winding trails lead away, all
 	 * spread widely enough for most trails to stay apart.
@@ -53,9 +61,9 @@ public final class TestSets {
 		while (set.poleCount() < poles) {
 			int baseX = random.nextInt(20_000) - 10_000;
 			int baseZ = random.nextInt(20_000) - 10_000;
-			set.place(baseX, 64 * 16, baseZ, true, TetherRules.DEFAULT, CLEAR);
+			set.place(PolePosition.onFloor(baseX, 64 * 16, baseZ), true, TetherRules.DEFAULT, CLEAR);
 			for (int i = 0; i < 100 && set.poleCount() < poles; i++) {
-				set.place(baseX + random.nextInt(60) - 30, 64 * 16 + random.nextInt(160), baseZ + random.nextInt(60) - 30,
+				set.place(PolePosition.onFloor(baseX + random.nextInt(60) - 30, 64 * 16 + random.nextInt(160), baseZ + random.nextInt(60) - 30),
 						false, TetherRules.DEFAULT, CLEAR);
 			}
 			for (int trail = 0; trail < 3; trail++) {
@@ -68,7 +76,7 @@ public final class TestSets {
 					x += Math.cos(heading) * 12;
 					y += random.nextGaussian() * 2;
 					z += Math.sin(heading) * 12;
-					set.place((int) Math.floor(x), (int) Math.floor(y * 16), (int) Math.floor(z), false,
+					set.place(PolePosition.onFloor((int) Math.floor(x), (int) Math.floor(y * 16), (int) Math.floor(z)), false,
 							TetherRules.DEFAULT, CLEAR);
 				}
 			}

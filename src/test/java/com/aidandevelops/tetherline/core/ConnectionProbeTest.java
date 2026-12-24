@@ -17,11 +17,11 @@ class ConnectionProbeTest {
 	private final TetherSet set = new TetherSet();
 
 	private ConnectionProbe probe(SightTest sight) {
-		return set.probe(0, 0, 0, TetherRules.DEFAULT, sight);
+		return set.probe(PolePosition.onFloor(0, 0, 0), TetherRules.DEFAULT, sight);
 	}
 
 	private ConnectionProbe probe(SightTest sight, int sightTests) {
-		return set.probe(0, 0, 0, new TetherRules(16, 4, 1, sightTests), sight);
+		return set.probe(PolePosition.onFloor(0, 0, 0), new TetherRules(16, 4, 1, sightTests), sight);
 	}
 
 	@Test
@@ -97,12 +97,12 @@ class ConnectionProbeTest {
 				int x = random.nextInt(40);
 				int y = random.nextInt(64);
 				int z = random.nextInt(40);
-				ConnectionProbe probe = randomSet.probe(x, y, z, rules, sight);
+				ConnectionProbe probe = randomSet.probe(PolePosition.onFloor(x, y, z), rules, sight);
 				TetherRules everyTest = new TetherRules(rules.linkDistance(), 1, 1, TetherRules.MAX_SIGHT_TESTS);
-				if (probe.state() == BLOCKED && randomSet.probe(x, y, z, everyTest, sight).state() == CONNECTED) {
+				if (probe.state() == BLOCKED && randomSet.probe(PolePosition.onFloor(x, y, z), everyTest, sight).state() == CONNECTED) {
 					cutShort++;
 				}
-				if (!(randomSet.place(x, y, z, false, rules, sight) instanceof Placement.Placed placed)) {
+				if (!(randomSet.place(PolePosition.onFloor(x, y, z), false, rules, sight) instanceof Placement.Placed placed)) {
 					continue;
 				}
 				assertEquals(probe.state() == CONNECTED, !placed.linkedTo().isEmpty());

@@ -8,9 +8,12 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tetherline.TetherlineConfig;
+import com.aidandevelops.tetherline.core.Mount;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TestSets;
 import com.aidandevelops.tetherline.core.TetherCell;
 import com.aidandevelops.tetherline.core.TetherRules;
@@ -24,7 +27,7 @@ class CellGeometryTest {
 	private final TetherlineConfig config = new TetherlineConfig();
 
 	private void place(int x, int z, boolean anchor) {
-		set.place(x, 64 * 16, z, anchor, TetherRules.DEFAULT, TestSets.CLEAR);
+		set.place(PolePosition.onFloor(x, 64 * 16, z), anchor, TetherRules.DEFAULT, TestSets.CLEAR);
 	}
 
 	private CellGeometry build(long cell) {
@@ -44,10 +47,10 @@ class CellGeometryTest {
 			assertEquals(64, data.getInt(4));
 			int last = ribbonVertex(geometry.ribbonVertices - 1);
 			assertEquals(22.5F, data.getFloat(CellGeometry.ORIGIN_BYTES));
-			assertEquals((float) TetherSet.HEAD_HEIGHT, data.getFloat(CellGeometry.ORIGIN_BYTES + 4));
+			assertEquals((float) PolePosition.HEAD_HEIGHT, data.getFloat(CellGeometry.ORIGIN_BYTES + 4));
 			assertEquals(0, data.getFloat(CellGeometry.ORIGIN_BYTES + 16));
 			assertEquals(10.5F, data.getFloat(last));
-			assertEquals((float) TetherSet.HEAD_HEIGHT, data.getFloat(last + 4));
+			assertEquals((float) PolePosition.HEAD_HEIGHT, data.getFloat(last + 4));
 			assertEquals(12, data.getFloat(last + 16));
 			assertEquals(64 + PoleShape.height(true), geometry.bounds.maxY, 1e-9);
 		}
@@ -89,7 +92,7 @@ class CellGeometryTest {
 		try (CellGeometry geometry = build(TetherCell.containing(0, 64 * 16, 0))) {
 			for (int vertex = 0; vertex < geometry.ribbonVertices; vertex++) {
 				int start = ribbonVertex(vertex);
-				assertEquals((float) TetherSet.HEAD_HEIGHT, geometry.data.getFloat(start + 4));
+				assertEquals((float) PolePosition.HEAD_HEIGHT, geometry.data.getFloat(start + 4));
 			}
 			// The poles of a cell come in no particular order.
 			assertTrue(hasPoleVertexOf(geometry, 0x102030));
@@ -179,7 +182,7 @@ class CellGeometryTest {
 			config.anchorColor = 0xFFFFFF;
 			for (boolean anchor : new boolean[] {false, true}) {
 				TetherSet single = new TetherSet();
-				single.place(0, 0, 0, anchor, TetherRules.DEFAULT, TestSets.CLEAR);
+				single.place(PolePosition.onFloor(0, 0, 0), anchor, TetherRules.DEFAULT, TestSets.CLEAR);
 				try (CellGeometry geometry = CellGeometry.build(single, TetherCell.containing(0, 0, 0), config, LIGHT)) {
 					float top = 0;
 					for (int vertex = 0; vertex < geometry.poleVertices; vertex++) {
@@ -193,6 +196,95 @@ class CellGeometryTest {
 					assertEquals(anchor, hasPoleVertexOf(geometry, 0xFFFFFF), style.name());
 				}
 			}
+		}
+	}
+
+	@Test
+	void aTurnedPoleGoesOutFromItsSurfaceInEveryStyle() {
+		for (TetherStyle style : TetherStyle.values()) {
+			config.style = style;
+			for (boolean anchor : new boolean[] {false, true}) {
+				for (Mount mount : Mount.values()) {
+					PolePosition pole = new PolePosition(5, 70, 6, mount, mount.isWall() ? 7 : 0);
+					AABB box = poleBox(pole, anchor);
+					String what = style + " " + mount;
+					assertSpans(pole.baseX(), mount.x, anchor, box.minX, box.maxX, what);
+					assertSpans(pole.baseY(), mount.y, anchor, box.minY, box.maxY, what);
+					assertSpans(pole.baseZ(), mount.z, anchor, box.minZ, box.maxZ, what);
+				}
+			}
+		}
+	}
+
+	/** On one axis: the whole height one way from the base, or on the axes across, no farther than the radius. */
+	private static void assertSpans(double base, int direction, boolean anchor, double min, double max, String what) {
+		double end = base + direction * PoleShape.height(anchor);
+		double tolerance = direction == 0 ? PoleShape.MAX_RADIUS + 1e-6 : 1e-6;
+		assertEquals(Math.min(base, end), min, tolerance, what);
+		assertEquals(Math.max(base, end), max, tolerance, what);
+	}
+
+	/** The box around all vertices of the only pole there is. */
+	private AABB poleBox(PolePosition position, boolean anchor) {
+		TetherSet single = new TetherSet();
+		single.place(position, anchor, TetherRules.DEFAULT, TestSets.CLEAR);
+		AABB box = null;
+		try (CellGeometry geometry = CellGeometry.build(single, single.cellOf(0), config, LIGHT)) {
+			for (int vertex = 0; vertex < geometry.poleVertices; vertex++) {
+				int start = CellGeometry.ORIGIN_BYTES + vertex * PoleShape.VERTEX_BYTES;
+				float x = geometry.data.getFloat(start);
+				float y = geometry.data.getFloat(start + 4);
+				float z = geometry.data.getFloat(start + 8);
+				AABB point = new AABB(x, y, z, x, y, z);
+				box = box == null ? point : box.minmax(point);
+				assertTrue(geometry.bounds.inflate(1e-6).contains(x, y, z));
+			}
+		}
+		return box;
+	}
+
+	/** One box, so that its corners can be told by hand: 0.1 to 0.2, 0.7 to 1 up, 0.3 to 0.4. */
+	@Test
+	void aBoxIsTurnedWithThePoleAndNotMirrored() {
+		PoleShape shape = new PoleShape(PoleShape.box(0.1, 0.7, 0.3, 0.2, 1, 0.4, 0xFFFFFF));
+		assertCorners(shape, Mount.FLOOR, 0.1, 0.7, 0.3, 0.2, 1, 0.4);
+		assertCorners(shape, Mount.CEILING, 0.1, -1, -0.4, 0.2, -0.7, -0.3);
+		assertCorners(shape, Mount.NORTH, 0.1, 0.3, -1, 0.2, 0.4, -0.7);
+		assertCorners(shape, Mount.SOUTH, 0.1, -0.4, 0.7, 0.2, -0.3, 1);
+		assertCorners(shape, Mount.WEST, -1, 0.1, 0.3, -0.7, 0.2, 0.4);
+		assertCorners(shape, Mount.EAST, 0.7, -0.2, 0.3, 1, -0.1, 0.4);
+	}
+
+	private static void assertCorners(PoleShape shape, Mount mount, double minX, double minY, double minZ, double maxX,
+			double maxY, double maxZ) {
+		ByteBuffer data = ByteBuffer.allocate(shape.vertices() * PoleShape.VERTEX_BYTES).order(ByteOrder.nativeOrder());
+		shape.write(data, 0, 0, 0, mount, 0, 0);
+		assertEquals(0, data.remaining());
+		// The first vertex is the upper north-west corner, and two after it the south-east one.
+		assertEquals((float) minX, data.getFloat(0), mount.name());
+		assertEquals((float) maxY, data.getFloat(4), mount.name());
+		assertEquals((float) minZ, data.getFloat(8), mount.name());
+		int southEast = 2 * PoleShape.VERTEX_BYTES;
+		assertEquals((float) maxX, data.getFloat(southEast), mount.name());
+		assertEquals((float) maxZ, data.getFloat(southEast + 8), mount.name());
+		// Of the lower side, whose vertices come next.
+		assertEquals((float) minY, data.getFloat(4 * PoleShape.VERTEX_BYTES + 4), mount.name());
+	}
+
+	@Test
+	void aRibbonMeetsTheHeadsOfTurnedPoles() {
+		// Heads at 9.14, 1, 0.5 and 0.5, 4.14, 0.5.
+		set.place(new PolePosition(10, 16, 0, Mount.WEST, 0), true, TetherRules.DEFAULT, TestSets.CLEAR);
+		set.place(new PolePosition(0, 80, 0, Mount.CEILING, 0), false, TetherRules.DEFAULT, TestSets.CLEAR);
+		try (CellGeometry geometry = build(0)) {
+			int first = ribbonVertex(0);
+			int last = ribbonVertex(geometry.ribbonVertices - 1);
+			assertEquals(9.14F, geometry.data.getFloat(first), 1e-5);
+			assertEquals(1, geometry.data.getFloat(first + 4), 1e-5);
+			assertEquals(0.5F, geometry.data.getFloat(first + 8), 1e-5);
+			assertEquals(0.5F, geometry.data.getFloat(last), 1e-5);
+			assertEquals(4.14F, geometry.data.getFloat(last + 4), 1e-5);
+			assertEquals(0.5F, geometry.data.getFloat(last + 8), 1e-5);
 		}
 	}
 

@@ -11,7 +11,6 @@ import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.render.TetherRenderer;
 import com.aidandevelops.tetherline.world.BlockSight;
-import com.aidandevelops.tetherline.world.PolePosition;
 
 /**
  * Keeps track of which pole the player is connected to, by asking what a pole placed now would link to: a few times a
@@ -65,9 +64,8 @@ public final class PlayerConnection {
 	private void check(LocalPlayer player, TetherSet tethers) {
 		boolean lastPoleStands = probe != null && tethers.contains(probe.poleId());
 		BlockSight sight = new BlockSight(player.level());
-		PolePosition position = sight.polePosition(player);
 		TetherRules rules = world.rules();
-		probe = tethers.probe(position.blockX(), position.ySixteenths(), position.blockZ(), rules, sight);
+		probe = tethers.probe(sight.polePosition(player), rules, sight);
 		checkedVersion = tethers.version();
 		ticksSinceCheck = 0;
 

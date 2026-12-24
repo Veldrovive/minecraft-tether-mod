@@ -19,6 +19,7 @@ import com.aidandevelops.tetherline.TetherlineClient;
 import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.client.TetherActions;
 import com.aidandevelops.tetherline.client.TetherWorld;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.core.TetherSnapshot;
@@ -190,7 +191,7 @@ final class ServerSelfTest implements ClientTickEvents.EndTick {
 		int rowsPerUpload = TetherPayloads.MAX_UPLOADED_POLES / LARGE_ROW_LENGTH;
 		for (int row = 0; row < rowsPerUpload; row++) {
 			for (int i = 0; i < LARGE_ROW_LENGTH; i++) {
-				rows.place(100_000 + i * 10, 0, (upload * rowsPerUpload + row) * LARGE_ROW_SPACING, i == 0,
+				rows.place(PolePosition.onFloor(100_000 + i * 10, 0, (upload * rowsPerUpload + row) * LARGE_ROW_SPACING), i == 0,
 						TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> true);
 			}
 		}

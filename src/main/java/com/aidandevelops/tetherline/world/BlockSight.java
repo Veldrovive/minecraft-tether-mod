@@ -9,6 +9,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.SightTest;
 
 /**
@@ -29,9 +30,9 @@ public record BlockSight(Level level) implements SightTest {
 				CollisionContext.empty()));
 	}
 
-	/** Where a pole placed by this player would stand now. */
+	/** Where a pole stands that this player places at their feet now. */
 	public PolePosition polePosition(Player player) {
-		return PolePosition.under(player.getX(), player.getY(), player.getZ(), this::floorBelow);
+		return PoleFloor.under(player.getX(), player.getY(), player.getZ(), this::floorBelow);
 	}
 
 	private double floorBelow(double x, double y, double z, double maxDrop) {

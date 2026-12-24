@@ -27,6 +27,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.TetherlineConfig;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherCell;
 import com.aidandevelops.tetherline.core.TetherListener;
 import com.aidandevelops.tetherline.core.TetherSet;
@@ -182,8 +183,9 @@ public final class TetherRenderer {
 		if (playerRibbon == null) {
 			playerRibbon = new PlayerRibbon();
 		}
-		playerRibbon.connect(tethers.blockX(poleId) + 0.5, tethers.ySixteenths(poleId) / 16.0 + TetherSet.HEAD_HEIGHT,
-				tethers.blockZ(poleId) + 0.5, tethers.distance(poleId), tethers.hops(poleId), lightSource());
+		PolePosition pole = tethers.position(poleId);
+		playerRibbon.connect(pole.headX(), pole.headY(), pole.headZ(), tethers.distance(poleId), tethers.hops(poleId),
+				lightSource());
 	}
 
 	public void disconnectPlayer() {

@@ -60,9 +60,9 @@ class PlacingTest {
 
 		TetherSet above = new TetherSet();
 		TetherRules five = new TetherRules(5, 4, 1, 8);
-		above.place(0, 0, 0, false, five, CLEAR);
-		assertEquals(IntList.of(), linkedTo(above.place(3, 4 * 16 + 1, 0, false, five, CLEAR)));
-		assertEquals(1, linkedTo(above.place(-3, 4 * 16, 0, false, five, CLEAR)).size());
+		above.place(PolePosition.onFloor(0, 0, 0), false, five, CLEAR);
+		assertEquals(IntList.of(), linkedTo(above.place(PolePosition.onFloor(3, 4 * 16 + 1, 0), false, five, CLEAR)));
+		assertEquals(1, linkedTo(above.place(PolePosition.onFloor(-3, 4 * 16, 0), false, five, CLEAR)).size());
 	}
 
 	private static IntList linkedTo(Placement placement) {
@@ -73,22 +73,26 @@ class PlacingTest {
 	void onlyLinksWhatIsInSightAndTestsFromHeadToHead() {
 		pole(set, 4, 0);
 		int farButVisible = pole(set, -10, 0);
-		Placement placement = set.place(0, 8, 0, false, TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> {
-			assertArrayEquals(new double[] {0.5, 0.5 + TetherSet.HEAD_HEIGHT, 0.5}, new double[] {ax, ay, az});
-			assertEquals(TetherSet.HEAD_HEIGHT, by);
+		Placement placement = set.place(PolePosition.onFloor(0, 8, 0), false, TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> {
+			assertArrayEquals(new double[] {0.5, 0.5 + PolePosition.HEAD_HEIGHT, 0.5}, new double[] {ax, ay, az});
+			assertEquals(PolePosition.HEAD_HEIGHT, by);
 			return wallAt(3).clear(ax, ay, az, bx, by, bz);
 		});
 		assertEquals(IntList.of(farButVisible), linkedTo(placement));
-		assertEquals(IntList.of(), linkedTo(set.place(0, 80, 0, false, TetherRules.DEFAULT, NO_SIGHT)));
+		assertEquals(IntList.of(), linkedTo(set.place(PolePosition.onFloor(0, 80, 0), false, TetherRules.DEFAULT,
+				NO_SIGHT)));
 	}
 
 	@Test
 	void refusesOnlyNearerThanTheMinimumSpacing() {
 		int first = pole(set, 0, 0);
 		long version = set.version();
-		assertEquals(new Placement.TooClose(first), set.place(0, 0, 0, false, TetherRules.DEFAULT, CLEAR));
-		assertEquals(new Placement.TooClose(first), set.place(0, 15, 0, true, TetherRules.DEFAULT, CLEAR));
-		assertEquals(new Placement.TooClose(first), set.place(0, -15, 0, false, TetherRules.DEFAULT, CLEAR));
+		assertEquals(new Placement.TooClose(first), set.place(PolePosition.onFloor(0, 0, 0), false,
+				TetherRules.DEFAULT, CLEAR));
+		assertEquals(new Placement.TooClose(first), set.place(PolePosition.onFloor(0, 15, 0), true,
+				TetherRules.DEFAULT, CLEAR));
+		assertEquals(new Placement.TooClose(first), set.place(PolePosition.onFloor(0, -15, 0), false,
+				TetherRules.DEFAULT, CLEAR));
 		assertEquals(1, set.poleCount());
 		assertEquals(version, set.version());
 		pole(set, 1, 0);
@@ -106,7 +110,7 @@ class PlacingTest {
 			tests[0]++;
 			return false;
 		};
-		set.place(0, 0, 0, false, new TetherRules(16, 4, 1, 5), counting);
+		set.place(PolePosition.onFloor(0, 0, 0), false, new TetherRules(16, 4, 1, 5), counting);
 		assertEquals(5, tests[0]);
 	}
 
@@ -136,7 +140,7 @@ class PlacingTest {
 		assertEquals(0, set.linkCount());
 		assertEquals(IntList.of(), neighbours(a));
 		assertEquals(IntList.of(), neighbours(c));
-		assertThrows(IllegalArgumentException.class, () -> set.blockX(b));
+		assertThrows(IllegalArgumentException.class, () -> set.position(b));
 	}
 
 	@Test

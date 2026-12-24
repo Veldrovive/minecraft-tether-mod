@@ -29,13 +29,13 @@ import org.jspecify.annotations.Nullable;
 import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.config.ServerRules;
 import com.aidandevelops.tetherline.core.Placement;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.core.TetherSnapshot;
 import com.aidandevelops.tetherline.io.TetherNbt;
 import com.aidandevelops.tetherline.network.Refusal;
 import com.aidandevelops.tetherline.network.TetherPayloads;
 import com.aidandevelops.tetherline.world.BlockSight;
-import com.aidandevelops.tetherline.world.PolePosition;
 
 /**
  * Keeps the tethers of a server: does what players ask for if the rules allow it, and tells everyone in the dimension
@@ -128,20 +128,20 @@ public final class TetherServer {
 	// Requests
 
 	private void place(ServerPlayer player, boolean anchor) {
+		place(player, new BlockSight(player.level()).polePosition(player), anchor);
+	}
+
+	private void place(ServerPlayer player, PolePosition position, boolean anchor) {
 		if (!rules.allowAnother(standing(player))) {
 			refuse(player, Refusal.TOO_MANY);
 			return;
 		}
 		ServerLevel level = player.level();
 		TetherData data = TetherData.of(level);
-		BlockSight sight = new BlockSight(level);
-		PolePosition position = sight.polePosition(player);
-		switch (data.tethers().place(position.blockX(), position.ySixteenths(), position.blockZ(), anchor,
-				player.getUUID(), rules.placing(), sight)) {
+		switch (data.tethers().place(position, anchor, player.getUUID(), rules.placing(), new BlockSight(level))) {
 			case Placement.TooClose tooClose -> refuse(player, Refusal.TOO_CLOSE);
 			case Placement.Placed placed -> changed(level, data, new TetherPayloads.PolePlaced(placed.id(),
-					position.blockX(), position.ySixteenths(), position.blockZ(), anchor, player.getUUID(),
-					placed.linkedTo()));
+					position, anchor, player.getUUID(), placed.linkedTo()));
 		}
 	}
 

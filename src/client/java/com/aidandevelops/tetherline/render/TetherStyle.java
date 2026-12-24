@@ -10,7 +10,7 @@ import static com.aidandevelops.tetherline.render.PoleShape.post;
 import java.util.function.ToIntFunction;
 
 import com.aidandevelops.tetherline.TetherlineConfig;
-import com.aidandevelops.tetherline.core.TetherSet;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.render.PoleShape.Box;
 
 /**
@@ -54,8 +54,8 @@ public enum TetherStyle {
 	}
 
 	private static final class Glow {
-		private static final double BAND_BOTTOM = TetherSet.HEAD_HEIGHT - 0.07;
-		private static final double BAND_TOP = TetherSet.HEAD_HEIGHT + 0.07;
+		private static final double BAND_BOTTOM = PolePosition.HEAD_HEIGHT - 0.07;
+		private static final double BAND_TOP = PolePosition.HEAD_HEIGHT + 0.07;
 		private static final double POST_TOP = BAND_BOTTOM - 0.05;
 		private static final double MAST_TOP = ANCHOR_HEIGHT - 0.12;
 
@@ -105,7 +105,7 @@ public enum TetherStyle {
 
 		/** One turn of the rope around the stake, counted from where the lines are tied. */
 		private static Box turn(double number, double radius, int color) {
-			double bottom = TetherSet.HEAD_HEIGHT + number * TURN_HEIGHT;
+			double bottom = PolePosition.HEAD_HEIGHT + number * TURN_HEIGHT;
 			return post(bottom, bottom + TURN_HEIGHT, radius, color);
 		}
 	}
@@ -133,7 +133,7 @@ public enum TetherStyle {
 			return new PoleShape(
 					post(0.0, FOOT_TOP, 0.11, DARK_IRON),
 					post(FOOT_TOP, top, 0.045, IRON),
-					post(TetherSet.HEAD_HEIGHT - 0.06, TetherSet.HEAD_HEIGHT + 0.06, 0.09, collarColor));
+					post(PolePosition.HEAD_HEIGHT - 0.06, PolePosition.HEAD_HEIGHT + 0.06, 0.09, collarColor));
 		}
 
 		private static Box ringPart(double left, double bottom, double right, double top) {

@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
 
 import com.aidandevelops.tetherline.core.Placement;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.SightTest;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
@@ -91,7 +92,8 @@ final class TestTethers {
 		if (!TestWorld.isOpenGround(level, blockX, y, blockZ)) {
 			roughness += UNSUITABLE_GROUND_PENALTY;
 		}
-		int id = switch (set.place(blockX, (int) Math.round(y * 16.0), blockZ, anchor, TetherRules.DEFAULT, ALWAYS_CLEAR)) {
+		int id = switch (set.place(PolePosition.onFloor(blockX, (int) Math.round(y * 16.0), blockZ), anchor,
+				TetherRules.DEFAULT, ALWAYS_CLEAR)) {
 			case Placement.Placed placed -> placed.id();
 			case Placement.TooClose tooClose -> tooClose.nearestId();
 		};
@@ -100,14 +102,14 @@ final class TestTethers {
 	}
 
 	double x(int id) {
-		return set.blockX(id) + 0.5;
+		return set.position(id).baseX();
 	}
 
 	double y(int id) {
-		return set.ySixteenths(id) / 16.0;
+		return set.position(id).baseY();
 	}
 
 	double z(int id) {
-		return set.blockZ(id) + 0.5;
+		return set.position(id).baseZ();
 	}
 }
