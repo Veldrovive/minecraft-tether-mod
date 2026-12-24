@@ -1,6 +1,7 @@
 package com.aidandevelops.tetherline.dev;
 
 import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadInfo;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Locale;
@@ -62,6 +63,9 @@ final class PerfSelfTest implements ClientTickEvents.EndTick {
 	private static final double LENGTH_TOLERANCE = 1.0e-6;
 	private static final double SEGMENT = 1.5;
 
+	private static final int SHUTTLE = 60;
+	private static final int SHUTTLE_TICKS = 560;
+
 	private static final int KEYS_TICKS = 3_600;
 	private static final int CHURN_TICKS = 6_000;
 	private static final int CHURN_POLES = 1_500;
@@ -117,6 +121,7 @@ final class PerfSelfTest implements ClientTickEvents.EndTick {
 				case "server" -> server();
 				case "keys" -> keys();
 				case "churn" -> churn();
+				case "lights" -> lights();
 				case "shaft" -> shaft();
 				default -> throw new IllegalArgumentException(stage);
 			}
@@ -203,8 +208,12 @@ final class PerfSelfTest implements ClientTickEvents.EndTick {
 			stand();
 			script.run(() -> encodeOnServer(name)).waitTicks(200).run(recording::startTracing).waitTicks(20);
 			for (int i = 0; i < 5; i++) {
-				script.run(() -> onServer(level -> TetherData.of(level).setDirty()))
-						.run(() -> TestWorld.command(client, "save-all")).waitTicks(60);
+				script.run(() -> onServer(level -> {
+					TetherData.of(level).setDirty();
+					long start = System.nanoTime();
+					level.getServer().saveEverything(true, false, false);
+					log(name, "the whole save took the server thread " + (System.nanoTime() - start) / 1_000 + " us");
+				})).waitTicks(60);
 			}
 			script.run(() -> TestWorld.command(client, "execute in minecraft:the_nether run tp @s 0.5 100 0.5"))
 					.waitTicks(200).run(() -> TestWorld.command(client,
@@ -283,6 +292,51 @@ final class PerfSelfTest implements ClientTickEvents.EndTick {
 			});
 		}
 		script.run(() -> everyTick = () -> { });
+	}
+
+	/** What the light of the poles costs the threads that mesh the world, which another mod has them do again for it. */
+	private void lights() {
+		giveServer(this::trail);
+		stand();
+		script.run(() -> {
+			long start = tick;
+			everyTick = () -> {
+				client.player.getAbilities().flying = true;
+				double gone = (tick - start) % SHUTTLE_TICKS * 2.0 / SHUTTLE_TICKS;
+				double x = home.x + 4 + SHUTTLE * (gone < 1 ? gone : 2 - gone);
+				client.player.setPos(x, groundY(x, home.z + 2.5) + 0.05, home.z + 2.5);
+			};
+		});
+		long[][] before = new long[1][];
+		for (int i = 0; i < 12; i++) {
+			boolean on = i % 2 == 0;
+			script.run(() -> {
+				config.polesCastLight = on;
+				config.save();
+			}).waitTicks(SETTLE_TICKS).run(() -> before[0] = cpuNanos()).waitTicks(SHUTTLE_TICKS).run(() -> {
+				long[] now = cpuNanos();
+				double seconds = SHUTTLE_TICKS / 20.0;
+				log("lights " + (on ? "on" : "off"), String.format(Locale.ROOT,
+						"chunk builders %.2f ms/s, render thread %.2f ms/s; %d lights", (now[0] - before[0][0]) / 1.0e6 / seconds,
+						(now[1] - before[0][1]) / 1.0e6 / seconds, TetherlineClient.poleLighting().litPoles()));
+			});
+		}
+		script.run(() -> {
+			config.polesCastLight = true;
+			config.save();
+		});
+	}
+
+	/** Time on the processor of the threads that mesh the world, and of this one. */
+	private static long[] cpuNanos() {
+		ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+		long builders = 0;
+		for (ThreadInfo thread : threads.getThreadInfo(threads.getAllThreadIds())) {
+			if (thread != null && thread.getThreadName().startsWith("Chunk Render Task Executor")) {
+				builders += Math.max(0, threads.getThreadCpuTime(thread.getThreadId()));
+			}
+		}
+		return new long[] {builders, threads.getCurrentThreadCpuTime()};
 	}
 
 	/** A link straight up whose counted and written number of segments differ. Expected to end the game. */
