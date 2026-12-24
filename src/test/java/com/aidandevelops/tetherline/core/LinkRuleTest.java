@@ -2,6 +2,7 @@ package com.aidandevelops.tetherline.core;
 
 import static com.aidandevelops.tetherline.core.TestSets.CLEAR;
 import static com.aidandevelops.tetherline.core.TestSets.NO_SIGHT;
+import static com.aidandevelops.tetherline.core.TestSets.ONLY_TO_HUB;
 import static com.aidandevelops.tetherline.core.TestSets.anyPosition;
 import static com.aidandevelops.tetherline.core.TestSets.place;
 import static com.aidandevelops.tetherline.core.TestSets.pole;
@@ -560,17 +561,11 @@ class LinkRuleTest {
 		assertEquals(PlainRule.links(crowd, TetherRules.DEFAULT, CLEAR), PlainRule.linksOf(crowd));
 	}
 
-	/** In sight of the last pole only, so nothing but the limit stands against a link of each with it. */
 	@Test
 	void aPoleGetsNoMoreLinksToLowerIdsThanTheFileCanCount() {
-		SightTest onlyToHub = (ax, ay, az, bx, by, bz) -> ay > 5 || by > 5;
-		for (int i = 0; i < 225; i++) {
-			set.place(PolePosition.onFloor(i % 15, 0, i / 15), false, TetherRules.DEFAULT, onlyToHub);
-		}
-		set.place(PolePosition.onFloor(7, 5 * 16, 7), false, TetherRules.DEFAULT, onlyToHub);
-		set.relink(7, 5, 7, 1, TetherRules.DEFAULT, onlyToHub);
-		assertEquals(127, set.linkCount());
-		assertEquals(LinkChanges.NONE, set.relink(7, 5, 7, 1, TetherRules.DEFAULT, onlyToHub));
+		TetherSet hub = TestSets.hub();
+		assertEquals(127, hub.linkCount());
+		assertEquals(LinkChanges.NONE, hub.relink(7, 5, 7, 1, TetherRules.DEFAULT, ONLY_TO_HUB));
 	}
 
 	/** Where only the farther of two poles can be seen, that one. */

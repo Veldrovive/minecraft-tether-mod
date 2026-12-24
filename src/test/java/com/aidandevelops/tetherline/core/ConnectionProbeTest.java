@@ -14,9 +14,6 @@ import java.util.Random;
 import org.junit.jupiter.api.Test;
 
 class ConnectionProbeTest {
-	/** A new pole is linked to the nearest so many at most. */
-	private static final int MOST_LINKS = 48;
-
 	private final TetherSet set = new TetherSet();
 
 	private ConnectionProbe probe(SightTest sight) {
@@ -109,7 +106,7 @@ class ConnectionProbeTest {
 					return sight.clear(ax, ay, az, bx, by, bz);
 				});
 				assertTrue(tests[0] <= rules.sightTests());
-				TetherRules everyTest = new TetherRules(rules.linkDistance(), 1, MOST_LINKS);
+				TetherRules everyTest = new TetherRules(rules.linkDistance(), 1, LinkRule.MAX_POLES);
 				boolean links = randomSet.probe(PolePosition.onFloor(x, y, z), everyTest, sight).state() == CONNECTED;
 				if (probe.state() == BLOCKED && links) {
 					cutShort++;

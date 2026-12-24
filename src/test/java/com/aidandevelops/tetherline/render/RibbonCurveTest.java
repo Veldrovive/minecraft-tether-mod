@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.core.PolePosition;
-import com.aidandevelops.tetherline.core.TetherSet;
 
 class RibbonCurveTest {
 	@Test

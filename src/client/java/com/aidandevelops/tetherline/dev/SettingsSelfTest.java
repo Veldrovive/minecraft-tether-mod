@@ -234,7 +234,7 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 			TestSettingsScreen.change(client, "link_distance", 32);
 		}).waitTicks(TICKS_TO_SHOW).run(() -> Script.check("the world goes by them at once",
 				new ServerRules(32, true, 0, RemovePermission.ANYONE).equals(world.serverRules())))
-				.screenshot("settings-13-own-world").run(() -> client.gui.screen().onClose()).waitTicks(TICKS_TO_SHOW).run(() -> {
+				.screenshot("settings-14-own-world").run(() -> client.gui.screen().onClose()).waitTicks(TICKS_TO_SHOW).run(() -> {
 					check("20 blocks are within reach", ConnectionProbe.State.CONNECTED);
 					Script.check("the spool goes by the new distance",
 							Math.abs(connection.spool().lineLeft() - (1.0 - 20.0 / 32.0)) < 0.01);
@@ -275,24 +275,24 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 		script.run(() -> TestWorld.command(client, "time set midnight"));
 		viewLastLink();
 		script.waitTicks(TICKS_FOR_LIGHT).run(() -> checkLit("all poles are lit", POLE_COUNT))
-				.screenshot("settings-14-night-light-on");
+				.screenshot("settings-15-night-light-on");
 		change("poles cast no light", settings -> settings.polesCastLight = false);
 		script.waitTicks(TICKS_FOR_LIGHT).run(() -> checkLit("no pole is lit", 0))
-				.screenshot("settings-15-night-light-off");
+				.screenshot("settings-16-night-light-off");
 		change("poles as bright as can be, anchors as dark", settings -> {
 			settings.polesCastLight = true;
 			settings.poleBrightness = (int) TetherlineConfig.BRIGHTNESS.max();
 			settings.anchorBrightness = (int) TetherlineConfig.BRIGHTNESS.min();
 		});
 		script.waitTicks(TICKS_FOR_LIGHT).run(() -> checkLit("all poles are lit again", POLE_COUNT))
-				.screenshot("settings-16-night-bright-poles");
+				.screenshot("settings-17-night-bright-poles");
 		trail.visitNether(script, () -> checkLit("no pole is lit in the nether", 0));
 		script.waitFor("the overworld's tethers come back", () -> client.level.dimension() == Level.OVERWORLD
 				&& world.tethers() != null && world.tethers().poleCount() == POLE_COUNT).waitTicks(TICKS_FOR_CHUNKS);
 		// From the other side, so that poles that were behind the camera when they became lights are looked at.
 		script.run(() -> TestWorld.lookFrom(client, trail.x(LAST) + 6.0, trail.y() + 4.0, trail.z(LAST), trail.x(0),
 				trail.y(), trail.z(0))).waitTicks(TICKS_TO_ARRIVE).run(() -> checkLit("back in the overworld all "
-				+ "but the first are lit, which is too far away here", POLE_COUNT - 1)).screenshot("settings-17-night-after-nether");
+				+ "but the first are lit, which is too far away here", POLE_COUNT - 1)).screenshot("settings-18-night-after-nether");
 	}
 
 	/** Stands beside the last link and looks at it, with the poles at both its ends in view. */

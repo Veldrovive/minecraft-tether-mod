@@ -22,7 +22,7 @@ import it.unimi.dsi.fastutil.longs.LongArrays;
  */
 final class LinkRule {
 	/** So many of the nearest poles are looked at for links when one comes or goes. It only bounds the work. */
-	private static final int MAX_POLES = 48;
+	static final int MAX_POLES = 48;
 	/** How often a pole that comes or goes can ask for sight. Pairs that are not decided by then stay as they are. */
 	static final int MAX_RAYS = 256;
 
