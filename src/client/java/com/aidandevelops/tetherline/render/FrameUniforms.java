@@ -25,15 +25,27 @@ final class FrameUniforms implements AutoCloseable {
 	private final GpuBufferSlice slice = buffer.slice();
 	private final TetherlineConfig config = TetherlineConfig.get();
 	private final WaveClock clock = new WaveClock();
-	private long lastWriteNanos = Util.getNanos();
+	private long lastAdvanceNanos = Util.getNanos();
+
+	/** Moves the waves on to where they are in the frame that begins. */
+	void advanceWaves() {
+		long now = Util.getNanos();
+		clock.advance(now - lastAdvanceNanos, config);
+		lastAdvanceNanos = now;
+	}
+
+	double wigglePhase() {
+		return clock.wigglePhase();
+	}
+
+	/** In blocks; 0 while the lines do not wiggle. */
+	float wiggleHeight() {
+		return config.waves && config.waveAnimation.wiggles(config.style) ? config.wiggleHeightCm / 100.0F : 0.0F;
+	}
 
 	/** Must run outside a render pass. */
 	void write(Matrix4fc view) {
-		long now = Util.getNanos();
-		clock.advance(now - lastWriteNanos, config);
-		lastWriteNanos = now;
 		boolean dims = config.waves && config.waveAnimation.dims(config.style);
-		boolean wiggles = config.waves && config.waveAnimation.wiggles(config.style);
 		int color = config.tetherColor;
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			RenderSystem.getDevice().createCommandEncoder().writeToBuffer(slice, Std140Builder.onStack(stack, BYTES)
@@ -44,7 +56,7 @@ final class FrameUniforms implements AutoCloseable {
 					.putFloat(config.waveSpacing)
 					.putFloat(dims ? config.waveDepthPercent / 100.0F : 0.0F)
 					.putFloat((float) clock.wigglePhase())
-					.putFloat(wiggles ? config.wiggleHeightCm / 100.0F : 0.0F)
+					.putFloat(wiggleHeight())
 					.putFloat(config.wiggleLength)
 					.get());
 		}

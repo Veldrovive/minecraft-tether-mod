@@ -3,8 +3,6 @@ package com.aidandevelops.tetherline.render;
 import java.nio.ByteBuffer;
 import java.util.function.DoubleToIntFunction;
 
-import com.aidandevelops.tetherline.core.TetherSet;
-
 /** How a ribbon is written as quads, which {@code ribbon.vsh} turns to face the camera. */
 final class RibbonShape {
 	/**
@@ -35,14 +33,14 @@ final class RibbonShape {
 	 * Writes a ribbon between two points, given relative to the mesh's origin.
 	 *
 	 * @param fromDistance path distance at the first point, or {@code UNREACHABLE}
-	 * @param fromHops {@link TetherSet#hops} at the first point; without meaning if the distance is {@code UNREACHABLE}
+	 * @param fromHops {@link RibbonWaves#hopDistance} at the first point; without meaning if the distance is {@code UNREACHABLE}
 	 * @param toDistance path distance at the second point, or {@code UNREACHABLE}
 	 * @param toHops as {@code fromHops}, at the second point
 	 * @param droopPercent as in the settings
 	 * @param light packed light by {@code t} from 0 to 1 along the ribbon, as from a {@link LightSource}
 	 */
-	static void write(ByteBuffer out, double fromX, double fromY, double fromZ, double fromDistance, int fromHops,
-			double toX, double toY, double toZ, double toDistance, int toHops, int droopPercent,
+	static void write(ByteBuffer out, double fromX, double fromY, double fromZ, double fromDistance, double fromHops,
+			double toX, double toY, double toZ, double toDistance, double toHops, int droopPercent,
 			DoubleToIntFunction light) {
 		double dx = toX - fromX;
 		double dy = toY - fromY;

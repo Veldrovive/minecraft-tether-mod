@@ -13,6 +13,8 @@ public final class RibbonWaves {
 
 	/** How far to each side of a fold the hop distance is rounded off, as a fraction of the link: the line has no corner there. */
 	private static final double FOLD_ROUNDING = 0.25;
+	/** In blocks. A link at least this long wiggles by the full height; {@code ribbon.vsh} has the same. */
+	private static final double FULL_HEIGHT_LENGTH = 12.0;
 	private static final double NANOS_PER_SECOND = 1.0e9;
 
 	private RibbonWaves() {
@@ -68,7 +70,7 @@ public final class RibbonWaves {
 	 * @param fold as {@link #fold}
 	 * @param place from 0 at the first end to 1 at the other
 	 */
-	public static double hopDistance(int fromHops, int toHops, double fold, double place) {
+	public static double hopDistance(double fromHops, double toHops, double fold, double place) {
 		double peak = Math.max(fromHops + fold, toHops + 1 - fold);
 		double fromFold = Math.abs(place - fold);
 		double rounding = foldRounding(fold);
@@ -81,6 +83,21 @@ public final class RibbonWaves {
 		double pastFold = place - fold;
 		double rounding = foldRounding(fold);
 		return Math.abs(pastFold) < rounding ? -pastFold / rounding : pastFold < 0.0 ? 1.0 : -1.0;
+	}
+
+	/**
+	 * How far the wiggle lifts a point of a link, in blocks: the same as {@code wiggle()} in {@code ribbon.vsh}, for what is
+	 * fastened to a line. A test runs the shader's text and compares.
+	 *
+	 * @param length of the link, in blocks
+	 * @param height the greatest lift of a long link, in blocks
+	 * @param waveLength in links
+	 * @param phase as from {@link #advance}
+	 */
+	public static double lift(double place, double length, double hopDistance, double height, double waveLength,
+			double phase) {
+		return height * Math.min(length / FULL_HEIGHT_LENGTH, 1.0) * Math.sin(Math.PI * place)
+				* Math.sin(2.0 * Math.PI * (hopDistance / waveLength + phase));
 	}
 
 	/** Never past an end of the link, so that nothing is rounded if there is no fold between them. */

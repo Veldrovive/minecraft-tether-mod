@@ -51,7 +51,9 @@ down, in waves that travel along each line and go on in the next, while the line
 "Wave animation" gives any style either of the two, or both at once. Lines that reach no anchor are steady.
 
 **The spool.** While a pole is in reach, a small spool in the bottom right corner shows how much line is left before
-you lose the connection to the nearest pole, and a line is drawn from that pole to you.
+you lose the connection to the nearest pole, and a line is drawn to you. It starts at the nearest point of the lines
+that leave that pole, so it slides along beside you as you follow them, and at the pole itself if it has no lines or
+they are out of your sight. Only the picture does this: what counts is still the distance to the pole and the sight of it.
 
 | Spool | Meaning |
 | --- | --- |
@@ -176,7 +178,7 @@ when joining.
 
 ## Status
 
-Everything above is built. It was checked by unit tests (`./gradlew test`, 164 tests), by scripted runs in the real
+Everything above is built. It was checked by unit tests (`./gradlew test`, 180 tests), by scripted runs in the real
 game on the Vulkan backend with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and with two
 players (see "Test in the game"). Not yet tried: physical key and mouse presses, the OpenGL backend with the current
 drawing, the styles in motion or under water, and a client and server whose versions do not understand each other.
@@ -249,6 +251,10 @@ and on top of no other widget. It logs a `Self-test: PASS` or `FAIL` line for ev
 `play-verify`, started afterwards on the same save, checks that the same tethers were loaded from the save, and then
 clears them. It also checks the move of old files: before it, put a file with tethers in the old format at
 `<game folder>/tetherline/singleplayer/<save folder>/minecraft%3Athe_nether.dat`.
+
+`ribbon` lays the same trail and watches where the ribbon to the player meets it: standing beside it at regular steps,
+in every tick of a run past its poles, behind a corner, between two branches, and close up while the line sways. It
+needs a save without tethers and the default settings, and leaves others.
 
 `settings` lays the same trail, changes one setting after another, those of the wave animation in the settings screen,
 by night for the light, and saves

@@ -19,6 +19,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderPassRenderCo
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
@@ -27,6 +28,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.TetherlineConfig;
+import com.aidandevelops.tetherline.core.SightTest;
 import com.aidandevelops.tetherline.core.TetherCell;
 import com.aidandevelops.tetherline.core.TetherListener;
 import com.aidandevelops.tetherline.core.TetherSet;
@@ -177,19 +179,28 @@ public final class TetherRenderer {
 		buildNanos = 0;
 	}
 
-	/** Draws a ribbon from a pole to the player from now on. It stays at this pole until told otherwise. */
-	public void connectPlayer(int poleId) {
+	/**
+	 * Draws a ribbon to the player from now on, from the nearest point of the lines that leave a pole, or from the pole. It
+	 * stays with this pole until told otherwise. Meant to be called a few times a second, even if the pole is the same.
+	 *
+	 * @param sight tells whether a point of a line is in sight; asked now, at most {@code rays} times
+	 */
+	public void connectPlayer(int poleId, LocalPlayer player, SightTest sight, int rays) {
 		if (playerRibbon == null) {
 			playerRibbon = new PlayerRibbon();
 		}
-		playerRibbon.connect(tethers.blockX(poleId) + 0.5, tethers.ySixteenths(poleId) / 16.0 + TetherSet.HEAD_HEIGHT,
-				tethers.blockZ(poleId) + 0.5, tethers.distance(poleId), tethers.hops(poleId), lightSource());
+		playerRibbon.connect(tethers, poleId, player, sight, rays, lightSource());
 	}
 
 	public void disconnectPlayer() {
 		if (playerRibbon != null) {
 			playerRibbon.disconnect();
 		}
+	}
+
+	/** Where the ribbon to the player met a line or a pole in the last frame, or null if there was none. */
+	public @Nullable Vec3 playerRibbonEnd() {
+		return playerRibbon == null ? null : playerRibbon.end();
 	}
 
 	public Stats stats() {
@@ -235,8 +246,12 @@ public final class TetherRenderer {
 		}
 		buildMeshes(camera.pos);
 		int maxIndices = findVisibleMeshes(camera.cullFrustum);
+		if (uniforms == null) {
+			uniforms = new FrameUniforms();
+		}
+		uniforms.advanceWaves();
 		if (playerRibbon != null) {
-			playerRibbon.write();
+			playerRibbon.write(uniforms.wiggleHeight(), uniforms.wigglePhase());
 			maxIndices = Math.max(maxIndices, playerRibbon.indices);
 		}
 		if (maxIndices == 0) {
@@ -245,9 +260,6 @@ public final class TetherRenderer {
 
 		// Grows the game's shared index buffer now if it must: that is not possible inside the render pass.
 		RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).getBuffer(maxIndices);
-		if (uniforms == null) {
-			uniforms = new FrameUniforms();
-		}
 		uniforms.write(RenderSystem.getModelViewStack());
 	}
 
