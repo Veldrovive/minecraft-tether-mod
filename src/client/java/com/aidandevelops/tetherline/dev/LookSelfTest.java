@@ -17,10 +17,12 @@ import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.render.TetherRenderer;
 import com.aidandevelops.tetherline.render.TetherStyle;
+import com.aidandevelops.tetherline.render.WaveAnimation;
 
 /**
  * Takes screenshots of the same places in every style and quits: a chain of poles on open ground, then a level field
- * with poles close up, by night with and without a torch, in a dark room, in a long row, and the line to the player.
+ * with poles close up, by night with and without a torch, in a dark room, in a long row, the wiggle, and the line to the
+ * player.
  */
 final class LookSelfTest implements ClientTickEvents.EndTick {
 	/** For chunks around a new place to be drawn. */
@@ -46,6 +48,14 @@ final class LookSelfTest implements ClientTickEvents.EndTick {
 	private static final int STRIP_HALF_WIDTH = 4;
 	private static final int STRIP_CLEARANCE = 14;
 
+	/** A few long links for the wiggle, on level ground beside the row that has room for the camera. */
+	private static final int WIGGLE_POLES = 4;
+	private static final int WIGGLE_SPACING = 14;
+	private static final int WIGGLE_Z = -52;
+	/** Together one round of the wiggle, so that one of them has the line at about its steepest or highest. */
+	private static final int WIGGLE_STILLS = 4;
+	private static final int TICKS_BETWEEN_STILLS = 23;
+
 	private final Minecraft client = Minecraft.getInstance();
 	private final TetherlineConfig config = TetherlineConfig.get();
 	private final TetherRenderer renderer;
@@ -62,9 +72,10 @@ final class LookSelfTest implements ClientTickEvents.EndTick {
 		viewChain();
 		script.run(() -> renderer.show(world.tethers()));
 		trail.lay(script);
-		script.run(this::addRow);
+		script.run(this::addRow).run(this::addWiggleLine);
 		viewCloseUp();
 		viewRow();
+		viewWiggle();
 		viewLineToPlayer();
 		viewAtNight();
 		viewInDarkRoom();
@@ -135,6 +146,55 @@ final class LookSelfTest implements ClientTickEvents.EndTick {
 		inEveryStyle("row");
 	}
 
+	/** Both animations from the side, where two stills tell how far a wave came, then the wiggle closer and higher. */
+	private void viewWiggle() {
+		viewWiggleLine(21.0, 1.62, 12.0, 21.0, 0.6);
+		script.waitTicks(TICKS_FOR_TERRAIN);
+		for (WaveAnimation animation : new WaveAnimation[] {WaveAnimation.DIMMING, WaveAnimation.WIGGLE}) {
+			script.run(() -> change(settings -> settings.waveAnimation = animation));
+			for (TetherStyle style : TetherStyle.values()) {
+				use(style);
+				String view = animation.name().toLowerCase(Locale.ROOT) + "-side";
+				script.screenshot(name(view, style)).waitTicks(TICKS_BETWEEN_PAIR).screenshot(name(view + "-later", style));
+			}
+		}
+		viewWiggleLine(14.0, 1.4, 3.0, 14.0, 0.8);
+		for (TetherStyle style : TetherStyle.values()) {
+			use(style);
+			takeWiggleStills("wiggle-pole", style);
+		}
+		viewWiggleLine(33.0, 1.62, 1.5, 0.0, 0.6);
+		inEveryStyle("wiggle-along");
+		for (int height : new int[] {6, 20, 30}) {
+			script.run(() -> change(settings -> settings.wiggleHeightCm = height));
+			viewWiggleLine(21.0, 1.62, 12.0, 21.0, 0.6);
+			use(TetherStyle.ROPE);
+			takeWiggleStills("wiggle-side-" + height + "cm", TetherStyle.ROPE);
+		}
+		// The highest, where it is steepest, from so far that the line has its full width.
+		viewWiggleLine(17.0, 1.0, 6.0, 17.0, 0.6);
+		for (TetherStyle style : new TetherStyle[] {TetherStyle.ROPE, TetherStyle.CHAIN}) {
+			use(style);
+			takeWiggleStills("wiggle-steep", style);
+		}
+		script.run(() -> change(settings -> {
+			settings.waveAnimation = WaveAnimation.AUTO;
+			settings.wiggleHeightCm = new TetherlineConfig().wiggleHeightCm;
+		}));
+	}
+
+	/** One round of the wiggle. */
+	private void takeWiggleStills(String view, TetherStyle style) {
+		for (int still = 1; still <= WIGGLE_STILLS; still++) {
+			script.screenshot(name(view + "-" + still, style)).waitTicks(TICKS_BETWEEN_STILLS);
+		}
+	}
+
+	/** Looks at the wiggle's line; x and z are relative to its anchor. */
+	private void viewWiggleLine(double x, double y, double z, double targetX, double targetY) {
+		view(x, y, WIGGLE_Z + z, targetX, targetY, WIGGLE_Z);
+	}
+
 	private void viewLineToPlayer() {
 		script.run(() -> {
 			client.gui.hud.toggle();
@@ -192,12 +252,28 @@ final class LookSelfTest implements ClientTickEvents.EndTick {
 			trail.fill(STRIP_MIN_X, bottom, ROW_Z - STRIP_HALF_WIDTH, STRIP_MAX_X, bottom == 0 ? STRIP_CLEARANCE : bottom,
 					ROW_Z + STRIP_HALF_WIDTH, bottom == 0 ? "air" : "grass_block");
 		}
+		for (int i = 0; i < ROW_POLES; i++) {
+			placeInRow(i * ROW_SPACING, ROW_Z + i % 2, i == 0);
+		}
+	}
+
+	/** Into this client's copy as well. */
+	private void addWiggleLine() {
+		for (int bottom : new int[] {-1, 0}) {
+			trail.fill(-6, bottom, WIGGLE_Z - 6, 48, bottom == 0 ? STRIP_CLEARANCE : bottom, WIGGLE_Z + 14,
+					bottom == 0 ? "air" : "grass_block");
+		}
+		for (int i = 0; i < WIGGLE_POLES; i++) {
+			placeInRow(i * WIGGLE_SPACING, WIGGLE_Z, i == 0);
+		}
+	}
+
+	/** Links only to the pole before; coordinates are relative to the first pole of the trail. */
+	private void placeInRow(int x, int z, boolean anchor) {
 		TetherRules oneLink = new TetherRules(config.linkDistance, 1, TetherRules.DEFAULT.minSpacing(),
 				TetherRules.DEFAULT.sightTests());
-		for (int i = 0; i < ROW_POLES; i++) {
-			world.tethers().place((int) Math.floor(trail.x(0)) + i * ROW_SPACING, (int) (trail.y() * 16.0),
-					(int) Math.floor(trail.z(0)) + ROW_Z + i % 2, i == 0, oneLink, (ax, ay, az, bx, by, bz) -> true);
-		}
+		world.tethers().place((int) Math.floor(trail.x(0)) + x, (int) (trail.y() * 16.0),
+				(int) Math.floor(trail.z(0)) + z, anchor, oneLink, (ax, ay, az, bx, by, bz) -> true);
 	}
 
 	private void inEveryStyle(String view) {

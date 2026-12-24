@@ -6,7 +6,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.tabs.TabNavigationBar;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -44,28 +43,23 @@ final class ConfigScreenSelfTest implements ClientTickEvents.EndTick {
 
 	private void visitTabs() {
 		script.run(() -> client.gui.setScreen(YaclConfigScreen.create(client.gui.screen()))).waitTicks(TICKS_TO_OPEN)
-				.run(() -> Script.check("a tab for every group", tabBar().getTabs().size() == TABS.length));
+				.run(() -> Script.check("a tab for every group", TestSettingsScreen.tabBar(client).getTabs().size() == TABS.length));
 		for (int i = 0; i < TABS.length; i++) {
 			int tab = i;
-			script.run(() -> tabBar().selectTab(tab, false)).waitTicks(TICKS_TO_SWITCH)
+			script.run(() -> TestSettingsScreen.tabBar(client).selectTab(tab, false)).waitTicks(TICKS_TO_SWITCH)
 					.screenshot("config-" + (tab + 1) + "-" + TABS[tab]);
 		}
 	}
 
 	/** The tether colour must be grey with every style but the first. */
 	private void changeStyle() {
-		script.run(() -> tabBar().selectTab(LOOK_TAB, false)).waitTicks(TICKS_TO_SWITCH);
+		script.run(() -> TestSettingsScreen.tabBar(client).selectTab(LOOK_TAB, false)).waitTicks(TICKS_TO_SWITCH);
 		for (int i = 1; i <= TetherStyle.values().length; i++) {
 			TetherStyle next = TetherStyle.values()[i % TetherStyle.values().length];
 			script.run(() -> client.gui.screen().mouseClicked(new MouseButtonEvent(FIRST_OPTION_X, FIRST_OPTION_Y,
 					new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)), false)).waitTicks(TICKS_TO_SWITCH)
 					.screenshot("config-style-" + next.name().toLowerCase(Locale.ROOT));
 		}
-	}
-
-	private TabNavigationBar tabBar() {
-		return client.gui.screen().children().stream().filter(TabNavigationBar.class::isInstance)
-				.map(TabNavigationBar.class::cast).findFirst().orElseThrow();
 	}
 
 	@Override

@@ -6,11 +6,15 @@ import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_FOR_CHUNKS;
 import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_ARRIVE;
 import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_SHOW;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.util.Locale;
 import java.util.function.Consumer;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
 
@@ -27,6 +31,7 @@ import com.aidandevelops.tetherline.core.ConnectionProbe;
 import com.aidandevelops.tetherline.network.TetherPayloads;
 import com.aidandevelops.tetherline.render.TetherRenderer;
 import com.aidandevelops.tetherline.render.TetherStyle;
+import com.aidandevelops.tetherline.render.WaveAnimation;
 
 /**
  * Lays a trail, then changes one setting after another the way the settings screen does, takes a screenshot of what each
@@ -38,6 +43,7 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 	private static final double VIEW_DISTANCE = 7.0;
 	/** Within the default draw distance, but not within the shortest. */
 	private static final double HIGH_ABOVE = 130.0;
+	private static final int WAVES_TAB = 2;
 	/** For the light engine to notice and the world around the poles to be meshed again. */
 	private static final int TICKS_FOR_LIGHT = 60;
 
@@ -61,6 +67,7 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 		trail.lay(script);
 		script.run(() -> ClientPlayNetworking.send(new TetherPayloads.SwitchAnchor(trail.id(LAST))));
 		changeLook();
+		changeWaveAnimation();
 		changeSpool();
 		changeRules();
 		changeDrawDistance();
@@ -110,6 +117,56 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 		for (TetherStyle style : new TetherStyle[] {TetherStyle.ROPE, TetherStyle.CHAIN, TetherStyle.GLOW}) {
 			change("the style " + style, settings -> settings.style = style);
 			script.screenshot("settings-style-" + style.name().toLowerCase(Locale.ROOT));
+		}
+	}
+
+	/** In the settings screen, whose options must follow which animation is in force. */
+	private void changeWaveAnimation() {
+		change("waves again", settings -> settings.waves = true);
+		script.run(() -> TestSettingsScreen.open(client)).waitTicks(TICKS_TO_ARRIVE).run(() -> {
+			checkWaveOptions(WaveAnimation.AUTO, TetherStyle.GLOW, WaveAnimation.DIMMING);
+			TestSettingsScreen.tabBar(client).selectTab(WAVES_TAB, false);
+		}).waitTicks(TICKS_TO_SHOW).screenshot("settings-waves-tab-glow").run(() -> {
+			TestSettingsScreen.change(client, "style", TetherStyle.CHAIN);
+			checkWaveOptions(WaveAnimation.AUTO, TetherStyle.CHAIN, WaveAnimation.WIGGLE);
+			TestSettingsScreen.change(client, "style", TetherStyle.ROPE);
+			checkWaveOptions(WaveAnimation.AUTO, TetherStyle.ROPE, WaveAnimation.WIGGLE);
+			TestSettingsScreen.change(client, "wiggle_height", (int) TetherlineConfig.WIGGLE_HEIGHT_CM.max());
+			checkFile("\"waveAnimation\": \"AUTO\"");
+			checkFile("\"wiggleHeightCm\": 30");
+		}).waitTicks(TICKS_TO_SHOW).screenshot("settings-waves-tab-rope").run(() -> client.gui.screen().onClose())
+				.waitTicks(TICKS_TO_SHOW).screenshot("settings-wiggle-auto-rope")
+				.run(() -> TestSettingsScreen.open(client)).waitTicks(TICKS_TO_ARRIVE).run(() -> {
+					// As the screen opens, before anything is chosen in it.
+					checkWaveOptions(WaveAnimation.AUTO, TetherStyle.ROPE, WaveAnimation.WIGGLE);
+					TestSettingsScreen.change(client, "wave_animation", WaveAnimation.DIMMING);
+					checkWaveOptions(WaveAnimation.DIMMING, TetherStyle.ROPE, WaveAnimation.DIMMING);
+					TestSettingsScreen.change(client, "style", TetherStyle.GLOW);
+					TestSettingsScreen.change(client, "wave_animation", WaveAnimation.WIGGLE);
+					checkWaveOptions(WaveAnimation.WIGGLE, TetherStyle.GLOW, WaveAnimation.WIGGLE);
+					checkFile("\"waveAnimation\": \"WIGGLE\"");
+					client.gui.screen().onClose();
+				}).waitTicks(TICKS_TO_SHOW).screenshot("settings-wiggle-glow");
+		change("the default wave animation", settings -> {
+			settings.waveAnimation = WaveAnimation.AUTO;
+			settings.wiggleHeightCm = new TetherlineConfig().wiggleHeightCm;
+		});
+	}
+
+	private void checkWaveOptions(WaveAnimation chosen, TetherStyle style, WaveAnimation inForce) {
+		Script.check(chosen + " with " + style + " is " + inForce, config.waveAnimation == chosen
+				&& config.style == style && config.waveAnimation.inForce(config.style) == inForce);
+		TestSettingsScreen.checkOption(client, "wave_animation", chosen, true);
+		TestSettingsScreen.checkOption(client, "wave_depth", config.waveDepthPercent, inForce == WaveAnimation.DIMMING);
+		TestSettingsScreen.checkOption(client, "wiggle_height", config.wiggleHeightCm, inForce == WaveAnimation.WIGGLE);
+	}
+
+	private static void checkFile(String setting) {
+		try {
+			Script.check("the settings file has " + setting, Files.readString(FabricLoader.getInstance().getConfigDir()
+					.resolve(Tetherline.MOD_ID + ".json")).contains(setting));
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
 		}
 	}
 

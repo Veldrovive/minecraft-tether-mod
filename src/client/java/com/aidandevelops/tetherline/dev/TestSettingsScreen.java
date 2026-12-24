@@ -4,6 +4,7 @@ import dev.isxander.yacl3.api.Option;
 import dev.isxander.yacl3.api.YetAnotherConfigLib;
 import dev.isxander.yacl3.gui.YACLScreen;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.tabs.TabNavigationBar;
 import net.minecraft.network.chat.Component;
 
 import com.aidandevelops.tetherline.compat.YaclConfigScreen;
@@ -23,10 +24,15 @@ final class TestSettingsScreen {
 				option.pendingValue().equals(value) && option.available() == available);
 	}
 
-	/** Does what moving a slider and pressing the button that saves do. */
-	static void change(Minecraft client, String name, int value) {
+	static TabNavigationBar tabBar(Minecraft client) {
+		return client.gui.screen().children().stream().filter(TabNavigationBar.class::isInstance)
+				.map(TabNavigationBar.class::cast).findFirst().orElseThrow();
+	}
+
+	/** Does what setting an option and pressing the button that saves do. */
+	static <T> void change(Minecraft client, String name, T value) {
 		@SuppressWarnings("unchecked")
-		Option<Integer> option = (Option<Integer>) option(client, name);
+		Option<T> option = (Option<T>) option(client, name);
 		option.requestSet(value);
 		option.applyValue();
 		settings(client).saveFunction().run();
