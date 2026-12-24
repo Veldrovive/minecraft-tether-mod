@@ -1,13 +1,13 @@
 """Start Fabric 26.4 (KnotClient) in a throwaway game folder with the launcher's own Java, libraries and assets.
-Usage: launch_test.py <game_dir> [-Dname=value ...] [--player=name] [extra game args...]
-Arguments starting with -D go to the JVM, the rest to the game. The player's name
+Usage: launch_test.py <game_dir> [-Dname=value ...] [-XX:flag ...] [--player=name] [extra game args...]
+Arguments starting with -D or -XX: go to the JVM, the rest to the game. The player's name
 is TetherDev unless given. Prints the pid; the game's output goes to
 <game_dir>/stdout.log."""
 import json, os, subprocess, sys
 M = os.path.expanduser("~/Library/Application Support/minecraft")
 game_dir = os.path.abspath(sys.argv[1])
-jvm_extra = [a for a in sys.argv[2:] if a.startswith("-D")]
-extra = [a for a in sys.argv[2:] if not a.startswith(("-D", "--player="))]
+jvm_extra = [a for a in sys.argv[2:] if a.startswith(("-D", "-XX:"))]
+extra = [a for a in sys.argv[2:] if not a.startswith(("-D", "-XX:", "--player="))]
 player = next((a.partition("=")[2] for a in sys.argv[2:] if a.startswith("--player=")), "TetherDev")
 java = f"{M}/runtime/java-runtime-epsilon/mac-os-arm64/java-runtime-epsilon/jre.bundle/Contents/Home/bin/java"
 fabric = json.load(open(f"{M}/versions/fabric-loader-0.20.1-26.4/fabric-loader-0.20.1-26.4.json"))
