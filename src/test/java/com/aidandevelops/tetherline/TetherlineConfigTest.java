@@ -79,6 +79,7 @@ class TetherlineConfigTest {
 		config.waveDepthPercent = 80;
 		config.waveAnimation = WaveAnimation.WIGGLE;
 		config.wiggleHeightCm = 30;
+		config.wiggleLength = 0.75F;
 		config.showSpool = false;
 		config.spoolCorner = Corner.TOP_LEFT;
 		config.spoolOffsetX = 200;
@@ -127,7 +128,7 @@ class TetherlineConfigTest {
 	void nullsAndUnknownNamesAreDefaults() throws IOException {
 		assertSameSettings(new TetherlineConfig(), read("""
 				{"linkDistance": null, "tetherColor": null, "ribbonWidth": null, "waves": null, "spoolCorner": "MIDDLE",
-				"style": "SPAGHETTI", "waveAnimation": "JUMP", "wiggleHeightCm": null}
+				"style": "SPAGHETTI", "waveAnimation": "JUMP", "wiggleHeightCm": null, "wiggleLength": null}
 				"""));
 		assertEquals(Corner.BOTTOM_RIGHT, read("{\"spoolCorner\": null}").spoolCorner);
 		assertEquals(TetherStyle.GLOW, read("{\"style\": null}").style);
@@ -138,8 +139,8 @@ class TetherlineConfigTest {
 	void valuesAreBroughtIntoRange() throws IOException {
 		TetherlineConfig low = read("""
 				{"linkDistance": -5, "linksPerPole": 0, "drawDistance": 0, "ribbonWidth": 0,
-				"droopPercent": -1, "waveSpeed": -3, "waveSpacing": 0, "waveDepthPercent": 0, "wiggleHeightCm": 1, "spoolOffsetX": -1,
-				"spoolOffsetY": -1, "spoolScale": 0, "poleBrightness": 0, "anchorBrightness": -15}
+				"droopPercent": -1, "waveSpeed": -3, "waveSpacing": 0, "waveDepthPercent": 0, "wiggleHeightCm": 1, "wiggleLength": 0,
+				"spoolOffsetX": -1, "spoolOffsetY": -1, "spoolScale": 0, "poleBrightness": 0, "anchorBrightness": -15}
 				""");
 		assertEquals(8, low.linkDistance);
 		assertEquals(1, low.linksPerPole);
@@ -150,6 +151,7 @@ class TetherlineConfigTest {
 		assertEquals(4, low.waveSpacing);
 		assertEquals(5, low.waveDepthPercent);
 		assertEquals(2, low.wiggleHeightCm);
+		assertEquals(0.5F, low.wiggleLength);
 		assertEquals(0, low.spoolOffsetX);
 		assertEquals(0, low.spoolOffsetY);
 		assertEquals(0.5F, low.spoolScale);
@@ -158,8 +160,8 @@ class TetherlineConfigTest {
 
 		TetherlineConfig high = read("""
 				{"linkDistance": 1000, "linksPerPole": 1000, "drawDistance": 100000, "ribbonWidth": 9, "droopPercent": 100,
-				"waveSpeed": 1000, "waveSpacing": 1000, "waveDepthPercent": 1000, "wiggleHeightCm": 31, "spoolOffsetX": 1000,
-				"spoolOffsetY": 1000, "spoolScale": 1000, "poleBrightness": 16, "anchorBrightness": 1000, "anchorColor": 305419896}
+				"waveSpeed": 1000, "waveSpacing": 1000, "waveDepthPercent": 1000, "wiggleHeightCm": 31, "wiggleLength": 7,
+				"spoolOffsetX": 1000, "spoolOffsetY": 1000, "spoolScale": 1000, "poleBrightness": 16, "anchorBrightness": 1000, "anchorColor": 305419896}
 				""");
 		assertEquals(48, high.linkDistance);
 		assertEquals(8, high.linksPerPole);
@@ -170,6 +172,7 @@ class TetherlineConfigTest {
 		assertEquals(40, high.waveSpacing);
 		assertEquals(80, high.waveDepthPercent);
 		assertEquals(30, high.wiggleHeightCm);
+		assertEquals(6, high.wiggleLength);
 		assertEquals(200, high.spoolOffsetX);
 		assertEquals(200, high.spoolOffsetY);
 		assertEquals(3, high.spoolScale);
@@ -181,7 +184,7 @@ class TetherlineConfigTest {
 	@Test
 	void numbersThatAreNoneAreDefaults() throws IOException {
 		assertSameSettings(new TetherlineConfig(),
-				read("{\"ribbonWidth\": NaN, \"waveSpeed\": Infinity, \"spoolScale\": -Infinity}"));
+				read("{\"ribbonWidth\": NaN, \"waveSpeed\": Infinity, \"spoolScale\": -Infinity, \"wiggleLength\": NaN}"));
 	}
 
 	@Test

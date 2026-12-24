@@ -34,19 +34,22 @@ final class PlayerRibbon implements AutoCloseable {
 	private double headY;
 	private double headZ;
 	private double pathDistance;
+	private int hops;
 	private int lightAtPole;
 	private int lightAtPlayer;
 
 	/**
 	 * @param pathDistance that of the pole, from which the distance goes on toward the player
+	 * @param hops those of the pole, likewise
 	 * @param light asked now, for both ends, and not again every frame: whoever connects does so a few times a second
 	 */
-	void connect(double headX, double headY, double headZ, double pathDistance, LightSource light) {
+	void connect(double headX, double headY, double headZ, double pathDistance, int hops, LightSource light) {
 		connected = true;
 		this.headX = headX;
 		this.headY = headY;
 		this.headZ = headZ;
 		this.pathDistance = pathDistance;
+		this.hops = hops;
 		lightAtPole = light.at(headX, headY, headZ);
 		LocalPlayer player = Minecraft.getInstance().player;
 		if (player != null) {
@@ -79,8 +82,8 @@ final class PlayerRibbon implements AutoCloseable {
 			ByteBuffer data = stack.malloc(BYTES);
 			data.putInt(originX).putInt(originY).putInt(originZ);
 			// Only the way through the pole leads to an anchor.
-			RibbonShape.write(data, headX - originX, headY - originY, headZ - originZ, pathDistance,
-					waistX - originX, waistY - originY, waistZ - originZ, TetherSet.UNREACHABLE,
+			RibbonShape.write(data, headX - originX, headY - originY, headZ - originZ, pathDistance, hops,
+					waistX - originX, waistY - originY, waistZ - originZ, TetherSet.UNREACHABLE, 0,
 					TetherlineConfig.get().droopPercent, t -> LightSource.between(t, lightAtPole, lightAtPlayer));
 			indices = CellMesh.indices((data.position() - VERTICES_START) / RibbonShape.VERTEX_BYTES);
 			RenderSystem.getDevice().createCommandEncoder().writeToBuffer(whole, data.flip());

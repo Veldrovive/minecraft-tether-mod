@@ -183,7 +183,7 @@ public final class TetherRenderer {
 			playerRibbon = new PlayerRibbon();
 		}
 		playerRibbon.connect(tethers.blockX(poleId) + 0.5, tethers.ySixteenths(poleId) / 16.0 + TetherSet.HEAD_HEIGHT,
-				tethers.blockZ(poleId) + 0.5, tethers.distance(poleId), lightSource());
+				tethers.blockZ(poleId) + 0.5, tethers.distance(poleId), tethers.hops(poleId), lightSource());
 	}
 
 	public void disconnectPlayer() {

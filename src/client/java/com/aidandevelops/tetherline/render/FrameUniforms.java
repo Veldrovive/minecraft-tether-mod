@@ -18,7 +18,7 @@ import com.aidandevelops.tetherline.TetherlineConfig;
 final class FrameUniforms implements AutoCloseable {
 	static final String NAME = "TetherFrame";
 	private static final int BYTES = new Std140SizeCalculator()
-			.putMat4f().putVec3().putFloat().putFloat().putFloat().putFloat().putFloat().align(16).get();
+			.putMat4f().putVec3().putFloat().putFloat().putFloat().putFloat().putFloat().putFloat().align(16).get();
 
 	private final GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "Tetherline frame",
 			GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, BYTES);
@@ -31,9 +31,8 @@ final class FrameUniforms implements AutoCloseable {
 	void write(Matrix4fc view) {
 		long now = Util.getNanos();
 		boolean wiggles = config.waveAnimation.inForce(config.style) == WaveAnimation.WIGGLE;
-		double speed = config.waveSpeed * (wiggles ? TetherLook.WIGGLE_SPEED : 1.0);
-		double spacing = config.waveSpacing * (wiggles ? TetherLook.WIGGLE_LENGTH : 1.0);
-		wavePhase = RibbonWaves.advance(wavePhase, now - lastWriteNanos, speed, spacing);
+		wavePhase = RibbonWaves.advance(wavePhase, now - lastWriteNanos, config.waveSpeed,
+				wiggles ? TetherLook.WIGGLE_ROUND : config.waveSpacing);
 		lastWriteNanos = now;
 		int color = config.tetherColor;
 		try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -42,10 +41,10 @@ final class FrameUniforms implements AutoCloseable {
 					.putVec3((color >> 16 & 0xFF) / 255.0F, (color >> 8 & 0xFF) / 255.0F, (color & 0xFF) / 255.0F)
 					.putFloat(config.ribbonWidth * config.style.lineWidth / 2.0F)
 					.putFloat((float) wavePhase)
-					.putFloat((float) spacing)
+					.putFloat(config.waveSpacing)
 					.putFloat(config.waves && !wiggles ? config.waveDepthPercent / 100.0F : 0.0F)
-					// Half of the height: between two poles where the wave is at its lowest, it rises by twice this.
-					.putFloat(config.waves && wiggles ? config.wiggleHeightCm / 200.0F : 0.0F)
+					.putFloat(config.waves && wiggles ? config.wiggleHeightCm / 100.0F : 0.0F)
+					.putFloat(config.wiggleLength)
 					.get());
 		}
 	}

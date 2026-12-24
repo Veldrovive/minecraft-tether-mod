@@ -132,8 +132,10 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 			TestSettingsScreen.change(client, "style", TetherStyle.ROPE);
 			checkWaveOptions(WaveAnimation.AUTO, TetherStyle.ROPE, WaveAnimation.WIGGLE);
 			TestSettingsScreen.change(client, "wiggle_height", (int) TetherlineConfig.WIGGLE_HEIGHT_CM.max());
+			TestSettingsScreen.change(client, "wiggle_length", 1.25F);
 			checkFile("\"waveAnimation\": \"AUTO\"");
 			checkFile("\"wiggleHeightCm\": 30");
+			checkFile("\"wiggleLength\": 1.25");
 		}).waitTicks(TICKS_TO_SHOW).screenshot("settings-waves-tab-rope").run(() -> client.gui.screen().onClose())
 				.waitTicks(TICKS_TO_SHOW).screenshot("settings-wiggle-auto-rope")
 				.run(() -> TestSettingsScreen.open(client)).waitTicks(TICKS_TO_ARRIVE).run(() -> {
@@ -150,6 +152,7 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 		change("the default wave animation", settings -> {
 			settings.waveAnimation = WaveAnimation.AUTO;
 			settings.wiggleHeightCm = new TetherlineConfig().wiggleHeightCm;
+			settings.wiggleLength = new TetherlineConfig().wiggleLength;
 		});
 	}
 
@@ -157,8 +160,10 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 		Script.check(chosen + " with " + style + " is " + inForce, config.waveAnimation == chosen
 				&& config.style == style && config.waveAnimation.inForce(config.style) == inForce);
 		TestSettingsScreen.checkOption(client, "wave_animation", chosen, true);
+		TestSettingsScreen.checkOption(client, "wave_spacing", config.waveSpacing, inForce == WaveAnimation.DIMMING);
 		TestSettingsScreen.checkOption(client, "wave_depth", config.waveDepthPercent, inForce == WaveAnimation.DIMMING);
 		TestSettingsScreen.checkOption(client, "wiggle_height", config.wiggleHeightCm, inForce == WaveAnimation.WIGGLE);
+		TestSettingsScreen.checkOption(client, "wiggle_length", config.wiggleLength, inForce == WaveAnimation.WIGGLE);
 	}
 
 	private static void checkFile(String setting) {

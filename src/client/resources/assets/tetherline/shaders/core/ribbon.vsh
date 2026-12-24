@@ -5,7 +5,6 @@
 #include <minecraft:globals.glsl>
 #include <minecraft:projection.glsl>
 #include <tetherline:frame.glsl>
-#include <tetherline:waves.glsl>
 #ifdef LIT
 #include <minecraft:sample_lightmap.glsl>
 #endif
@@ -14,12 +13,14 @@ layout(location = 0) in vec3 Position;
 layout(location = 1) in vec4 TangentSide;
 layout(location = 2) in float PathDistance;
 layout(location = 3) in ivec3 CellOrigin;
-// Where on the link the path distance turns from growing to shrinking, from 0 at its start to 1 at its end.
-layout(location = 4) in float Fold;
-// Where on the link this is, likewise, and how long the link is, as a fraction of MAX_LENGTH.
-layout(location = 5) in vec2 PlaceLength;
+// To the nearest anchor, counted in links.
+layout(location = 4) in float HopDistance;
+// How that changes along the link: 1 where it grows, -1 where it shrinks.
+layout(location = 5) in float HopDirection;
+// Where on the link this is, from 0 at its start to 1 at its end, and how long it is, as a fraction of MAX_LENGTH.
+layout(location = 6) in vec2 PlaceLength;
 #ifdef LIT
-layout(location = 6) in vec2 Light;
+layout(location = 7) in vec2 Light;
 
 uniform sampler2D Sampler2;
 #endif
@@ -39,18 +40,18 @@ const float MIN_HALF_WIDTH_PIXELS = 0.6;
 // of the screen's height, so that it looks the same at every resolution.
 const float MAX_HALF_WIDTH_OF_HEIGHT = 0.009;
 
-const float TAU = 6.2831853;
+const float PI = 3.14159265;
+const float TAU = 2.0 * PI;
 // In blocks, as in RibbonShape.
 const float MAX_LENGTH = 96.0;
-
-float wave_angle(float pathDistance) {
-    return TAU * wave_cycle(pathDistance);
-}
+// In blocks. A link at least this long wiggles by the full height.
+const float FULL_HEIGHT_LENGTH = 12.0;
 
 // How far the wiggle lifts the line here, in blocks, and how much steeper it makes it, in blocks per block.
 //
-// It is the wave that runs along the path, less the straight line between its heights at the two poles. So the line stays
-// on both, while the wave keeps its size up to the pole and goes on behind it, where the next link takes off the same.
+// It is one wave that runs toward the anchor along all links, under an envelope that closes at every pole: there the line
+// only turns. The wave goes by the distance in links, so what reaches a pole comes out of the next link at that moment,
+// whatever the lengths of the two.
 vec2 wiggle() {
     // Negative where no anchor can be reached: a line at rest.
     if (PathDistance < 0.0) {
@@ -58,18 +59,16 @@ vec2 wiggle() {
     }
     float place = PlaceLength.x;
     float linkLength = PlaceLength.y * MAX_LENGTH;
-    // The path distances of the link's ends. This point's own goes by way of the start up to the fold, then of the end.
-    bool grows = place < Fold || Fold == 1.0;
-    float start = grows ? PathDistance - place * linkLength : PathDistance + (place - 2.0 * Fold) * linkLength;
-    float end = start + (2.0 * Fold - 1.0) * linkLength;
-
-    float angle = wave_angle(PathDistance);
-    float atStart = sin(wave_angle(start));
-    float atEnd = sin(wave_angle(end));
-    // Exactly nothing at the poles, whatever is lost to rounding: the line must not creep on them.
-    float lift = place > 0.0 && place < 1.0 ? sin(angle) - mix(atStart, atEnd, place) : 0.0;
-    float slope = (grows ? 1.0 : -1.0) * cos(angle) * TAU / WaveSpacing - (atEnd - atStart) / linkLength;
-    return WiggleHeight * vec2(lift, slope);
+    float envelope = sin(PI * place);
+    float envelopeSlope = PI * cos(PI * place);
+    float angle = TAU * fract(HopDistance / WiggleLength + WavePhase);
+    float wave = sin(angle);
+    float waveSlope = TAU / WiggleLength * HopDirection * cos(angle);
+    // The full height from FULL_HEIGHT_LENGTH on, and less in proportion on a shorter link.
+    float steepness = WiggleHeight / max(linkLength, FULL_HEIGHT_LENGTH);
+    float lift = steepness * linkLength * envelope * wave;
+    float slope = steepness * (envelopeSlope * wave + envelope * waveSlope);
+    return vec2(lift, slope);
 }
 
 void main() {

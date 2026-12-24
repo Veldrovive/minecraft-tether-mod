@@ -3,16 +3,20 @@ package com.aidandevelops.tetherline.render;
 import java.nio.ByteBuffer;
 import java.util.function.DoubleToIntFunction;
 
+import com.aidandevelops.tetherline.core.TetherSet;
+
 /** How a ribbon is written as quads, which {@code ribbon.vsh} turns to face the camera. */
 final class RibbonShape {
 	/**
-	 * Position (3 floats), tangent and side (4 bytes), path distance (1 float), light (2 bytes), fold (1 short, see {@link
-	 * RibbonWaves#fold}), place on the link as a fraction of its length (1 short), length (1 short, see {@link #MAX_LENGTH}).
+	 * Position (3 floats), tangent and side (4 bytes), path distance (1 float), hop distance (1 float), light (2 bytes), hop
+	 * direction (1 short), place on the link as a fraction of its length (1 short), length (1 short, see {@link
+	 * #MAX_LENGTH}).
 	 */
-	static final int VERTEX_BYTES = 28;
+	static final int VERTEX_BYTES = 32;
 	static final int MAX_VERTICES = TetherLook.MAX_SEGMENTS * CellGeometry.VERTICES_PER_QUAD;
 
 	private static final float SIGNED_BYTE_MAX = 127.0F;
+	private static final float SIGNED_SHORT_MAX = 32767.0F;
 	private static final float UNSIGNED_SHORT_MAX = 65535.0F;
 	/**
 	 * What the greatest short stands for as a length, in blocks; {@code ribbon.vsh} has the same. Twice the longest link,
@@ -31,12 +35,14 @@ final class RibbonShape {
 	 * Writes a ribbon between two points, given relative to the mesh's origin.
 	 *
 	 * @param fromDistance path distance at the first point, or {@code UNREACHABLE}
+	 * @param fromHops {@link TetherSet#hops} at the first point; without meaning if the distance is {@code UNREACHABLE}
 	 * @param toDistance path distance at the second point, or {@code UNREACHABLE}
+	 * @param toHops as {@code fromHops}, at the second point
 	 * @param droopPercent as in the settings
 	 * @param light packed light by {@code t} from 0 to 1 along the ribbon, as from a {@link LightSource}
 	 */
-	static void write(ByteBuffer out, double fromX, double fromY, double fromZ, double fromDistance,
-			double toX, double toY, double toZ, double toDistance, int droopPercent,
+	static void write(ByteBuffer out, double fromX, double fromY, double fromZ, double fromDistance, int fromHops,
+			double toX, double toY, double toZ, double toDistance, int toHops, int droopPercent,
 			DoubleToIntFunction light) {
 		double dx = toX - fromX;
 		double dy = toY - fromY;
@@ -44,7 +50,7 @@ final class RibbonShape {
 		double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
 		double sag = RibbonCurve.sag(length, droopPercent);
 		int segments = RibbonCurve.segments(length);
-		short fold = unsignedShort(RibbonWaves.fold(fromDistance, toDistance, length));
+		double fold = RibbonWaves.fold(fromDistance, toDistance, length);
 		short shortLength = unsignedShort(length / MAX_LENGTH);
 		int lightedJoint = -1;
 		int lightAtJoint = 0;
@@ -65,14 +71,15 @@ final class RibbonShape {
 			out.put(signedByte(dz / tangentLength));
 			out.put(signedByte(side));
 			out.putFloat((float) RibbonWaves.pathDistance(fromDistance, toDistance, length, length * t));
+			out.putFloat((float) RibbonWaves.hopDistance(fromHops, toHops, fold, t));
 			if (joint != lightedJoint) {
 				lightedJoint = joint;
 				lightAtJoint = light.applyAsInt(t);
 			}
 			LightSource.writeBytes(out, lightAtJoint);
-			out.putShort(fold);
-			// Exactly 0 and 1 at the ends. Unlike the path distance this only ever grows, so the pattern of a rope or a chain
-			// can go by it.
+			out.putShort(signedShort(RibbonWaves.hopDirection(fold, t)));
+			// Exactly 0 and 1 at the ends. Unlike the distances this only ever grows, so the pattern of a rope or a chain can go
+			// by it.
 			out.putShort(unsignedShort(t));
 			out.putShort(shortLength);
 		}
@@ -80,6 +87,10 @@ final class RibbonShape {
 
 	private static byte signedByte(double unit) {
 		return (byte) Math.round(unit * SIGNED_BYTE_MAX);
+	}
+
+	private static short signedShort(double unit) {
+		return (short) Math.round(unit * SIGNED_SHORT_MAX);
 	}
 
 	private static short unsignedShort(double fraction) {

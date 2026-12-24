@@ -106,8 +106,8 @@ public final class CellGeometry implements AutoCloseable {
 			double toX = x(higherId);
 			double toY = y(higherId) + TetherSet.HEAD_HEIGHT;
 			double toZ = z(higherId);
-			RibbonShape.write(data, fromX, fromY, fromZ, set.distance(lowerId), toX, toY, toZ, set.distance(higherId),
-					droopPercent,
+			RibbonShape.write(data, fromX, fromY, fromZ, set.distance(lowerId), set.hops(lowerId),
+					toX, toY, toZ, set.distance(higherId), set.hops(higherId), droopPercent,
 					// On the straight line, which is known to be clear: the droop may dip into a block, where it is dark.
 					t -> lightAt(fromX + (toX - fromX) * t, fromY + (toY - fromY) * t, fromZ + (toZ - fromZ) * t));
 			double sag = RibbonCurve.sag(set.length(lowerId, higherId), droopPercent);

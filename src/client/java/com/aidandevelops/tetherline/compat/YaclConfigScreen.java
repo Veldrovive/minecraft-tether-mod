@@ -55,17 +55,24 @@ public final class YaclConfigScreen {
 				settings -> settings.style, value -> config.style = value);
 		Option<WaveAnimation> waveAnimation = choice("wave_animation", WaveAnimation.class,
 				settings -> settings.waveAnimation, value -> config.waveAnimation = value);
+		Option<Integer> waveSpacing = slider("wave_spacing", TetherlineConfig.WAVE_SPACING, "blocks",
+				settings -> settings.waveSpacing, value -> config.waveSpacing = value);
 		Option<Integer> waveDepth = slider("wave_depth", TetherlineConfig.WAVE_DEPTH_PERCENT, "percent",
 				settings -> settings.waveDepthPercent, value -> config.waveDepthPercent = value);
 		Option<Integer> wiggleHeight = slider("wiggle_height", TetherlineConfig.WIGGLE_HEIGHT_CM, "centimeters",
 				settings -> settings.wiggleHeightCm, value -> config.wiggleHeightCm = value);
+		Option<Float> wiggleLength = slider("wiggle_length", TetherlineConfig.WIGGLE_LENGTH,
+				value -> text("unit.lines", decimal(value, 2)),
+				settings -> settings.wiggleLength, value -> config.wiggleLength = value);
 		// Follows the choices at once, before they are saved.
 		Runnable greyOutWhatHasNoEffect = () -> {
 			// The other styles have the colours of their material.
 			tetherColor.setAvailable(style.pendingValue() == TetherStyle.GLOW);
 			boolean wiggles = waveAnimation.pendingValue().inForce(style.pendingValue()) == WaveAnimation.WIGGLE;
+			waveSpacing.setAvailable(!wiggles);
 			waveDepth.setAvailable(!wiggles);
 			wiggleHeight.setAvailable(wiggles);
+			wiggleLength.setAvailable(wiggles);
 		};
 		style.addEventListener((option, event) -> greyOutWhatHasNoEffect.run());
 		waveAnimation.addEventListener((option, event) -> greyOutWhatHasNoEffect.run());
@@ -97,9 +104,7 @@ public final class YaclConfigScreen {
 						slider("wave_speed", TetherlineConfig.WAVE_SPEED,
 								value -> text("unit.blocks_per_second", decimal(value, 1)),
 								settings -> settings.waveSpeed, value -> config.waveSpeed = value),
-						slider("wave_spacing", TetherlineConfig.WAVE_SPACING, "blocks",
-								settings -> settings.waveSpacing, value -> config.waveSpacing = value),
-						waveDepth, wiggleHeight))
+						waveSpacing, waveDepth, wiggleHeight, wiggleLength))
 				.category(category("screen",
 						tickBox("show_spool", settings -> settings.showSpool, value -> config.showSpool = value),
 						choice("spool_corner", Corner.class,

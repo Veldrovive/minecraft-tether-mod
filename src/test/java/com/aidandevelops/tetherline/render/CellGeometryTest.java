@@ -106,8 +106,8 @@ class CellGeometryTest {
 		try (CellGeometry geometry = build(TetherCell.containing(0, 64 * 16, 0))) {
 			double previous = 0;
 			for (int vertex = 0; vertex < RibbonShape.vertices(12); vertex++) {
-				double along = fraction(geometry.data, ribbonVertex(vertex) + 24)
-						* fraction(geometry.data, ribbonVertex(vertex) + 26) * RibbonShape.MAX_LENGTH;
+				double along = fraction(geometry.data, ribbonVertex(vertex) + 28)
+						* fraction(geometry.data, ribbonVertex(vertex) + 30) * RibbonShape.MAX_LENGTH;
 				assertTrue(along >= previous);
 				// From one end of the link, in blocks; which end the vertices start at is all the same.
 				assertEquals(Math.abs(geometry.data.getFloat(ribbonVertex(vertex))
@@ -118,36 +118,35 @@ class CellGeometryTest {
 		}
 	}
 
-	/** As {@code ribbon.vsh} works them out, to pin the line at both poles. */
 	@Test
-	void everyVertexTellsThePathDistancesOfBothEnds() {
-		assertEndsAreTold(new double[] {20, 36}, 16, 20, 36);
-		assertEndsAreTold(new double[] {33, 20}, 13, 33, 20);
-		assertEndsAreTold(new double[] {10, 14}, 12, 10, 14);
-		assertEndsAreTold(new double[] {0, 0}, 14.5, 0, 0);
-		assertEndsAreTold(new double[] {1000, 1048}, 48, 1000, 1048);
-		assertEndsAreTold(new double[] {7, TetherSet.UNREACHABLE}, 9, 7, 16);
-		assertEndsAreTold(new double[] {TetherSet.UNREACHABLE, 7}, 9, 16, 7);
-	}
-
-	private static void assertEndsAreTold(double[] distances, double length, double atStart, double atEnd) {
+	void everyVertexTellsWhatTheWiggleGoesBy() {
+		int length = 16;
 		int vertices = RibbonShape.vertices(length);
 		ByteBuffer data = ByteBuffer.allocate(vertices * RibbonShape.VERTEX_BYTES).order(ByteOrder.nativeOrder());
-		RibbonShape.write(data, 0, 0, 0, distances[0], length, 0, 0, distances[1], 5, t -> 0);
+		RibbonShape.write(data, 0, 0, 0, 57, 5, length, 0, 0, 41, 4, 5, t -> 0);
 		for (int vertex = 0; vertex < vertices; vertex++) {
 			int start = vertex * RibbonShape.VERTEX_BYTES;
-			float pathDistance = data.getFloat(start + 16);
-			float fold = fraction(data, start + 22);
-			float place = fraction(data, start + 24);
-			double told = fraction(data, start + 26) * RibbonShape.MAX_LENGTH;
-			assertEquals(length, told, 0.001);
-			boolean grows = place < fold || fold == 1;
-			double from = grows ? pathDistance - place * told : pathDistance + (place - 2 * fold) * told;
-			assertEquals(atStart, from, 0.005);
-			assertEquals(atEnd, from + (2 * fold - 1) * told, 0.005);
+			float place = fraction(data, start + 28);
+			assertEquals(data.getFloat(start) / length, place, 1e-4);
+			assertEquals(5 - place, data.getFloat(start + 20), 1e-4);
+			assertEquals(-Short.MAX_VALUE, data.getShort(start + 26));
+			assertEquals(length, fraction(data, start + 30) * RibbonShape.MAX_LENGTH, 0.001);
 		}
-		assertEquals(0, fraction(data, 24));
-		assertEquals(1, fraction(data, (vertices - 1) * RibbonShape.VERTEX_BYTES + 24));
+		assertEquals(0, fraction(data, 28));
+		assertEquals(1, fraction(data, (vertices - 1) * RibbonShape.VERTEX_BYTES + 28));
+	}
+
+	@Test
+	void hopsAreThoseOfTheSet() {
+		place(0, 0, true);
+		place(12, 0, false);
+		place(24, 0, false);
+		try (CellGeometry geometry = build(TetherCell.containing(0, 64 * 16, 0))) {
+			for (int vertex = 0; vertex < geometry.ribbonVertices; vertex++) {
+				float x = geometry.data.getFloat(ribbonVertex(vertex));
+				assertEquals((x - 0.5) / 12, geometry.data.getFloat(ribbonVertex(vertex) + 20), 1e-4);
+			}
+		}
 	}
 
 	private static float fraction(ByteBuffer data, int index) {
@@ -160,14 +159,14 @@ class CellGeometryTest {
 		place(45, 0, false);
 		long cell = TetherCell.containing(33, 64 * 16, 0);
 		try (CellGeometry geometry = build(cell)) {
-			assertEquals(0, geometry.data.getShort(ribbonVertex(0) + 20));
+			assertEquals(0, geometry.data.getShort(ribbonVertex(0) + 24));
 			assertEquals(0, geometry.data.getInt(ribbonVertex(geometry.ribbonVertices) + 16));
 		}
 		config.style = TetherStyle.ROPE;
 		try (CellGeometry geometry = build(cell)) {
-			assertEquals(33, geometry.data.get(ribbonVertex(0) + 20));
-			assertEquals((byte) 240, geometry.data.get(ribbonVertex(0) + 21));
-			assertEquals(45, geometry.data.get(ribbonVertex(geometry.ribbonVertices - 1) + 20));
+			assertEquals(33, geometry.data.get(ribbonVertex(0) + 24));
+			assertEquals((byte) 240, geometry.data.get(ribbonVertex(0) + 25));
+			assertEquals(45, geometry.data.get(ribbonVertex(geometry.ribbonVertices - 1) + 24));
 			int pole = geometry.data.getShort(ribbonVertex(geometry.ribbonVertices) + 16);
 			assertTrue(pole == 33 || pole == 45);
 		}

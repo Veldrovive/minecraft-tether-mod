@@ -151,33 +151,35 @@ final class LookSelfTest implements ClientTickEvents.EndTick {
 	private void viewWiggle() {
 		viewWiggleLine(21.0, 1.62, 14.0, 21.0, 0.6);
 		script.waitTicks(TICKS_FOR_TERRAIN);
+		TetherlineConfig defaults = new TetherlineConfig();
 		for (TetherStyle style : TetherStyle.values()) {
-			takeWiggleStills("wiggle-side", style, new TetherlineConfig().wiggleHeightCm);
+			takeWiggleStills("wiggle-side", style, defaults.wiggleHeightCm, defaults.wiggleLength);
 		}
-		takeWiggleStills("wiggle-side-12cm", TetherStyle.ROPE, 12);
-		takeWiggleStills("wiggle-side-30cm", TetherStyle.ROPE, 30);
-		takeWiggleStills("wiggle-side-30cm", TetherStyle.GLOW, 30);
+		for (float length : new float[] {TetherlineConfig.WIGGLE_LENGTH.min(), 1.0F, 3.0F}) {
+			takeWiggleStills("wiggle-side-length-" + length, TetherStyle.GLOW, defaults.wiggleHeightCm, length);
+		}
 		viewWiggleLine(16.0, 1.4, 3.0, 16.0, 0.8);
-		takeWiggleStills("wiggle-pole", TetherStyle.ROPE, new TetherlineConfig().wiggleHeightCm);
-		takeWiggleStills("wiggle-pole-30cm", TetherStyle.ROPE, 30);
-		takeWiggleStills("wiggle-pole-30cm", TetherStyle.CHAIN, 30);
+		takeWiggleStills("wiggle-pole", TetherStyle.CHAIN, defaults.wiggleHeightCm, defaults.wiggleLength);
 		viewWiggleLine(41.0, 1.62, 2.0, 0.0, 0.6);
-		takeWiggleStills("wiggle-along", TetherStyle.ROPE, new TetherlineConfig().wiggleHeightCm);
+		takeWiggleStills("wiggle-along", TetherStyle.ROPE, defaults.wiggleHeightCm, defaults.wiggleLength);
 		viewWiggleLine(67.0, 1.62, 8.0, 67.0, 0.6);
-		takeWiggleStills("wiggle-between-anchors", TetherStyle.GLOW, 30);
+		takeWiggleStills("wiggle-between-anchors", TetherStyle.GLOW, (int) TetherlineConfig.WIGGLE_HEIGHT_CM.max(),
+				defaults.wiggleLength);
 		script.run(() -> change(settings -> {
 			settings.waveAnimation = WaveAnimation.AUTO;
-			settings.wiggleHeightCm = new TetherlineConfig().wiggleHeightCm;
+			settings.wiggleHeightCm = defaults.wiggleHeightCm;
+			settings.wiggleLength = defaults.wiggleLength;
 		}));
 	}
 
 	/** The line at rest, then one round of the wiggle. */
-	private void takeWiggleStills(String view, TetherStyle style, int height) {
+	private void takeWiggleStills(String view, TetherStyle style, int height, float length) {
 		script.run(() -> change(settings -> settings.waveAnimation = WaveAnimation.DIMMING));
 		use(style);
 		script.screenshot(name(view + "-rest", style)).run(() -> change(settings -> {
 			settings.waveAnimation = WaveAnimation.WIGGLE;
 			settings.wiggleHeightCm = height;
+			settings.wiggleLength = length;
 		})).waitTicks(TICKS_TO_SHOW);
 		for (int still = 1; still <= WIGGLE_STILLS; still++) {
 			script.screenshot(name(view + "-" + still, style)).waitTicks(TICKS_BETWEEN_STILLS);

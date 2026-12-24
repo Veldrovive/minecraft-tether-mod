@@ -14,17 +14,17 @@ public final class TetherLook {
 	public static final int DEFAULT_WAVE_SPACING = 10;
 	public static final int DEFAULT_WAVE_DEPTH_PERCENT = 30;
 	public static final int DEFAULT_WIGGLE_HEIGHT_CM = 20;
+	public static final float DEFAULT_WIGGLE_LENGTH = 2.0F;
 
 	/** Links longer than this droop no deeper: poles are too short for it, and a ribbon must stay off the ground. */
 	public static final double MAX_DROOPING_LENGTH = 10.0;
 	public static final double BLOCKS_PER_SEGMENT = 1.5;
 	public static final int MIN_SEGMENTS = 4;
 	/**
-	 * How the wiggle differs from the bands of dimming, as multiples of the settings: longer waves that travel a little
-	 * slower. With the default settings a wave is 16 blocks long and takes 5.6 seconds to pass.
+	 * How far a wave that moves at the wave speed gets in one round of the wiggle: 5.6 seconds at the default speed. The
+	 * waves of the wiggle are measured in links, not in blocks, so the speed sets their tempo, whatever their length.
 	 */
-	public static final double WIGGLE_LENGTH = 1.6;
-	public static final double WIGGLE_SPEED = 0.95;
+	public static final double WIGGLE_ROUND = 16.8;
 	/** Bounds the buffer of the ribbon to the player, which a teleport can make very long for a moment. */
 	public static final int MAX_SEGMENTS = 64;
 

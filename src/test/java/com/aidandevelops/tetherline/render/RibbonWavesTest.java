@@ -60,6 +60,51 @@ class RibbonWavesTest {
 	}
 
 	@Test
+	void hopsCountEveryLinkForOneWhateverItsLength() {
+		for (double place = 0; place <= 1; place += 0.125) {
+			assertEquals(3 + place, RibbonWaves.hopDistance(3, 4, RibbonWaves.fold(20, 32, 12), place));
+			assertEquals(4 - place, RibbonWaves.hopDistance(4, 3, RibbonWaves.fold(32, 20, 12), place));
+		}
+		assertEquals(1, RibbonWaves.hopDirection(1, 0.5));
+		assertEquals(-1, RibbonWaves.hopDirection(0, 0.5));
+	}
+
+	@Test
+	void hopsGoOnFromTheEndThatReachesAnAnchor() {
+		assertEquals(5.25, RibbonWaves.hopDistance(5, 0, RibbonWaves.fold(40, UNREACHABLE, 12), 0.25));
+		assertEquals(5.75, RibbonWaves.hopDistance(0, 5, RibbonWaves.fold(UNREACHABLE, 40, 12), 0.25));
+	}
+
+	@Test
+	void hopsPeakWhereThePathDistanceDoesAndFallToBothEnds() {
+		// Between two anchors.
+		assertEquals(0, RibbonWaves.hopDistance(0, 0, 0.5, 0));
+		assertEquals(0.2, RibbonWaves.hopDistance(0, 0, 0.5, 0.2), 1e-9);
+		assertEquals(0.5 - 0.125, RibbonWaves.hopDistance(0, 0, 0.5, 0.5), 1e-9);
+		assertEquals(0.2, RibbonWaves.hopDistance(0, 0, 0.5, 0.8), 1e-9);
+		assertEquals(0, RibbonWaves.hopDistance(0, 0, 0.5, 1));
+		// The end with more links behind it sets the peak: 5 + 1/4.
+		assertEquals(5, RibbonWaves.hopDistance(2, 5, 0.75, 1), 1e-9);
+		assertEquals(4.5, RibbonWaves.hopDistance(2, 5, 0.75, 0), 1e-9);
+	}
+
+	@Test
+	void theHopDirectionIsTheDerivativeOfTheHopDistance() {
+		double step = 1e-6;
+		for (double fold : new double[] {0, 0.02, 0.1, 0.5, 0.8, 1}) {
+			double previous = 1;
+			for (double place = 0.005; place < 1; place += 0.01) {
+				double measured = (RibbonWaves.hopDistance(2, 5, fold, place + step)
+						- RibbonWaves.hopDistance(2, 5, fold, place - step)) / (2 * step);
+				double direction = RibbonWaves.hopDirection(fold, place);
+				assertEquals(measured, direction, 1e-3);
+				assertTrue(fold == 0 || direction <= previous);
+				previous = direction;
+			}
+		}
+	}
+
+	@Test
 	void phaseIsAFractionThatMovesAtTheGivenSpeed() {
 		assertEquals(0.3, RibbonWaves.advance(0, SECOND, 3, 10), 1e-9);
 		assertEquals(0.2, RibbonWaves.advance(0, 4 * SECOND, 3, 10), 1e-9);

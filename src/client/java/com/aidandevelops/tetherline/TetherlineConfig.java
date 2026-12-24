@@ -40,6 +40,7 @@ public final class TetherlineConfig {
 	public static final Range WAVE_SPACING = new Range(4, 40, 1);
 	public static final Range WAVE_DEPTH_PERCENT = new Range(5, 80, 5);
 	public static final Range WIGGLE_HEIGHT_CM = new Range(2, 30, 1);
+	public static final Range WIGGLE_LENGTH = new Range(0.5F, 6, 0.25F);
 	public static final Range SPOOL_OFFSET = new Range(0, 200, 1);
 	public static final Range SPOOL_SCALE = new Range(0.5F, 3, 0.25F);
 	public static final Range BRIGHTNESS = new Range(1, 15, 1);
@@ -100,14 +101,17 @@ public final class TetherlineConfig {
 	public WaveAnimation waveAnimation = WaveAnimation.AUTO;
 	/** Blocks per second, toward the anchor. */
 	public float waveSpeed = TetherLook.DEFAULT_WAVE_SPEED;
+	/** Only for {@link WaveAnimation#DIMMING}. */
 	public int waveSpacing = TetherLook.DEFAULT_WAVE_SPACING;
 	/** How much of the brightness a band takes away at its darkest. Only for {@link WaveAnimation#DIMMING}. */
 	public int waveDepthPercent = TetherLook.DEFAULT_WAVE_DEPTH_PERCENT;
 	/**
-	 * In hundredths of a block, how far the line rises and sinks at most, which it does on a link as long as a wave. Only
+	 * In hundredths of a block, how far the line rises and sinks at most, which it does in the middle of a long link. Only
 	 * for {@link WaveAnimation#WIGGLE}.
 	 */
 	public int wiggleHeightCm = TetherLook.DEFAULT_WIGGLE_HEIGHT_CM;
+	/** Of one wave, in links, however long these are. Only for {@link WaveAnimation#WIGGLE}. */
+	public float wiggleLength = TetherLook.DEFAULT_WIGGLE_LENGTH;
 
 	public boolean showSpool = true;
 	public Corner spoolCorner = Corner.BOTTOM_RIGHT;
@@ -190,6 +194,7 @@ public final class TetherlineConfig {
 		waveSpacing = WAVE_SPACING.clamp(waveSpacing);
 		waveDepthPercent = WAVE_DEPTH_PERCENT.clamp(waveDepthPercent);
 		wiggleHeightCm = WIGGLE_HEIGHT_CM.clamp(wiggleHeightCm);
+		wiggleLength = WIGGLE_LENGTH.clamp(wiggleLength, defaults.wiggleLength);
 		spoolCorner = Objects.requireNonNullElse(spoolCorner, defaults.spoolCorner);
 		spoolOffsetX = SPOOL_OFFSET.clamp(spoolOffsetX);
 		spoolOffsetY = SPOOL_OFFSET.clamp(spoolOffsetY);

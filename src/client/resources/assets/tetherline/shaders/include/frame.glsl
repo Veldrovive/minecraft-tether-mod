@@ -10,8 +10,10 @@ layout(std140) uniform TetherFrame {
     float WavePhase;
     float WaveSpacing;
     float WaveDepth;
-    // Of the wave itself, up and as much down, in blocks. Held at both poles, a line moves by up to twice this.
+    // In blocks, up and as much down, in the middle of a long link.
     float WiggleHeight;
+    // Of one wave, in links.
+    float WiggleLength;
 };
 
 #endif
