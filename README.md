@@ -30,6 +30,8 @@ builds yet, so a jar is identified by the commit it was built from.
 | --- | --- |
 | `J` | Place a tether where you stand; while looking at a pole, remove it |
 | `K` | Place an anchor; while looking at a pole, switch it between tether and anchor |
+| Shift + `J` | Place a tether on the block you look at: on its top, on a side or, hanging down, on its underside |
+| Shift + `K` | The same with an anchor |
 | Left click on a pole | Remove it, and leave what is behind it alone; holding the button to mine never removes one |
 | Anchor icon in the inventory | Place an anchor where you stand |
 | `/tetherline clear <radius>` | Remove all tethers within so many blocks; repeat within 10 seconds to confirm |
@@ -44,6 +46,14 @@ The keys are in the "Tetherline" category of the Controls screen; the click is w
 line to, up to 4 of them. A line never passes through a block. A pole cannot be placed within a block of another. If
 you are connected to a pole when you place one, the new pole links to it. A pole stands on the ground under you, up to
 4 blocks down if you are in the air.
+
+**On walls and ceilings.** With Shift held, `J` and `K` place a pole on the side of the block under the crosshair, as
+far as you can reach blocks, and never remove or switch one. The pole stands straight out from that side, in the
+middle of the block, and on a wall at the height you look at. Slabs, stairs, panes and fences carry it where they end;
+plants, torches and water are looked through. Its line starts at its head, so a wall that hides the head hides the
+pole. A pole stays where it is when the block behind it goes. It is the Shift keys that count, whatever sneaking is
+bound to; while they are bound to sneaking you sneak too, and if the game's Sneak setting is "Toggle", each press
+switches it.
 
 **Anchors and waves.** Every line carries slow waves that run toward the nearest anchor, measured along the lines, so
 following them leads back. A glowing line shows them as bands of dimming, a rope or a chain by swaying gently up and
@@ -172,11 +182,13 @@ console and RCON, and the owner of a single-player world, except `upload`:
 | `/tetherline upload` | For every player: add the tethers this client kept for this server and dimension before the server had the mod, up to 5,000 at once. The local file stays |
 
 A client and a server with versions of the mod that do not understand each other show no tethers; the client says so
-when joining.
+when joining. Poles on walls and ceilings changed what they say to each other: a build with them and one from before
+do not go together, so replace the jar on both sides. The newer build reads the older files, but an older build cannot
+read a file that this one has written, and moves it aside as `.unreadable`.
 
 ## Status
 
-Everything above is built. It was checked by unit tests (`./gradlew test`, 164 tests), by scripted runs in the real
+Everything above is built. It was checked by unit tests (`./gradlew test`, 202 tests), by scripted runs in the real
 game on the Vulkan backend with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and with two
 players (see "Test in the game"). Not yet tried: physical key and mouse presses, the OpenGL backend with the current
 drawing, the styles in motion or under water, and a client and server whose versions do not understand each other.
@@ -202,7 +214,7 @@ compiled against are in `gradle.properties`; keep them in step with the installe
 | `src/main/java/.../io` | The file format and the client's own files |
 | `src/main/java/.../config` | The server's rules, and what both settings files need |
 | `src/main/java/.../network` | What client and server send each other |
-| `src/main/java/.../world` | Lines of sight and where a pole stands |
+| `src/main/java/.../world` | Lines of sight, where a pole stands and what it can be fixed to |
 | `src/main/java/.../server` | The shared sets in the world save, the checking of requests, the server's command |
 | `src/main/resources` | `fabric.mod.json` and the English texts |
 | `src/client/java/.../render` | Drawing: cell meshes, pipelines, styles |
@@ -246,9 +258,13 @@ last change. On the way it presses the keys, the attack button and the inventory
 handlers do, to check what a click on a pole does and does not do, the hint, and that the icon is in the spool's place
 and on top of no other widget. It logs a `Self-test: PASS` or `FAIL` line for every check, and saves
 `screenshots/play-*.png`. Start it on a save without tethers.
-`play-verify`, started afterwards on the same save, checks that the same tethers were loaded from the save, and then
-clears them. It also checks the move of old files: before it, put a file with tethers in the old format at
-`<game folder>/tetherline/singleplayer/<save folder>/minecraft%3Athe_nether.dat`.
+`mounts` lays the same trail, builds a wall with a roof, a slab, a glass pane and a pillar past its end, and places
+poles on them with Shift held, through the game's own handler for key events. It checks where each came to stand,
+which of them link, what is refused, by the client and by the server, and that `J` alone removes one from a wall. It
+saves `screenshots/mounts-<view>-<style>.png` close up in every style. It too needs a save without tethers.
+`play-verify`, started after `play` or `mounts` on the same save, checks that the same tethers were loaded from the
+save, and then clears them. It also checks the move of old files: before it, put a file with tethers in the old format
+at `<game folder>/tetherline/singleplayer/<save folder>/minecraft%3Athe_nether.dat`.
 
 `settings` lays the same trail, changes one setting after another, those of the wave animation in the settings screen,
 by night for the light, and saves
