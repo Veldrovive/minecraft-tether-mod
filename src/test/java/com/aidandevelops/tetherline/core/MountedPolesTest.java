@@ -68,7 +68,7 @@ class MountedPolesTest {
 				(ax, ay, az, bx, by, bz) -> lines.add(new double[] {ax, ay, az, bx, by, bz}));
 		int wall = assertInstanceOf(Placement.Placed.class, placed).id();
 		assertEquals(1, lines.size());
-		assertArrayEquals(new double[] {9.14, 3, 0.5, 0.5, 0.86, 0.5}, lines.getFirst(), 1e-9);
+		assertArrayEquals(new double[] {0.5, 0.86, 0.5, 9.14, 3, 0.5}, lines.getFirst(), 1e-9);
 		double length = Math.hypot(9.14 - 0.5, 3 - 0.86);
 		assertEquals(length, set.length(floor, wall), 1e-9);
 		assertEquals(set.length(floor, wall), set.length(wall, floor));

@@ -54,6 +54,20 @@ public record PolePosition(int blockX, int ySixteenths, int blockZ, Mount mount,
 		return value >= 0 && mount < Mount.count() && (value <= MOUNT_MASK || Mount.of(mount).isWall());
 	}
 
+	/**
+	 * An order of positions, for where one of two poles must come first and that must not depend on which was there first.
+	 * No two poles have the same.
+	 */
+	static int compare(int ax, int ay, int az, byte aMount, int bx, int by, int bz, byte bMount) {
+		if (ax != bx) {
+			return Integer.compare(ax, bx);
+		}
+		if (ay != by) {
+			return Integer.compare(ay, by);
+		}
+		return az != bz ? Integer.compare(az, bz) : Byte.compare(aMount, bMount);
+	}
+
 	public double baseX() {
 		return blockX + PolePoints.BASES.x[packedMount()];
 	}

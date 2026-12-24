@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
@@ -176,7 +177,7 @@ class LinkRuleTest {
 				: new PolePosition(any.blockX(), any.ySixteenths() / 8, any.blockZ(), any.mount(), any.inset());
 	}
 
-	/** Placed one at a time with some removed on the way, and then relinked from the first rule's links. */
+	/** Under both bounds of {@link LinkRule}. Placed one at a time with some removed on the way, and then relinked from the first rule's links. */
 	@ParameterizedTest
 	@ValueSource(longs = {1, 2, 3, 4, 5, 6, 7, 8})
 	void linksAreAlwaysThoseOfTheRule(long seed) {
@@ -187,14 +188,24 @@ class LinkRuleTest {
 			boolean grid = world % 2 == 0;
 			TetherRules rules = new TetherRules(6 + random.nextInt(11), 1, 8);
 			SightTest sight = world % 5 == 0 ? CLEAR : walls(random, 60);
+			int[] rays = {0};
+			SightTest counting = (ax, ay, az, bx, by, bz) -> {
+				rays[0]++;
+				return sight.clear(ax, ay, az, bx, by, bz);
+			};
 			TetherSet field = new TetherSet();
 			for (int i = 0; i < 130; i++) {
-				field.place(anyPlace(random, 60, grid), false, rules, sight);
+				rays[0] = 0;
+				field.place(anyPlace(random, 60, grid), false, rules, counting);
+				assertTrue(rays[0] < LinkRule.MAX_RAYS);
 				if (i % 10 == 9) {
 					assertEquals(PlainRule.links(field, rules, sight), PlainRule.linksOf(field));
 				}
 				if (random.nextInt(6) == 0) {
-					field.remove(random.nextInt(field.nextId()), rules, sight);
+					assertTrue(PlainRule.mostInReach(field, rules) < 48);
+					rays[0] = 0;
+					field.remove(random.nextInt(field.nextId()), rules, counting);
+					assertTrue(rays[0] < LinkRule.MAX_RAYS);
 					assertEquals(PlainRule.links(field, rules, sight), PlainRule.linksOf(field));
 				}
 			}
@@ -218,55 +229,73 @@ class LinkRuleTest {
 		assertTrue(links > 1000 && changed > 1000, links + " links, " + changed + " changed");
 	}
 
-	/** Only ids decide between pairs equally far apart, so this holds where none of those are sides of one triangle. */
+	/** Also in grids, full of triangles with equal sides, and where a line is clear in one direction only. */
 	@Test
 	void theOrderOfPlacingDoesNotMatter() {
 		Random random = new Random(12);
-		int compared = 0;
-		for (int world = 0; world < 60; world++) {
-			SightTest sight = walls(random, 50);
-			List<PolePosition> places = new ArrayList<>();
-			for (int i = 0; i < 60; i++) {
-				PolePosition any = anyPosition(random, 50);
-				places.add(PolePosition.onFloor(any.blockX(), any.ySixteenths() / 4, any.blockZ()));
+		for (int world = 0; world < 90; world++) {
+			boolean grid = world % 2 == 0;
+			SightTest walls = walls(random, 50);
+			SightTest sight = world % 3 != 0 ? walls : (ax, ay, az, bx, by, bz) -> walls.clear(ax, ay, az, bx, by, bz)
+					&& (ax + 2 * az - bx - 2 * bz) % 3 != 1;
+			// Each once, as two poles never stand at the same place.
+			Set<PolePosition> distinct = new LinkedHashSet<>();
+			while (distinct.size() < 80) {
+				distinct.add(anyPlace(random, 50, grid));
 			}
-			// Far enough apart for all to be placed whatever the order.
+			List<PolePosition> places = new ArrayList<>(distinct);
+			// However near, so that all are placed whatever the order.
 			TetherRules rules = new TetherRules(16, 0, 8);
 			Set<Set<PolePosition>> first = linkedPlaces(places, rules, sight);
-			if (hasIsoscelesTriangle(places)) {
-				continue;
-			}
-			for (int order = 0; order < 3; order++) {
+			for (int order = 0; order < 4; order++) {
 				Collections.shuffle(places, random);
 				assertEquals(first, linkedPlaces(places, rules, sight));
 			}
-			compared++;
 		}
-		assertTrue(compared > 10, "compared: " + compared);
+	}
+
+	/** Two sides of a triangle equally long and the longest, all three so, and a pole in the middle of two others. */
+	@Test
+	void threePolesAreLinkedTheSameInEachOrder() {
+		assertLinksInEachOrder(at(0, 0, 0), at(6, 0, 1), at(6, 0, -1));
+		assertLinksInEachOrder(at(1, 0, 6), at(0, 0, 0), at(-1, 0, 6));
+		assertLinksInEachOrder(at(0, 0, 0), at(4, 0, 4), at(4, 4, 0));
+		Set<PolePosition> middle = Set.of(at(0, 0, 0), at(5, 0, 0));
+		assertTrue(assertLinksInEachOrder(at(0, 0, 0), at(5, 0, 0), at(10, 0, 0)).contains(middle));
+		assertFalse(assertLinksInEachOrder(at(0, 0, 0), at(5, 0, 0), at(10, 0, 0)).contains(Set.of(at(0, 0, 0), at(10, 0, 0))));
+	}
+
+	private static PolePosition at(int x, int y, int z) {
+		return PolePosition.onFloor(x, y * 16, z);
+	}
+
+	private static Set<Set<PolePosition>> assertLinksInEachOrder(PolePosition a, PolePosition b, PolePosition c) {
+		Set<Set<PolePosition>> links = linkedPlaces(List.of(a, b, c), TetherRules.DEFAULT, CLEAR);
+		assertEquals(2, links.size());
+		for (List<PolePosition> order : List.of(List.of(a, c, b), List.of(b, a, c), List.of(b, c, a), List.of(c, a, b),
+				List.of(c, b, a))) {
+			assertEquals(links, linkedPlaces(order, TetherRules.DEFAULT, CLEAR));
+		}
+		return links;
 	}
 
 	private static Set<Set<PolePosition>> linkedPlaces(List<PolePosition> places, TetherRules rules, SightTest sight) {
 		TetherSet field = new TetherSet();
-		places.forEach(position -> field.place(position, false, rules, sight));
+		int[] rays = {0};
+		for (PolePosition position : places) {
+			rays[0] = 0;
+			field.place(position, false, rules, (ax, ay, az, bx, by, bz) -> {
+				rays[0]++;
+				return sight.clear(ax, ay, az, bx, by, bz);
+			});
+			assertTrue(rays[0] < LinkRule.MAX_RAYS);
+		}
+		assertTrue(PlainRule.mostInReach(field, rules) < 48);
 		Set<Set<PolePosition>> linked = new HashSet<>();
 		for (Link link : PlainRule.linksOf(field)) {
 			linked.add(Set.of(field.position(link.lower()), field.position(link.higher())));
 		}
 		return linked;
-	}
-
-	private static boolean hasIsoscelesTriangle(List<PolePosition> places) {
-		TetherSet field = new TetherSet();
-		places.forEach(position -> field.place(position, false, new TetherRules(16, 0, 8), NO_SIGHT));
-		for (int a = 0; a < places.size(); a++) {
-			Set<Double> lengths = new HashSet<>();
-			for (int b = 0; b < places.size(); b++) {
-				if (a != b && field.length(a, b) <= 16 && !lengths.add(field.length(a, b))) {
-					return true;
-				}
-			}
-		}
-		return false;
 	}
 
 	// Radius, and places where nothing is known
@@ -388,6 +417,33 @@ class LinkRuleTest {
 
 	// Limits
 
+	/** 196 poles 2 apart, of which most are in reach of each other. What a removal leaves undone, relinking does. */
+	@Test
+	void inACrowdNoChangeAsksForSightTooOften() {
+		TetherSet crowd = new TetherSet();
+		int[] rays = {0};
+		SightTest counting = (ax, ay, az, bx, by, bz) -> {
+			rays[0]++;
+			return true;
+		};
+		for (int i = 0; i < 196; i++) {
+			rays[0] = 0;
+			crowd.place(PolePosition.onFloor(i % 14 * 2, 0, i / 14 * 2), false, TetherRules.DEFAULT, counting);
+			assertTrue(rays[0] <= LinkRule.MAX_RAYS);
+		}
+		int most = 0;
+		for (int id = 0; id < 196; id += 5) {
+			rays[0] = 0;
+			crowd.remove(id, TetherRules.DEFAULT, counting);
+			assertTrue(rays[0] <= LinkRule.MAX_RAYS);
+			most = Math.max(most, rays[0]);
+		}
+		assertEquals(LinkRule.MAX_RAYS, most);
+		assertFalse(PlainRule.hasTriangle(crowd));
+		crowd.relink(0, 0, 0, 1000, TetherRules.DEFAULT, CLEAR);
+		assertEquals(PlainRule.links(crowd, TetherRules.DEFAULT, CLEAR), PlainRule.linksOf(crowd));
+	}
+
 	/** In sight of the last pole only, so nothing but the limit stands against a link of each with it. */
 	@Test
 	void aPoleGetsNoMoreLinksToLowerIdsThanTheFileCanCount() {
@@ -395,8 +451,7 @@ class LinkRuleTest {
 		for (int i = 0; i < 225; i++) {
 			set.place(PolePosition.onFloor(i % 15, 0, i / 15), false, TetherRules.DEFAULT, onlyToHub);
 		}
-		Placement.Placed hub = (Placement.Placed) set.place(PolePosition.onFloor(7, 5 * 16, 7), false, TetherRules.DEFAULT, onlyToHub);
-		assertEquals(48, hub.linkedTo().size());
+		set.place(PolePosition.onFloor(7, 5 * 16, 7), false, TetherRules.DEFAULT, onlyToHub);
 		set.relink(7, 5, 7, 1, TetherRules.DEFAULT, onlyToHub);
 		assertEquals(127, set.linkCount());
 		assertEquals(LinkChanges.NONE, set.relink(7, 5, 7, 1, TetherRules.DEFAULT, onlyToHub));

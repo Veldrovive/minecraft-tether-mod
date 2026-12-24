@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
@@ -26,14 +27,22 @@ final class PlainRule {
 		}
 	}
 
+	private static final Comparator<PolePosition> POSITIONS = Comparator.comparingInt(PolePosition::blockX)
+			.thenComparingInt(PolePosition::ySixteenths).thenComparingInt(PolePosition::blockZ)
+			.thenComparingInt(PolePosition::packedMount);
+
 	private PlainRule() {
+	}
+
+	private static List<PolePosition> ends(TetherSet set, Link link) {
+		return Stream.of(set.position(link.lower), set.position(link.higher)).sorted(POSITIONS).toList();
 	}
 
 	/** All links that the poles of a set should have. */
 	static Set<Link> links(TetherSet set, TetherRules rules, SightTest sight) {
 		Set<Link> possible = possible(set, rules, sight);
 		Comparator<Link> order = Comparator.comparingDouble((Link link) -> squaredLength(set, link))
-				.thenComparing(Comparator.naturalOrder());
+				.thenComparing(link -> ends(set, link).getFirst(), POSITIONS).thenComparing(link -> ends(set, link).getLast(), POSITIONS);
 		Set<Link> links = new TreeSet<>();
 		for (Link link : possible) {
 			boolean witness = false;
@@ -76,8 +85,8 @@ final class PlainRule {
 	}
 
 	private static boolean inSight(TetherSet set, Link link, SightTest sight) {
-		PolePosition a = set.position(link.higher);
-		PolePosition b = set.position(link.lower);
+		PolePosition a = ends(set, link).getFirst();
+		PolePosition b = ends(set, link).getLast();
 		return sight.clear(a.headX(), a.headY(), a.headZ(), b.headX(), b.headY(), b.headZ());
 	}
 

@@ -42,6 +42,8 @@ public final class TetherSet {
 	public static final int MAX_LINKS_TO_LOWER = Byte.MAX_VALUE;
 	/** For searches whose result is gone through with {@link #squaredLength}, which rounds in another way. */
 	private static final double ROUNDING = 1e-3;
+	/** Numbers that are the same as floats, the order of a {@link SlotQueue}, are not farther apart than by this factor. */
+	private static final double SAME_FLOAT = 1 + 1e-6;
 	/** For {@link #relink}, in blocks: as far as anyone sees. */
 	public static final int MAX_RELINK_RADIUS = 256;
 	/** Below this many slots, removed ones are not worth clearing out. */
@@ -193,8 +195,8 @@ public final class TetherSet {
 	// What LinkRule asks for
 
 	/**
-	 * Fills a list with the poles whose head is within a radius of that of a pole, nearest first, without that pole and
-	 * those where nothing is known about the blocks.
+	 * Fills a list with the poles whose head is within a radius of that of a pole, nearest first and of those equally far
+	 * away in the order of positions, without that pole and those where nothing is known about the blocks.
 	 */
 	void findKnownPolesAround(int slot, double radius, SightTest sight, IntArrayList found) {
 		findHeadsNear(positionOfSlot(slot), radius);
@@ -202,9 +204,24 @@ public final class TetherSet {
 		while (!near.isEmpty()) {
 			int other = SlotQueue.slot(near.pop());
 			if (other != slot && isWithin(slot, other, radius) && isKnown(other, sight)) {
-				found.add(other);
+				// The queue goes by a float and then by the slot, so a few may have to change places.
+				double length = squaredLength(slot, other);
+				int place = found.size();
+				while (place > 0 && isBefore(length, other, squaredLength(slot, found.getInt(place - 1)), found.getInt(place - 1))) {
+					place--;
+				}
+				found.add(place, other);
 			}
 		}
+	}
+
+	/** Whether of two poles, whose squared distances from a third are given, the first is nearer or its position comes first. */
+	private boolean isBefore(double length, int slot, double otherLength, int other) {
+		return length < otherLength || length == otherLength && comparePositions(slot, other) < 0;
+	}
+
+	int comparePositions(int slot, int other) {
+		return PolePosition.compare(x[slot], y[slot], z[slot], mount[slot], x[other], y[other], z[other], mount[other]);
 	}
 
 	double squaredLength(int slot, int other) {
@@ -215,8 +232,11 @@ public final class TetherSet {
 		return squaredLength(slot, other) <= linkDistance * linkDistance;
 	}
 
+	/** Asks in the same direction whichever comes first here: along the edges of blocks the answers can differ. */
 	boolean isInSight(int slot, int other, SightTest sight) {
-		return sight.clear(headX(slot), headY(slot), headZ(slot), headX(other), headY(other), headZ(other));
+		int from = comparePositions(slot, other) < 0 ? slot : other;
+		int to = from == slot ? other : slot;
+		return sight.clear(headX(from), headY(from), headZ(from), headX(to), headY(to), headZ(to));
 	}
 
 	private double headX(int slot) {
@@ -616,25 +636,35 @@ public final class TetherSet {
 	/**
 	 * What a pole placed at this position would connect to. It tests only the nearest poles, up to {@link
 	 * TetherRules#sightTests}. If the result is CONNECTED, {@link #place} with the same rules and sight test makes at least
-	 * one link, and the pole reported is the first of {@link Placement.Placed#linkedTo}; otherwise it makes one only if
-	 * the first pole in sight comes after those tested. The minimum spacing is not looked at: standing at a pole is being
-	 * connected to it, though no other can be placed there.
+	 * one link, and the pole reported is the first of {@link Placement.Placed#linkedTo}, or as near as that if the tests
+	 * did not reach it; otherwise it makes one only if the first pole in sight comes after those tested. The minimum
+	 * spacing is not looked at: standing at a pole is being connected to it, though no other can be placed there.
 	 */
 	public ConnectionProbe probe(PolePosition position, TetherRules rules, SightTest sight) {
 		findHeadsNear(position, rules.linkDistance());
 		int nearest = NO_POLE;
+		int seen = NO_POLE;
+		double seenLength = 0;
 		for (int tests = 0; tests < rules.sightTests() && !near.isEmpty(); ) {
 			int candidate = SlotQueue.slot(near.pop());
-			if (squaredLength(position, candidate) > rules.linkDistance() * rules.linkDistance()) {
+			double length = squaredLength(position, candidate);
+			if (seen != NO_POLE && length > seenLength * SAME_FLOAT) {
+				break;
+			}
+			if (length > rules.linkDistance() * rules.linkDistance()
+					|| seen != NO_POLE && !isBefore(length, candidate, seenLength, seen)) {
 				continue;
 			}
 			tests++;
 			if (inSight(position, candidate, sight)) {
-				return probeResult(ConnectionProbe.State.CONNECTED, position, candidate);
-			}
-			if (nearest == NO_POLE) {
+				seen = candidate;
+				seenLength = length;
+			} else if (nearest == NO_POLE) {
 				nearest = candidate;
 			}
+		}
+		if (seen != NO_POLE) {
+			return probeResult(ConnectionProbe.State.CONNECTED, position, seen);
 		}
 		return nearest == NO_POLE ? ConnectionProbe.NONE : probeResult(ConnectionProbe.State.BLOCKED, position, nearest);
 	}
@@ -726,10 +756,13 @@ public final class TetherSet {
 		return dx * dx + dy * dy + dz * dz;
 	}
 
+	/** In the same direction as {@link #isInSight}. */
 	private boolean inSight(PolePosition position, int slot, SightTest sight) {
-		PolePosition other = positionOfSlot(slot);
-		return sight.clear(position.headX(), position.headY(), position.headZ(), other.headX(), other.headY(),
-				other.headZ());
+		if (PolePosition.compare(position.blockX(), position.ySixteenths(), position.blockZ(), position.packedMount(),
+				x[slot], y[slot], z[slot], mount[slot]) < 0) {
+			return sight.clear(position.headX(), position.headY(), position.headZ(), headX(slot), headY(slot), headZ(slot));
+		}
+		return sight.clear(headX(slot), headY(slot), headZ(slot), position.headX(), position.headY(), position.headZ());
 	}
 
 	private double lengthOfSlots(int a, int b) {

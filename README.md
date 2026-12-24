@@ -51,12 +51,15 @@ blocks down if you are in the air.
 
 Two poles are linked when they are within the link distance (16 blocks), have a clear line to each other, and no third
 pole is between them: one that both have a clear line to and that is nearer to each of them than they are to each
-other. So poles in a row form a line, there are no triangles, a pole placed between two linked poles takes their link
-over, and whatever can be connected is. Only the links around a pole change when it is placed or removed.
+other. Between equally long lines, where the poles stand decides. So poles in a row form a line, there are
+no triangles, a pole placed between two linked poles takes their link over, whatever can be connected is, and it does
+not matter in which order the poles were placed. Only the links around a pole change when it is placed or removed.
 
 The spool tests the 8 nearest poles for a clear line. While it shows a connection, a pole placed now links. When it
-shows none, a pole can still link if more than 8 poles are in range and the first one in sight comes after those 8. A
-new pole links to 48 others at most.
+shows none, a pole can still link if more than 8 poles are in range and the first one in sight comes after those 8.
+
+In a crowd the work is bounded: a pole that is placed or removed changes links only among the 48 nearest, and tests at
+most 256 lines. A link that is missing after that comes with `/tetherline relink`.
 
 A change of the link distance leaves the links that stand as they are, also those that are now too long;
 `/tetherline relink <radius>` decides anew about the links of all poles within so many blocks of you (up to 256), as
@@ -210,7 +213,7 @@ read a file that this one has written, and moves it aside as `.unreadable`.
 
 ## Status
 
-Everything above is built. It was checked by unit tests (`./gradlew test`, 265 tests), by scripted runs in the real
+Everything above is built. It was checked by unit tests (`./gradlew test`, 267 tests), by scripted runs in the real
 game on the Vulkan backend with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and with two
 players (see "Test in the game"). Not yet tried: physical key and mouse presses, the OpenGL backend with the current
 drawing, the styles in motion or under water, and a client and server whose versions do not understand each other.

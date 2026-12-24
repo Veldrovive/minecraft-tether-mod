@@ -6,7 +6,6 @@ import static com.aidandevelops.tetherline.core.TestSets.anchor;
 import static com.aidandevelops.tetherline.core.TestSets.place;
 import static com.aidandevelops.tetherline.core.TestSets.pole;
 import static com.aidandevelops.tetherline.core.TestSets.wallAt;
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -58,8 +57,10 @@ class PlacingTest {
 		pole(set, 4, 0);
 		int farButVisible = pole(set, -10, 0);
 		Placement placement = set.place(PolePosition.onFloor(0, 8, 0), false, TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> {
-			assertArrayEquals(new double[] {0.5, 0.5 + PolePosition.HEAD_HEIGHT, 0.5}, new double[] {ax, ay, az});
-			assertEquals(PolePosition.HEAD_HEIGHT, by);
+			// Always from the one that comes first by position.
+			assertTrue(ax < bx);
+			assertEquals(ax == 0.5 ? 0.5 + PolePosition.HEAD_HEIGHT : PolePosition.HEAD_HEIGHT, ay);
+			assertEquals(bx == 0.5 ? 0.5 + PolePosition.HEAD_HEIGHT : PolePosition.HEAD_HEIGHT, by);
 			return wallAt(3).clear(ax, ay, az, bx, by, bz);
 		});
 		assertEquals(IntList.of(farButVisible), linkedTo(placement));

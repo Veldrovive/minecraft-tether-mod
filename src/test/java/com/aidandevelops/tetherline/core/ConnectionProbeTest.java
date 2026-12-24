@@ -103,7 +103,12 @@ class ConnectionProbeTest {
 				int x = random.nextInt(40);
 				int y = random.nextInt(64);
 				int z = random.nextInt(40);
-				ConnectionProbe probe = randomSet.probe(PolePosition.onFloor(x, y, z), rules, sight);
+				int[] tests = {0};
+				ConnectionProbe probe = randomSet.probe(PolePosition.onFloor(x, y, z), rules, (ax, ay, az, bx, by, bz) -> {
+					tests[0]++;
+					return sight.clear(ax, ay, az, bx, by, bz);
+				});
+				assertTrue(tests[0] <= rules.sightTests());
 				TetherRules everyTest = new TetherRules(rules.linkDistance(), 1, MOST_LINKS);
 				boolean links = randomSet.probe(PolePosition.onFloor(x, y, z), everyTest, sight).state() == CONNECTED;
 				if (probe.state() == BLOCKED && links) {
@@ -116,7 +121,12 @@ class ConnectionProbeTest {
 				switch (probe.state()) {
 					case CONNECTED -> {
 						connected++;
-						assertEquals(placed.linkedTo().getInt(0), probe.poleId());
+						int linked = placed.linkedTo().getInt(0);
+						if (tests[0] < rules.sightTests()) {
+							assertEquals(linked, probe.poleId());
+						}
+						// With no test left, it can be another that is as near.
+						assertEquals(randomSet.length(placed.id(), linked), randomSet.length(placed.id(), probe.poleId()));
 					}
 					case BLOCKED -> blocked++;
 					case NONE -> none++;
