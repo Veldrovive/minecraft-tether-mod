@@ -174,7 +174,7 @@ final class PerfProbe {
 		return sorted[sorted.length / 2];
 	}
 
-	private static Object get(Object owner, String field) {
+	static Object get(Object owner, String field) {
 		try {
 			return field(owner, field).get(owner);
 		} catch (ReflectiveOperationException e) {
@@ -182,7 +182,7 @@ final class PerfProbe {
 		}
 	}
 
-	private static void set(Object owner, String field, Object value) {
+	static void set(Object owner, String field, Object value) {
 		try {
 			field(owner, field).set(owner, value);
 		} catch (ReflectiveOperationException e) {
