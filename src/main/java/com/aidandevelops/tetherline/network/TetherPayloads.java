@@ -30,8 +30,7 @@ import com.aidandevelops.tetherline.io.TetherNbt;
  * they do not understand each other. The names of all others contain {@link #VERSION}: a change to any of them needs
  * the next number, and then nobody is sent anything they would misread.
  *
- * <p>In the world of a single player these objects are handed over as they are, without being written and read, so
- * nothing may be changed that has been put into one.
+ * <p>In the world of a single player they are written and read as well, as on any server.
  */
 public final class TetherPayloads {
 	public static final int VERSION = 2;
