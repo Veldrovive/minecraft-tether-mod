@@ -199,7 +199,7 @@ read a file that this one has written, and moves it aside as `.unreadable`.
 
 ## Status
 
-Everything above is built. It was checked by unit tests (`./gradlew test`, 228 tests), by scripted runs in the real
+Everything above is built. It was checked by unit tests (`./gradlew test`, 229 tests), by scripted runs in the real
 game on the Vulkan backend with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and with two
 players (see "Test in the game"). Not yet tried: physical key and mouse presses, the OpenGL backend with the current
 drawing, the styles in motion or under water, and a client and server whose versions do not understand each other.

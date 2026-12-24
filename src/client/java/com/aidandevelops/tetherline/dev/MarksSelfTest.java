@@ -104,8 +104,13 @@ final class MarksSelfTest implements ClientTickEvents.EndTick {
 	private void openWithoutAColour() {
 		look(50.5, 5.5, 45, 1.6, 12);
 		pressMark();
-		script.run(() -> Script.check("looking at no pole, the key says so", client.gui.screen() == null && TestWorld
-				.messageAboveHotbar(client).equals(Component.translatable("tetherline.message.look_at_pole").getString())));
+		script.run(() -> {
+			Script.check("looking at no pole, the key says so", !isMenuOpen() && TestWorld.messageAboveHotbar(client)
+					.equals(Component.translatable("tetherline.message.look_at_pole").getString()));
+			// Litematica's own menu is on the same key.
+			Tetherline.LOGGER.info("Self-test: other mods opened: {}", client.gui.screen());
+			client.gui.setScreen(null);
+		}).waitTicks(TICKS_TO_SHOW);
 		script.run(() -> Script.check("no colour was used yet", config.lastMarkColor == null));
 		lookAt(TETHER);
 		script.run(() -> {
@@ -196,6 +201,8 @@ final class MarksSelfTest implements ClientTickEvents.EndTick {
 		// Along each of the cloths, so that it is seen edge-on, and from far away.
 		view("edge-x", 50.9, 0.6, 3.5, 53.5, 0.6, 3.5);
 		view("edge-z", 53.5, 0.6, 0.9, 53.5, 0.6, 3.5);
+		view("front", 54.0, 1.8, 5.5, 57.5, 1.8, 5.5);
+		view("above", 53.6, 3.5, 5.5, 53.5, 0.0, 5.5);
 		view("far", 24.0, 2.0, 5.5, 54.0, 1.0, 5.5);
 		script.run(() -> {
 			use(TetherStyle.GLOW);
@@ -293,7 +300,15 @@ final class MarksSelfTest implements ClientTickEvents.EndTick {
 	}
 
 	private void checkMenu(String what, boolean open) {
-		script.run(() -> Script.check(what, (client.gui.screen() != null) == open));
+		script.run(() -> {
+			Tetherline.LOGGER.info("Self-test: the screen is {}", client.gui.screen());
+			Script.check(what, isMenuOpen() == open && (open || client.gui.screen() == null));
+		});
+	}
+
+	private boolean isMenuOpen() {
+		return client.gui.screen() != null
+				&& client.gui.screen().getTitle().equals(Component.translatable("tetherline.mark.title"));
 	}
 
 	private void checkMark(String what, String name, int expected) {

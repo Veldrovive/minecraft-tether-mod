@@ -76,11 +76,14 @@ public final class PoleShape {
 	}
 
 	/**
-	 * A flag for a mark: two cloths at a right angle, so that from every side at least one is seen broadside. It is under
-	 * the head, and low enough for a line, however much it droops, to leave the head above it.
+	 * A flag for a mark: three cloths, each at a right angle to the others, so that from anywhere at least one is seen
+	 * broadside. The one across the post is for those who look at a pole on a wall from the front. It is under the head,
+	 * out of the way of the lines.
 	 */
 	static PoleShape flag(boolean glowing) {
 		return new PoleShape(
+				new Box(-FLAG_THICKNESS / 2, FLAG_BOTTOM, -FLAG_THICKNESS / 2, FLAG_RADIUS, FLAG_BOTTOM + FLAG_THICKNESS,
+						FLAG_RADIUS, ACCENT, glowing),
 				new Box(FLAG_START, FLAG_BOTTOM, -FLAG_THICKNESS / 2, FLAG_RADIUS, FLAG_TOP, FLAG_THICKNESS / 2, ACCENT, glowing),
 				new Box(-FLAG_THICKNESS / 2, FLAG_BOTTOM, FLAG_START, FLAG_THICKNESS / 2, FLAG_TOP, FLAG_RADIUS, ACCENT, glowing));
 	}

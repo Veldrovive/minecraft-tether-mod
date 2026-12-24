@@ -315,7 +315,9 @@ class CellGeometryTest {
 							double z = geometry.data.getFloat(start + 8) - pole.baseZ();
 							double up = x * mount.x + y * mount.y + z * mount.z;
 							assertTrue(up > 0.3 && up < 0.7, what);
-							farthest = Math.max(farthest, Math.sqrt(x * x + y * y + z * z - up * up));
+							// Across the post only, on whichever two axes those are.
+							farthest = Math.max(farthest, Math.max(Math.max(mount.x == 0 ? Math.abs(x) : 0,
+									mount.y == 0 ? Math.abs(y) : 0), mount.z == 0 ? Math.abs(z) : 0));
 							assertTrue(geometry.bounds.inflate(1e-6).contains(x + pole.baseX(), y + pole.baseY(),
 									z + pole.baseZ()), what);
 							brightest = Math.max(brightest, geometry.data.get(start + 12) & 0xFF);
@@ -329,6 +331,31 @@ class CellGeometryTest {
 						assertEquals(style.shape(anchor).vertices(), geometry.poleVertices, what);
 					}
 				}
+			}
+		}
+	}
+
+	/** So it does not vanish for someone who looks along any of the axes, whichever way the pole points. */
+	@Test
+	void aFlagIsSeenBroadsideFromEverySide() {
+		for (Mount mount : Mount.values()) {
+			PoleShape flag = TetherStyle.GLOW.flag;
+			ByteBuffer data = ByteBuffer.allocate(flag.vertices() * PoleShape.VERTEX_BYTES).order(ByteOrder.nativeOrder());
+			flag.write(data, 0, 0, 0, mount, 0, 0);
+			double[] largest = new double[3];
+			for (int quad = 0; quad < flag.vertices(); quad += 4) {
+				double[] size = new double[3];
+				for (int axis = 0; axis < 3; axis++) {
+					int start = quad * PoleShape.VERTEX_BYTES + axis * Float.BYTES;
+					// Two corners across from each other.
+					size[axis] = Math.abs(data.getFloat(start) - data.getFloat(start + 2 * PoleShape.VERTEX_BYTES));
+				}
+				for (int axis = 0; axis < 3; axis++) {
+					largest[axis] = Math.max(largest[axis], size[(axis + 1) % 3] * size[(axis + 2) % 3]);
+				}
+			}
+			for (double area : largest) {
+				assertTrue(area > 0.1, mount.name());
 			}
 		}
 	}
