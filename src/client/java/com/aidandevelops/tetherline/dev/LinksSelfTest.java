@@ -44,17 +44,26 @@ final class LinksSelfTest implements ClientTickEvents.EndTick {
 			config.save();
 		});
 		cluster();
-		arrangement("ring-of-5", new int[][] {{20, -10}, {30, -3}, {26, 9}, {14, 9}, {10, -3}}, 20, 0, 26,
-				"0-1", "0-4", "1-2", "2-3", "3-4");
-		arrangement("ring-of-4", new int[][] {{14, -6}, {26, -6}, {26, 6}, {14, 6}}, 20, 0, 20, "0-1", "0-3", "1-2");
+		int[][] run = new int[12][];
+		for (int i = 0; i < run.length; i++) {
+			run[i] = new int[] {i * 3 + 4, 0};
+		}
+		arrangement("straight-run", run, 20, 0, 20, "0-1", "1-2", "2-3", "3-4", "4-5", "5-6", "6-7", "7-8", "8-9", "9-10",
+				"10-11");
 		// Out along one and back along the other, joined at the near end.
 		int[][] trails = new int[12][];
 		for (int i = 0; i < 6; i++) {
 			trails[i] = new int[] {60 - i * 12, -5};
 			trails[6 + i] = new int[] {i * 12, 5};
 		}
-		arrangement("two-trails", trails, 30, 0, 38, "0-1", "1-2", "2-3", "3-4", "4-5", "5-6", "4-7", "3-8", "2-9",
-				"1-10", "0-11");
+		arrangement("two-trails", trails, 30, 0, 38, "0-1", "1-2", "2-3", "3-4", "4-5", "6-7", "7-8", "8-9", "9-10",
+				"10-11", "5-6", "4-7", "3-8", "2-9", "1-10", "0-11");
+		int[][] grid = new int[16][];
+		for (int i = 0; i < grid.length; i++) {
+			grid[i] = new int[] {10 + i % 4 * 7, -10 + i / 4 * 7};
+		}
+		arrangement("grid", grid, 20, 0, 26, "0-1", "1-2", "2-3", "4-5", "5-6", "6-7", "8-9", "9-10", "10-11", "12-13",
+				"13-14", "14-15", "0-4", "4-8", "8-12", "1-5", "5-9", "9-13", "2-6", "6-10", "10-14", "3-7", "7-11", "11-15");
 		poleInTheMiddle();
 		removal();
 		script.run(client::stop);
@@ -69,25 +78,35 @@ final class LinksSelfTest implements ClientTickEvents.EndTick {
 
 	private void cluster() {
 		int[][] poles = {{20, 0}, {23, 0}, {21, 2}, {24, 2}, {22, -2}, {25, -1}};
-		String[] links = {"0-2", "0-4", "1-3", "1-4", "1-5", "2-3"};
+		String[] links = {"0-2", "0-4", "1-2", "1-3", "1-4", "1-5"};
 		place(poles);
 		check("cluster", links);
 		picture("cluster", 22, 0, 9);
-		relink(3);
-		check("cluster, any loop allowed", "0-2", "0-3", "0-4", "0-5", "1-2", "1-3", "1-4", "1-5", "2-3", "2-4", "3-5",
-				"4-5");
-		picture("cluster-any-loop", 22, 0, 9);
-		relink(config.smallestLoop);
-		check("cluster, linked again by the rules it was placed by", links);
+		// Those the rule gives stay, so the command has nothing to do.
+		script.run(() -> client.player.connection.sendCommand("tetherline relink 64")).waitTicks(TICKS_TO_ARRIVE);
+		check("cluster after the command to relink", links);
 		clear();
+		relinkByShorterDistance();
 	}
 
 	/** By the command as the player gives it, so also a test that the host of a world may. */
-	private void relink(int smallestLoop) {
+	private void relinkByShorterDistance() {
+		place(new int[][] {{10, 0}, {25, 0}, {32, 0}});
+		check("links of 15 and 7 blocks", "0-1", "1-2");
+		linkDistance(8);
+		check("they stay when the link distance becomes 8", "0-1", "1-2");
+		script.run(() -> client.player.connection.sendCommand("tetherline relink 64")).waitTicks(TICKS_TO_ARRIVE);
+		check("the long one goes with the command to relink", "1-2");
+		linkDistance(config.linkDistance);
+		script.run(() -> client.player.connection.sendCommand("tetherline relink 64")).waitTicks(TICKS_TO_ARRIVE);
+		check("and comes back with the longer distance", "0-1", "1-2");
+		clear();
+	}
+
+	private void linkDistance(int blocks) {
 		script.run(() -> {
-			config.smallestLoop = smallestLoop;
+			config.linkDistance = blocks;
 			config.save();
-			client.player.connection.sendCommand("tetherline relink 64");
 		}).waitTicks(TICKS_TO_ARRIVE);
 	}
 
