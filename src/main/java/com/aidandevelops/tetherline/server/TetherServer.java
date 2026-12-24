@@ -73,9 +73,9 @@ public final class TetherServer {
 
 	private void start(MinecraftServer server) {
 		rules = ServerRules.read(rulesFile);
-		Tetherline.LOGGER.info("This server keeps the tethers for everyone. {}", rules);
+		Tetherline.LOGGER.info("Tetherline keeps the tethers on this server for everyone. {}", rules);
 		for (ServerLevel level : server.getAllLevels()) {
-			Tetherline.LOGGER.info("Loaded tethers in {}: {}", level.dimension().identifier(),
+			Tetherline.LOGGER.info("Tetherline loaded tethers in {}: {}", level.dimension().identifier(),
 					TetherData.of(level).tethers().poleCount());
 		}
 	}
@@ -163,7 +163,7 @@ public final class TetherServer {
 			data.setDirty();
 			sendTethersToAll(level);
 		}
-		Tetherline.LOGGER.info("{} uploaded {} tethers to {}, of which {} were added", player.getPlainTextName(),
+		Tetherline.LOGGER.info("Tetherline: {} uploaded {} tethers to {}, of which {} were added", player.getPlainTextName(),
 				uploaded.poleCount(), level.dimension().identifier(), added);
 		player.sendSystemMessage(Component.translatable("tetherline.command.upload.done", added, uploaded.poleCount()));
 	}
@@ -193,7 +193,7 @@ public final class TetherServer {
 
 	void reloadRules(MinecraftServer server) {
 		rules = ServerRules.read(rulesFile);
-		Tetherline.LOGGER.info("Read the rules again. {}", rules);
+		Tetherline.LOGGER.info("Tetherline read its rules again. {}", rules);
 		PlayerLookup.all(server).forEach(this::sendRules);
 	}
 

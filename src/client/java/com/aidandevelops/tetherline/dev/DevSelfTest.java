@@ -32,6 +32,10 @@ public final class DevSelfTest {
 			case "play" -> new PlaySelfTest(world, actions, connection, lookedAt, hint);
 			case "play-verify" -> new PlayVerifySelfTest(world);
 			case "settings" -> new SettingsSelfTest(renderer, world, actions, connection);
+			case "server" -> new ServerSelfTest(world, actions);
+			case "server-without-mod" -> new ServerWithoutModSelfTest(world, actions);
+			case "server-first-player" -> new TwoPlayersSelfTest(world, actions, true);
+			case "server-second-player" -> new TwoPlayersSelfTest(world, actions, false);
 			case "benchmark" -> new BenchmarkSelfTest(renderer);
 			default -> null;
 		};

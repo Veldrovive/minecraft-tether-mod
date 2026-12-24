@@ -86,7 +86,7 @@ public final class TetherData extends SavedData {
 	void reportSave(ServerLevel level) {
 		if (isDirty() && !saveReported) {
 			saveReported = true;
-			Tetherline.LOGGER.info("Saving tethers in {} for the first time since the start: {}",
+			Tetherline.LOGGER.info("Tetherline is saving tethers in {} for the first time since the start: {}",
 					level.dimension().identifier(), tethers.poleCount());
 		}
 	}

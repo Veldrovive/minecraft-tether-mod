@@ -2,18 +2,21 @@ package com.aidandevelops.tetherline.server;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.commands.CommandPermissionLevels;
+import net.fabricmc.fabric.api.permission.v1.PermissionContext;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.DimensionArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -23,6 +26,11 @@ import net.minecraft.world.phys.Vec3;
 final class ServerTetherCommand {
 	private static final String RADIUS = "radius";
 	private static final String DIMENSION = "dimension";
+	/** Made by Fabric, because the game does not take a condition of one's own. */
+	private static final Predicate<CommandSourceStack> OPERATORS = PermissionPredicates.custom(who ->
+			who.permissionLevel().isEqualOrHigherThan(PermissionLevel.GAMEMASTERS)
+					|| who.get(PermissionContext.ENTITY) instanceof ServerPlayer player && TetherServer.isOperator(player),
+			false);
 
 	private final TetherServer tethers;
 
@@ -32,27 +40,21 @@ final class ServerTetherCommand {
 
 	void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("tetherline")
-				.then(Commands.literal("clear").requires(ServerTetherCommand::isOperator)
+				.then(Commands.literal("clear").requires(OPERATORS)
 						.then(Commands.literal("all")
 								.executes(context -> clearAll(context.getSource(), context.getSource().getLevel()))
 								.then(Commands.argument(DIMENSION, DimensionArgument.dimension())
 										.executes(context -> clearAll(context.getSource(),
 												DimensionArgument.getDimension(context, DIMENSION)))))
-						.then(Commands.argument(RADIUS, IntegerArgumentType.integer(1))
+						.then(Commands.argument(RADIUS, IntegerArgument.integer(1))
 								.executes(context -> clear(context.getSource(),
-										IntegerArgumentType.getInteger(context, RADIUS)))))
-				.then(Commands.literal("count").requires(ServerTetherCommand::isOperator)
+										IntegerArgument.getInteger(context, RADIUS)))))
+				.then(Commands.literal("count").requires(OPERATORS)
 						.executes(context -> count(context.getSource())))
-				.then(Commands.literal("reload").requires(ServerTetherCommand::isOperator)
+				.then(Commands.literal("reload").requires(OPERATORS)
 						.executes(context -> reload(context.getSource())))
-				.then(Commands.literal("upload").requires(CommandSourceStack::isPlayer)
+				.then(Commands.literal("upload")
 						.executes(context -> upload(context.getSource()))));
-	}
-
-	private static boolean isOperator(CommandSourceStack source) {
-		ServerPlayer player = source.getPlayer();
-		return Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS).test(source)
-				|| player != null && TetherServer.isOperator(player);
 	}
 
 	private int clearAll(CommandSourceStack source, ServerLevel level) {
