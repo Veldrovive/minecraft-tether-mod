@@ -442,8 +442,10 @@ the tethers are in the world save (section 9).
 
 | Operation | Cost |
 | --- | --- |
+| Where no pole is near | A few comparisons a tick and a frame: no ray, no buffer write, no allocation |
 | A frame | Two draws per visible cell that has tethers (poles, lines); no per-tether work |
-| A tick | Nothing, except the connection check a few times a second (at most 8 rays) |
+| A tick | The connection check four times a second while the player moves, once a second after a second of keeping still (3 rays); the pole looked at |
+| Light in the lit styles | One near cell's light is sampled every 10 ticks; it is meshed again only if the light differs |
 | Placing a pole | A neighbour lookup in the cell grid, the linking rule over the poles in range (section 3a; 1 ray beside a settled line, 256 at most), a few operations to set `d`, one or two cells re-meshed |
 | Anchor change or removal | Background recomputation; affected cells re-meshed a few per frame, nearest first |
 | Memory | About 65 bytes a pole in the model; meshes only for cells within the draw distance |
@@ -462,8 +464,35 @@ thread from a snapshot that takes 2 ms), saving 106 ms and loading 8 ms (both of
 the mod's own CPU time per frame averaged 0.06 ms with 2,035 poles in view and 0.09 ms with 100,160 poles in the
 dimension (231 draw calls, 5.7 MB of meshes for the 330 cells in range); GPU time for the main pass was within
 noise of the run without tethers. Whole-frame times were paced to 120 Hz by macOS in most runs, so they prove
-little; the one unpaced run showed +0.3 to +0.5 ms on average, not separated from noise. Aidan's call: good enough,
-no further measuring.
+little; the one unpaced run showed +0.3 to +0.5 ms on average, not separated from noise.
+
+**The night of 2026-12-24** (Aidan: "make sure we are not impacting the game nearly at all"). Measured with the
+`perf` self-test: every entry point of the mod traced with `System.nanoTime`, Flight Recorder for allocation, and
+counters for rays, meshes and the sections the game re-meshes; old and new builds on the same stages. Traced times
+are upper bounds. Per second of play on the game's main thread, before → after:
+
+| Stage | Mod's own time | Rays | Allocation by the mod |
+| --- | --- | --- | --- |
+| No poles in the world, or none within reach | 1.5 → 0.3 ms | 24 → 0 | 66 → 0 kB |
+| Standing by a 300-pole trail, Rope, connected | 6.2 → 3.9 ms | 32 → 3 | 542 → 3 kB |
+| Walking along it | 6.4 → 5.4 ms | 32 → 32 | 357 → 105 kB |
+| 2,000 poles in view, 100,000 in the dimension | 8.3 → 6.3 ms | | 140 → 32 kB |
+
+What was done: one question, "is any pole near?" (`NearbyPoles`, answered again only when the set or the player's
+cell changes), comes before everything that runs per tick; the renderer returns at once without cells and looks only
+at the cells that came into range when the player crosses into another; the spool is one thing handed to the game,
+the same object every frame; the ribbon to the player is written once per joint and not uploaded at all while the
+player and the line keep still; the hint asks for the key's name only while a pole is looked at; a cell's light is
+sampled into one number and the cell is meshed again only if the number differs (a third of the cost, and no GPU
+buffer made or freed in steady light: 0 of 96 meshes in 35 s, 18 before); faces of a pole that lie inside another of
+its boxes are not meshed (Rope 28,944 → 24,272 vertices for 300 poles). GPU time for the mod's draws is 3 to 160
+microseconds a frame in every scene and style, not separable from noise, before and after. Pole light: section 10.
+
+**Decided against, so that nobody tries again:** fewer draw calls by taller cells (the draws are 1.3 to 1.6 ms a
+second for 70 cells; culling would get coarser); the shaders (all the mod's drawing is under 0.2 ms of GPU a frame);
+saving (0.4 ms for 5,000 poles on the server thread, the write is elsewhere); sorting stale cells; model memory
+(71 to 134 bytes a pole). What is left above 0.05 ms a second is the draws themselves, the frustum test of the
+cells, the frame's uniforms, the ribbon while moving and the pole looked at while moving.
 
 ## 9. Server side
 
@@ -529,8 +558,19 @@ Custom packets exist only between a client and a server that both have the mod.
 Through LambDynamicLights' API (no second lighting engine), from a `lambdynlights:initializer` entrypoint.
 Optional: without LambDynamicLights the mod runs and the three light settings are greyed out.
 
-- Only the 64 poles nearest the player within 48 blocks are lights. Which ones is worked out every 5 ticks and at
+- Only the 64 poles nearest the player within 48 blocks can be lights. Which ones is worked out every 5 ticks and at
   once when tethers or settings change, from the model's spatial query; only the differences are passed on.
+- **Only where it can show.** A pole is a light only while the world's own light at its head (the greater of block
+  light and the sky's light at this hour and weather, `getMaxLocalRawBrightness`, which does not include dynamic
+  lights) is less than the pole's brightness. By day on the surface no pole is a light. The cost of this choice: a
+  pole in daylight at a cave's mouth does not light the dark behind it.
+- **One at a time.** Each light that goes on or off makes the game mesh the 8 chunk sections around it again, on its
+  builder threads: about 40 ms of their time each, by far the largest thing this mod costs. So at most one light
+  goes on or off per update, four a second, nearest first on, farthest first off; a pole within 16 blocks of the
+  player goes before everything else; a change of settings applies at once. Measured walking through dense rows of
+  poles, builder time with light on less off: +240 ms a second before, nothing by day and about +140 at night
+  after. A single trail at night is unchanged (about +50): it never switched more than four a second. Underground is
+  as night. LambDynamicLights has no cheaper kind of light for sources that do not move.
 - One `DynamicLightBehavior` per lit pole, at the pole's head. Light falls off by about 1.94 levels per block, so
   the default pole brightness of 8 reaches about 4 blocks and the anchor's 12 about 6. It passes through walls,
   like LambDynamicLights' own lights.
