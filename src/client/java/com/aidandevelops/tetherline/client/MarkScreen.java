@@ -1,5 +1,6 @@
 package com.aidandevelops.tetherline.client;
 
+import java.util.List;
 import java.util.function.Consumer;
 
 import net.minecraft.client.KeyMapping;
@@ -14,6 +15,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.DyeColor;
 import org.jspecify.annotations.Nullable;
 
@@ -22,21 +24,27 @@ import com.aidandevelops.tetherline.render.MarkColors;
 
 /**
  * The menu of colours to mark a pole with. The mark the pole has is framed, and the last colour used has a dot and is
- * named below, with the key that chooses it.
+ * chosen by the key that is named below.
+ *
+ * <p>The menu stands beside the crosshair, so that the pole stays in sight, and above the hotbar and the bars over it.
  */
 final class MarkScreen extends Screen {
-	private static final int COLUMNS = 8;
+	private static final int COLUMNS = 4;
 	private static final int SWATCH_SIZE = 20;
 	private static final int GAP = 4;
 	private static final int STEP = SWATCH_SIZE + GAP;
 	private static final int GRID_WIDTH = COLUMNS * STEP - GAP;
-	private static final int MARGIN = 10;
-	private static final int LINE_HEIGHT = 14;
+	private static final int MARGIN = 8;
+	private static final int LINE_HEIGHT = 10;
 	private static final int BUTTON_HEIGHT = 20;
-	private static final int PANEL_WIDTH = GRID_WIDTH + 2 * MARGIN;
-	private static final int GRID_TOP = MARGIN + LINE_HEIGHT;
+	static final int PANEL_WIDTH = GRID_WIDTH + 2 * MARGIN;
+	private static final int GRID_TOP = MARGIN + LINE_HEIGHT + GAP;
 	private static final int BUTTON_TOP = GRID_TOP + Marks.COLORS / COLUMNS * STEP + GAP;
 	private static final int LAST_TOP = BUTTON_TOP + BUTTON_HEIGHT + 2 * GAP;
+	/** From the crosshair, where there is room for it: past the pole and its flag. */
+	static final int FROM_CROSSHAIR = 40;
+	/** What the game draws at the lower edge: the hotbar, experience, health and food, armour and air. */
+	static final int BARS_HEIGHT = 60;
 
 	private static final int PANEL_COLOR = 0xD0101018;
 	private static final int TEXT_COLOR = 0xFFE0E0E0;
@@ -48,6 +56,10 @@ final class MarkScreen extends Screen {
 	private final @Nullable DyeColor last;
 	private final KeyMapping key;
 	private final Consumer<@Nullable DyeColor> choice;
+	/** The key that chooses the last colour, or nothing without one. In lines, because keys can have long names. */
+	private List<FormattedCharSequence> lastLines = List.of();
+	private int left;
+	private int top;
 
 	/**
 	 * @param current the mark the pole has
@@ -69,22 +81,31 @@ final class MarkScreen extends Screen {
 
 	@Override
 	protected void init() {
-		int left = (width - GRID_WIDTH) / 2;
+		if (last != null) {
+			lastLines = font.split(Component.translatable("tetherline.mark.last", key.getTranslatedKeyMessage()), GRID_WIDTH);
+		}
+		left = left(width);
+		top = top(height, panelHeight(lastLines.size()));
+		int gridLeft = left + MARGIN;
 		for (DyeColor color : DyeColor.VALUES) {
 			int place = color.getId();
-			addRenderableWidget(new Swatch(left + place % COLUMNS * STEP, top() + GRID_TOP + place / COLUMNS * STEP, color));
+			addRenderableWidget(new Swatch(gridLeft + place % COLUMNS * STEP, top + GRID_TOP + place / COLUMNS * STEP, color));
 		}
 		addRenderableWidget(Button.builder(Component.translatable("tetherline.mark.none"), button -> choose(null))
-				.bounds(left, top() + BUTTON_TOP, GRID_WIDTH, BUTTON_HEIGHT).build());
+				.bounds(gridLeft, top + BUTTON_TOP, GRID_WIDTH, BUTTON_HEIGHT).build());
 	}
 
-	/** Below the middle, so that the pole, which is there, stays in sight. */
-	private int top() {
-		return Math.min(height / 2 + 2 * MARGIN, height - panelHeight());
+	static int left(int screenWidth) {
+		return Math.max(0, Math.min(screenWidth / 2 + FROM_CROSSHAIR, screenWidth - PANEL_WIDTH));
 	}
 
-	private int panelHeight() {
-		return last == null ? BUTTON_TOP + BUTTON_HEIGHT + MARGIN : LAST_TOP + LINE_HEIGHT;
+	/** Around the middle if that is clear of the bars, else as low as they allow. */
+	static int top(int screenHeight, int panelHeight) {
+		return Math.max(0, Math.min((screenHeight - panelHeight) / 2, screenHeight - BARS_HEIGHT - panelHeight));
+	}
+
+	static int panelHeight(int linesBelow) {
+		return linesBelow == 0 ? BUTTON_TOP + BUTTON_HEIGHT + MARGIN : LAST_TOP + linesBelow * LINE_HEIGHT + GAP;
 	}
 
 	private void choose(@Nullable DyeColor color) {
@@ -131,17 +152,16 @@ final class MarkScreen extends Screen {
 	/** Without the game's blur, so that the pole can be seen. */
 	@Override
 	public void extractBackground(GuiGraphicsExtractor graphics) {
-		int left = (width - PANEL_WIDTH) / 2;
-		graphics.fill(left, top(), left + PANEL_WIDTH, top() + panelHeight(), PANEL_COLOR);
+		graphics.fill(left, top, left + PANEL_WIDTH, top + panelHeight(lastLines.size()), PANEL_COLOR);
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		super.extractRenderState(graphics);
-		graphics.centeredText(font, title, width / 2, top() + MARGIN, TEXT_COLOR);
-		if (last != null) {
-			graphics.centeredText(font, Component.translatable("tetherline.mark.last", key.getTranslatedKeyMessage(),
-					nameOf(last)), width / 2, top() + LAST_TOP, TEXT_COLOR);
+		int middle = left + PANEL_WIDTH / 2;
+		graphics.centeredText(font, title, middle, top + MARGIN, TEXT_COLOR);
+		for (int line = 0; line < lastLines.size(); line++) {
+			graphics.centeredText(font, lastLines.get(line), middle, top + LAST_TOP + line * LINE_HEIGHT, TEXT_COLOR);
 		}
 	}
 

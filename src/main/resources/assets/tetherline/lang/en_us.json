@@ -22,7 +22,7 @@
 	"tetherline.hint.mark": "%s: mark",
 	"tetherline.mark.title": "Mark this pole",
 	"tetherline.mark.none": "No mark",
-	"tetherline.mark.last": "%1$s: %2$s, the last color used",
+	"tetherline.mark.last": "%s: last color",
 	"tetherline.inventory.place_anchor": "Place an anchor here",
 	"tetherline.inventory.anchor_key": "%s: same, without the inventory",
 	"tetherline.inventory.tether_key": "%s: place a tether",

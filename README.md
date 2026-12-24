@@ -59,7 +59,7 @@ switches it.
 
 **Marks.** A pole can carry a small flag in one of the game's 16 dye colors, to tell others something about the place,
 such as "mined out"; what a color means is up to you. In the menu, a white frame shows the color the pole has and a
-white dot the last one used. A click on a color marks the pole, "No mark" takes the flag away, and `Esc` changes
+white dot the last one used, which `U` chooses. A click on a color marks the pole, "No mark" takes the flag away, and `Esc` changes
 nothing. The flag is no part of what counts as looking at a pole. Marks change nothing about links and distances, are
 seen by everyone who shares the tethers, and may be changed by whoever may remove the pole. A new pole has none.
 
