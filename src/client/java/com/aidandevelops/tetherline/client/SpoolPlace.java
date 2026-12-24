@@ -14,6 +14,12 @@ import com.aidandevelops.tetherline.render.TetherLook;
  * @param left where the spool itself starts, without the line that runs off it
  */
 record SpoolPlace(int guiScale, int unit, int left, int top) {
+	/** Whatever takes rectangles of one colour. */
+	@FunctionalInterface
+	interface Canvas {
+		void fill(int x0, int y0, int x1, int y1, int color);
+	}
+
 	/** The spool's size, in units that are one GUI pixel at the default size. */
 	static final int WIDTH = 12;
 	static final int HEIGHT = 14;
@@ -46,13 +52,13 @@ record SpoolPlace(int guiScale, int unit, int left, int top) {
 	}
 
 	/** Fills a rectangle given in units. */
-	void fill(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, int color) {
-		graphics.fill(left * unit, top * unit, right * unit, bottom * unit, color);
+	void fill(Canvas canvas, int left, int top, int right, int bottom, int color) {
+		canvas.fill(left * unit, top * unit, right * unit, bottom * unit, color);
 	}
 
 	/** A rectangle, given in units, with a dark edge one unit wide around it that sets it off from any background. */
-	void fillOutlined(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, int color) {
-		fill(graphics, left - 1, top - 1, right + 1, bottom + 1, ARGB.opaque(TetherLook.SPOOL_OUTLINE_COLOR));
-		fill(graphics, left, top, right, bottom, color);
+	void fillOutlined(Canvas canvas, int left, int top, int right, int bottom, int color) {
+		fill(canvas, left - 1, top - 1, right + 1, bottom + 1, ARGB.opaque(TetherLook.SPOOL_OUTLINE_COLOR));
+		fill(canvas, left, top, right, bottom, color);
 	}
 }
