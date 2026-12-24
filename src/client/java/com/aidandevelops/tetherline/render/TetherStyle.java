@@ -46,7 +46,7 @@ public enum TetherStyle {
 		this.pole = pole;
 		this.anchor = anchor;
 		// Where the pole's own colours shine, so does the mark.
-		mark = PoleShape.mark(postRadius, !lit);
+		mark = PoleShape.mark(postRadius, !lit, pole, anchor);
 	}
 
 	/** The one colour that stands for the line where it is drawn without its surface, as on the spool. */
