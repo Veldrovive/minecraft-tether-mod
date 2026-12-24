@@ -25,6 +25,7 @@
 	"tetherline.command.count": "Tethers: %s",
 	"tetherline.command.count.dimension": "%s: %s",
 	"tetherline.command.reload": "Tetherline rules read again: %s",
+	"tetherline.command.reload.own_world": "Nothing to reload: in this world the rules are the host's Tetherline settings",
 	"tetherline.command.upload.done": "Tethers added to this server: %s of %s",
 	"tetherline.command.upload.none": "This client has no tethers of its own for this dimension",
 	"tetherline.command.upload.no_mod": "Your client does not have Tetherline",

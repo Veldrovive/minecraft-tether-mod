@@ -83,9 +83,9 @@ a few seconds to follow.
 ## Settings
 
 The settings screen opens from Mod Menu. A change takes effect on saving, without a restart; the link distance and the
-links per pole count for poles placed from then on. In single-player and on a server with the mod, the link distance
-and the links per pole are the server's rules: they are greyed out and show its values, and so is "Poles cast light"
-where the server does not allow it.
+links per pole count for poles placed from then on. In your own world they are the rules for everyone in it, also when
+it is open to LAN. On someone else's server with the mod they are the server's rules: greyed out, showing its values,
+and so is "Poles cast light" where the server does not allow it.
 
 | Tab | Setting | Default | Range |
 | --- | --- | --- | --- |
@@ -122,16 +122,18 @@ blocks give light.
 ## Where the tethers are kept
 
 In single-player and on a server with the mod, in the world save:
-`<save>/dimensions/<namespace>/<dimension>/data/tetherline/tethers.dat`. The game writes it together with the rest of the world, and a copy of the save has its tethers. A file that cannot be
-read is moved aside as `.unreadable`.
+`<save>/dimensions/<namespace>/<dimension>/data/tetherline/tethers.dat`. The game writes it together with the rest of
+the world, and a copy of the save has its tethers. A file that cannot be read is moved aside as `.unreadable`.
 
 Single-player tethers from before the mod kept them in the save, in
-`<game folder>/tetherline/singleplayer/<save folder>`, are moved into the save the first time that it is opened; the old files stay beside with `.imported` added to the name.
+`<game folder>/tetherline/singleplayer/<save folder>`, are moved into the save the first time that it is opened; the old
+files stay beside with `.imported` added to the name.
 
 On a server without the mod, in `<game folder>/tetherline/multiplayer/<server address>/<dimension>.dat`: one file per
-dimension, so the Overworld, the Nether, the End and each world of a multi-world server have their own set.
-The previous file is kept beside it as `.bak`, and a file that cannot be read is moved aside as `.unreadable` instead of being overwritten. Changes are saved
-two seconds after the last one and on leaving. To move tethers to another computer, copy the `tetherline` folder.
+dimension, so the Overworld, the Nether, the End and each world of a multi-world server have their own set. The previous
+file is kept beside it as `.bak`, and a file that cannot be read is moved aside as `.unreadable` instead of being
+overwritten. Changes are saved two seconds after the last one and on leaving. To move tethers to another computer, copy
+the `tetherline` folder.
 
 Known limit: a proxy network that puts several servers behind one address, each with its own `minecraft:overworld`,
 shares one set between them.
@@ -140,10 +142,10 @@ shares one set between them.
 
 Put the same jar into the `mods` folder of a Fabric 26.4 server; Fabric API is the only other mod it needs. Players
 need nothing: whoever has the mod sees and changes the shared tethers, and whoever has not is sent nothing. The
-integrated server of a single-player world works the same way.
+integrated server of a single-player world works the same way, except that its rules are the player's own settings.
 
-At its start the server logs its rules and how many tethers each dimension has. The rules are in
-`config/tetherline-server.json`, written with the defaults at the first start:
+At its start the server logs its rules and how many tethers each dimension has. A dedicated server has its
+rules in `config/tetherline-server.json`, written with the defaults at the first start:
 
 | Key | Default | Range | What it does |
 | --- | --- | --- | --- |
@@ -161,7 +163,7 @@ console and RCON, and the owner of a single-player world, except `upload`:
 | `/tetherline count` | How many tethers each dimension has |
 | `/tetherline clear <radius>` | Remove those within so many blocks of whoever gives the command |
 | `/tetherline clear all [dimension]` | Remove all of a dimension, by default the one the command is given in |
-| `/tetherline reload` | Read the rules again |
+| `/tetherline reload` | Read the rules again; dedicated servers only |
 | `/tetherline upload` | For every player: add the tethers this client kept for this server and dimension before the server had the mod, up to 5,000 at once. The local file stays |
 
 A client and a server with versions of the mod that do not understand each other show no tethers; the client says so
@@ -169,7 +171,7 @@ when joining.
 
 ## Status
 
-Everything above is built. It was checked by unit tests (`./gradlew test`, 150 tests), by scripted runs in the real
+Everything above is built. It was checked by unit tests (`./gradlew test`, 151 tests), by scripted runs in the real
 game on the Vulkan backend with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and with two
 players (see "Test in the game"). Not yet tried: physical key and mouse presses, the OpenGL backend with the current
 drawing, the styles in motion or under water, and a client and server whose versions do not understand each other.
@@ -241,10 +243,9 @@ and on top of no other widget. It logs a `Self-test: PASS` or `FAIL` line for ev
 clears them. It also checks the move of old files: before it, put a file with tethers in the old format at
 `<game folder>/tetherline/singleplayer/<save folder>/minecraft%3Athe_nether.dat`.
 
-`settings` lays the same trail, changes one setting and server rule after another, by night for the
-light, and saves `screenshots/settings-*.png` along with `PASS` and `FAIL` lines. It too needs a save without tethers.
-It expects the default settings and leaves others, so delete `<game folder>/config/tetherline.json` and
-`tetherline-server.json` before and after.
+`settings` lays the same trail, changes one setting after another, by night for the light, and saves
+`screenshots/settings-*.png` along with `PASS` and `FAIL` lines. It too needs a save without tethers.
+It expects the default settings and leaves others, so delete `<game folder>/config/tetherline.json` before and after.
 
 The modes for a server need a throwaway one in offline mode, with the default rules. They log `Self-test: WAITING for
 someone to ...` when something has to be done from its console, such as making the player an operator, changing a rule
@@ -253,7 +254,7 @@ or restarting it.
 | Mode | What it checks |
 | --- | --- |
 | `server-without-mod` | On a server without the mod the client keeps the tethers itself, as ever. Leaves a trail in the local file |
-| `server` | After the mod was installed there: uploading that trail, every request, a refusal, the Nether, joining again, a restart, 70,000 tethers |
+| `server` | After the mod was installed there: uploading that trail, every request, a refusal, the locked settings, the Nether, joining again, a restart, 70,000 tethers |
 | `server-first-player`, `server-second-player` | Two games at once, each in a game folder of its own and with `-Dtetherline.selftest.peer=<the other's folder>`: both have the same poles, ids and links after every change, and `placer_and_operators` holds. The second player must be called TetherB and not be an operator; start it when the first waits for it |
 
 Every launch opens a game window. A build goes into the real `mods` folder only after it was reviewed.

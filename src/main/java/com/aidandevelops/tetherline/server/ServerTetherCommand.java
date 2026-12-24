@@ -39,7 +39,7 @@ final class ServerTetherCommand {
 		this.tethers = tethers;
 	}
 
-	void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+	void register(CommandDispatcher<CommandSourceStack> dispatcher, Commands.CommandSelection server) {
 		dispatcher.register(Commands.literal("tetherline")
 				.then(Commands.literal("clear").requires(OPERATORS)
 						.then(Commands.literal("all")
@@ -53,7 +53,8 @@ final class ServerTetherCommand {
 				.then(Commands.literal("count").requires(OPERATORS)
 						.executes(context -> count(context.getSource())))
 				.then(Commands.literal("reload").requires(OPERATORS)
-						.executes(context -> reload(context.getSource())))
+						.executes(context -> server == Commands.CommandSelection.DEDICATED
+								? reload(context.getSource()) : explainRules(context.getSource())))
 				.then(Commands.literal("upload")
 						.executes(context -> upload(context.getSource()))));
 	}
@@ -95,6 +96,12 @@ final class ServerTetherCommand {
 		tethers.reloadRules(source.getServer());
 		source.sendSuccess(() -> text("reload", tethers.rules().toString()), true);
 		return 1;
+	}
+
+	/** There is nothing to read again in a player's own world. */
+	private static int explainRules(CommandSourceStack source) {
+		source.sendFailure(text("reload.own_world"));
+		return 0;
 	}
 
 	private int upload(CommandSourceStack source) throws CommandSyntaxException {

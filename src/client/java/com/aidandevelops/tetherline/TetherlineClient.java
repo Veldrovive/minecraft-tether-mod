@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
+import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.client.InventoryButton;
@@ -23,6 +24,7 @@ import com.aidandevelops.tetherline.client.TetherWorld;
 import com.aidandevelops.tetherline.config.ServerRules;
 import com.aidandevelops.tetherline.dev.DevSelfTest;
 import com.aidandevelops.tetherline.render.TetherRenderer;
+import com.aidandevelops.tetherline.server.TetherServer;
 
 public final class TetherlineClient implements ClientModInitializer {
 	private static final PoleLighting POLE_LIGHTING = new PoleLighting();
@@ -34,9 +36,9 @@ public final class TetherlineClient implements ClientModInitializer {
 		return POLE_LIGHTING;
 	}
 
-	/** The rules of the server the player is on, or null if there are none. For the settings screen. */
+	/** What a server decides in place of the player's settings, or null where these count, as in their own world. */
 	public static @Nullable ServerRules serverRules() {
-		return WORLD.serverRules();
+		return Minecraft.getInstance().getSingleplayerServer() == null ? WORLD.serverRules() : null;
 	}
 
 	@Override
@@ -56,6 +58,9 @@ public final class TetherlineClient implements ClientModInitializer {
 		SpoolHud.register(connection.spool(), inventoryButton::isShown);
 		TetherlineConfig config = TetherlineConfig.get();
 		config.onChange(POLE_LIGHTING::checkSoon);
+		TetherServer.get().useHostRules(config.hostRules(), null);
+		config.onChange(() -> TetherServer.get().useHostRules(config.hostRules(),
+				Minecraft.getInstance().getSingleplayerServer()));
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			WORLD.tick(client);
 			serverTethers.tick(client);

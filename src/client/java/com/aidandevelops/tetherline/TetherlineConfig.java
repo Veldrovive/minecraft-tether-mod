@@ -17,6 +17,7 @@ import org.jspecify.annotations.Nullable;
 import com.aidandevelops.tetherline.config.JsonFile;
 import com.aidandevelops.tetherline.config.Range;
 import com.aidandevelops.tetherline.config.ServerRules;
+import com.aidandevelops.tetherline.config.ServerRules.RemovePermission;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.render.TetherLook;
 import com.aidandevelops.tetherline.render.TetherStyle;
@@ -133,6 +134,11 @@ public final class TetherlineConfig {
 	/** What the settings mean for placing and connecting. */
 	public TetherRules rules() {
 		return TetherRules.of(linkDistance, linksPerPole);
+	}
+
+	/** The rules of this player's own world, for whoever joins it as well. Whether poles cast light is up to each player. */
+	public ServerRules hostRules() {
+		return new ServerRules(linkDistance, linksPerPole, true, 0, RemovePermission.ANYONE);
 	}
 
 	/** Has something run after every change, to bring up to date what is derived from the settings and kept. */

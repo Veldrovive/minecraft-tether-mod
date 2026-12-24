@@ -15,6 +15,6 @@ public final class Tetherline implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		TetherPayloads.register();
-		new TetherServer().register();
+		TetherServer.get().register();
 	}
 }

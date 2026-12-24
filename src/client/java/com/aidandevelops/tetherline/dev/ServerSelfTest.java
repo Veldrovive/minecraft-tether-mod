@@ -3,6 +3,7 @@ package com.aidandevelops.tetherline.dev;
 import static com.aidandevelops.tetherline.dev.TestTrail.LAST;
 import static com.aidandevelops.tetherline.dev.TestTrail.POLE_COUNT;
 import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_FOR_CHUNKS;
+import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_ARRIVE;
 import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_SHOW;
 
 import java.io.IOException;
@@ -14,6 +15,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
 
 import com.aidandevelops.tetherline.Tetherline;
+import com.aidandevelops.tetherline.TetherlineClient;
+import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.client.TetherActions;
 import com.aidandevelops.tetherline.client.TetherWorld;
 import com.aidandevelops.tetherline.core.TetherRules;
@@ -24,8 +27,8 @@ import com.aidandevelops.tetherline.network.TetherPayloads;
 
 /**
  * Plays the mod alone on a dedicated test server that has it, as an operator, and quits: uploads the tethers that
- * {@link ServerWithoutModSelfTest} left in this game folder, lays a trail, changes it, is refused by a rule, visits the
- * Nether, leaves and joins again, lives through a restart of the server, and at last uploads so many tethers that they
+ * {@link ServerWithoutModSelfTest} left in this game folder, lays a trail, changes it, is refused by a rule, looks at the
+ * locked settings, visits the Nether, leaves and joins again, lives through a restart of the server, and at last uploads so many tethers that they
  * need several of the game's packets. Says in the log when something has to be done on the server.
  */
 final class ServerSelfTest implements ClientTickEvents.EndTick {
@@ -58,6 +61,7 @@ final class ServerSelfTest implements ClientTickEvents.EndTick {
 		script.screenshot("server-01-trail");
 		change();
 		beRefused();
+		seeLockedSettings();
 		visitNether();
 		server.leaveAndRejoin(script);
 		script.screenshot("server-03-joined-again");
@@ -120,8 +124,27 @@ final class ServerSelfTest implements ClientTickEvents.EndTick {
 			Script.check("and the player is told why", TestWorld.messageAboveHotbar(client)
 					.equals("You have as many tethers as this server allows"));
 		}).screenshot("server-02-too-many");
-		TestServer.waitForSomeone(script, "set tethersPerPlayer to 0 and reload",
-				() -> world.serverRules().tethersPerPlayer() == 0);
+	}
+
+	/** What the server decides is shown as it is and cannot be changed, and the rest can. */
+	private void seeLockedSettings() {
+		TestServer.waitForSomeone(script, "set linkDistance to 32, linksPerPole to 1, polesCastLight to false and reload",
+				() -> world.serverRules().linkDistance() == 32 && world.serverRules().linksPerPole() == 1
+						&& !world.serverRules().polesCastLight());
+		script.run(() -> TestSettingsScreen.open(client)).waitTicks(TICKS_TO_ARRIVE).run(() -> {
+			TetherlineConfig own = TetherlineConfig.get();
+			TestSettingsScreen.checkOption(client, "link_distance", 32, false);
+			TestSettingsScreen.checkOption(client, "links_per_pole", 1, false);
+			TestSettingsScreen.checkOption(client, "poles_cast_light", false, false);
+			TestSettingsScreen.checkOption(client, "draw_distance", own.drawDistance, true);
+			Script.check("the player's own settings are kept", own.linkDistance == 16 && own.linksPerPole == 4
+					&& own.polesCastLight);
+		}).screenshot("server-02-locked").run(() -> client.gui.screen().onClose())
+				.waitFor("where the server does not allow light no pole is lit",
+						() -> TetherlineClient.poleLighting().litPoles() == 0);
+		TestServer.waitForSomeone(script, "set the default rules and reload",
+				() -> world.serverRules().equals(new TetherlineConfig().hostRules()));
+		script.waitFor("where it does they are", () -> TetherlineClient.poleLighting().litPoles() > 0);
 	}
 
 	private void visitNether() {

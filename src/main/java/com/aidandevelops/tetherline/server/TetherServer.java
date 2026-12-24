@@ -24,6 +24,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.util.Util;
+import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.config.ServerRules;
@@ -41,12 +42,24 @@ import com.aidandevelops.tetherline.world.PolePosition;
  * who has the mod. Players without it are sent nothing. Does nothing by itself between requests. Server thread only.
  */
 public final class TetherServer {
+	private static final TetherServer INSTANCE = new TetherServer();
+
 	private final Path rulesFile = FabricLoader.getInstance().getConfigDir().resolve("tetherline-server.json");
 	private final Map<UUID, RateLimit> rateLimits = new HashMap<>();
 	/** Who gave the command to upload and has not sent anything yet. */
 	private final Set<UUID> uploading = new HashSet<>();
-	/** Read before anyone can join. */
+	/** The settings of the player whose game this is; null on a dedicated server. Set by the game thread. */
+	private volatile @Nullable ServerRules hostRules;
+	/** Set before anyone can join. */
 	private ServerRules rules;
+
+	private TetherServer() {
+	}
+
+	/** There is one for as long as the game runs, for one world after another. */
+	public static TetherServer get() {
+		return INSTANCE;
+	}
 
 	public void register() {
 		ServerLifecycleEvents.SERVER_STARTED.register(this::start);
@@ -56,10 +69,11 @@ public final class TetherServer {
 			sendRules(handler.player);
 			sendTethers(handler.player, handler.player.level());
 		});
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+		// Fabric calls this on a network thread if the connection was closed from the other end.
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> server.execute(() -> {
 			rateLimits.remove(handler.player.getUUID());
 			uploading.remove(handler.player.getUUID());
-		});
+		}));
 		// Also when someone who died in one dimension comes back in another.
 		ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
 				(player, origin, destination) -> sendTethers(player, destination));
@@ -68,15 +82,33 @@ public final class TetherServer {
 		receive(TetherPayloads.SwitchAnchor.TYPE, (player, request) -> switchAnchor(player, request.id()));
 		receive(TetherPayloads.Upload.TYPE, this::upload);
 		CommandRegistrationCallback.EVENT.register(
-				(dispatcher, buildContext, selection) -> new ServerTetherCommand(this).register(dispatcher));
+				(dispatcher, buildContext, selection) -> new ServerTetherCommand(this).register(dispatcher, selection));
 	}
 
 	private void start(MinecraftServer server) {
-		rules = ServerRules.read(rulesFile);
+		rules = server.isDedicatedServer() ? ServerRules.read(rulesFile) : hostRules;
 		Tetherline.LOGGER.info("Tetherline keeps the tethers on this server for everyone. {}", rules);
 		for (ServerLevel level : server.getAllLevels()) {
 			Tetherline.LOGGER.info("Tetherline loaded tethers in {}: {}", level.dimension().identifier(),
 					TetherData.of(level).tethers().poleCount());
+		}
+	}
+
+	/**
+	 * Makes a player's own world go by their settings. Called by the client, on its game thread.
+	 *
+	 * @param running the server of the world the player is in, if it is their own
+	 */
+	public void useHostRules(ServerRules settings, @Nullable MinecraftServer running) {
+		hostRules = settings;
+		if (running != null) {
+			running.execute(() -> {
+				// Most changes are to settings that are no rules.
+				if (!settings.equals(rules)) {
+					rules = settings;
+					sendRulesToAll(running);
+				}
+			});
 		}
 	}
 
@@ -191,10 +223,11 @@ public final class TetherServer {
 		return rules;
 	}
 
+	/** Only for a dedicated server. */
 	void reloadRules(MinecraftServer server) {
 		rules = ServerRules.read(rulesFile);
 		Tetherline.LOGGER.info("Tetherline read its rules again. {}", rules);
-		PlayerLookup.all(server).forEach(this::sendRules);
+		sendRulesToAll(server);
 	}
 
 	/** @return how many poles there were */
@@ -244,6 +277,10 @@ public final class TetherServer {
 
 	private void sendRules(ServerPlayer player) {
 		send(player, new TetherPayloads.Hello(TetherPayloads.VERSION, rules));
+	}
+
+	private void sendRulesToAll(MinecraftServer server) {
+		PlayerLookup.all(server).forEach(this::sendRules);
 	}
 
 	private void sendTethers(ServerPlayer player, ServerLevel level) {

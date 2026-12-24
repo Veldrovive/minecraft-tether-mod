@@ -16,6 +16,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.aidandevelops.tetherline.TetherlineConfig.Corner;
 import com.aidandevelops.tetherline.config.JsonFile;
+import com.aidandevelops.tetherline.config.ServerRules;
+import com.aidandevelops.tetherline.config.ServerRules.RemovePermission;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.render.TetherStyle;
 
@@ -46,6 +48,16 @@ class TetherlineConfigTest {
 		} catch (IllegalAccessException e) {
 			throw new AssertionError(e);
 		}
+	}
+
+	@Test
+	void theOwnWorldGoesByTheSettingsAndLimitsNobody() {
+		TetherlineConfig config = new TetherlineConfig();
+		config.linkDistance = 32;
+		config.linksPerPole = 2;
+		config.polesCastLight = false;
+		assertEquals(new ServerRules(32, 2, true, 0, RemovePermission.ANYONE), config.hostRules());
+		assertEquals(config.rules(), config.hostRules().placing());
 	}
 
 	@Test

@@ -3,7 +3,6 @@ package com.aidandevelops.tetherline.dev;
 import java.lang.reflect.Field;
 import java.util.UUID;
 
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.server.IntegratedServer;
@@ -12,9 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
-
-import com.aidandevelops.tetherline.config.JsonFile;
-import com.aidandevelops.tetherline.config.ServerRules;
 
 /**
  * What the in-world self-tests need from the world they are in, which they change freely: a single-player test save, or
@@ -56,12 +52,6 @@ final class TestWorld {
 		UUID player = client.player.getUUID();
 		server.execute(() -> server.getCommands().performPrefixedCommand(server.getPlayerList().getPlayer(player)
 				.createCommandSourceStack().withPermission(LevelBasedPermissionSet.OWNER), command));
-	}
-
-	/** Makes the server go by other rules, through its file and the command. Single-player only. */
-	static void setRules(Minecraft client, ServerRules rules) {
-		JsonFile.write(FabricLoader.getInstance().getConfigDir().resolve("tetherline-server.json"), rules);
-		command(client, "tetherline reload");
 	}
 
 	/** What the game shows above the hotbar, or an empty text. The game keeps it to itself. */

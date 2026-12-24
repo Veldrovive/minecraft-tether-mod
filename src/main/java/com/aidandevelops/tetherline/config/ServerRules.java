@@ -11,8 +11,8 @@ import org.jspecify.annotations.Nullable;
 import com.aidandevelops.tetherline.core.TetherRules;
 
 /**
- * What a server decides for everyone on it, stored as {@code config/tetherline-server.json} on the server. The world of
- * a single player has a server too, and goes by the same file.
+ * What a server decides for everyone on it. A dedicated server has them in {@code config/tetherline-server.json}; in a
+ * player's own world, also when it is open to others, they come from that player's settings.
  *
  * @param linkDistance     in blocks
  * @param polesCastLight   whether players may have poles light up their surroundings; it is their own setting if so
