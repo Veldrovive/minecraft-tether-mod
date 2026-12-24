@@ -18,7 +18,8 @@ import com.aidandevelops.tetherline.render.TetherStyle;
 
 /**
  * Takes the same pictures every time it is run on a copy of the same save, so that those of two builds can be compared by a
- * program: every pole there is from all sides, and the spool in every state and size. Nothing moves in them.
+ * program: every pole there is from all sides, and the spool in every state and size. Nothing moves in them, in a closed
+ * room.
  */
 final class StillsSelfTest extends TrailSelfTest {
 	private static final int TICKS_FOR_TERRAIN = 200;
@@ -46,7 +47,11 @@ final class StillsSelfTest extends TrailSelfTest {
 			});
 		});
 		trail.make(script);
-		script.run(() -> TestWorld.command(client, "kill @e[type=!player]"));
+		// Nothing else in the world is in sight, or its water and clouds would be in the pictures.
+		script.run(() -> {
+			trail.fill(-10, -1, -14, 18, 20, 16, "glowstone hollow");
+			TestWorld.command(client, "kill @e[type=!player]");
+		});
 		viewPoles();
 		viewSpool();
 		script.run(client::stop);
@@ -107,7 +112,7 @@ final class StillsSelfTest extends TrailSelfTest {
 				set().remove(id);
 			}
 		});
-		look(20.0, 0.0, 26.0, 0.9, 0.0);
+		look(3.5, 12.5, 3.5, 1.0, -9.0);
 		script.waitTicks(TICKS_FOR_TERRAIN);
 		use(TetherStyle.ROPE);
 		atEveryGuiScale(guiScale -> {
