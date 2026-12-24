@@ -17,9 +17,9 @@ import com.aidandevelops.tetherline.core.TetherSnapshot;
 import com.aidandevelops.tetherline.io.TetherFiles;
 
 /**
- * Started on the save that {@link PlaySelfTest} or {@link MountsSelfTest} left: checks that the same tethers
- * are there again, clears them all with the command and quits. If there is a file of tethers for the save's Nether from before the mod had a server side, also
- * checks that they were moved into the save.
+ * Started on the save that {@link PlaySelfTest}, {@link MountsSelfTest} or {@link MarksSelfTest} left: checks that the
+ * same tethers are there again, clears them all with the command and quits. If there is a file of tethers for the save's
+ * Nether from before the mod had a server side, also checks that they were moved into the save.
  */
 final class PlayVerifySelfTest implements ClientTickEvents.EndTick {
 	private static final int TICKS_FOR_CHUNKS = 200;
@@ -32,7 +32,7 @@ final class PlayVerifySelfTest implements ClientTickEvents.EndTick {
 			String loaded = TetherDump.of(world.tethers());
 			Tetherline.LOGGER.info("Self-test: loaded {} poles, {} links\n{}", world.tethers().poleCount(),
 					world.tethers().linkCount(), loaded);
-			Script.check("poles, links, anchors and distances are those of the first run",
+			Script.check("poles, links, anchors, marks and distances are those of the first run",
 					!loaded.isEmpty() && loaded.equals(readDump(client)));
 		}).waitTicks(TICKS_FOR_CHUNKS).screenshot("play-verify-01-loaded").run(() -> {
 			client.player.connection.sendCommand("tetherline clear all");

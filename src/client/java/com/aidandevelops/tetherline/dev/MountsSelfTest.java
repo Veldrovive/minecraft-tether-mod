@@ -15,9 +15,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.sdl.SDLKeyboard;
 
 import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.TetherlineConfig;
@@ -52,6 +50,7 @@ final class MountsSelfTest implements ClientTickEvents.EndTick {
 	private final LookedAtPole lookedAt;
 	private final TestTrail trail;
 	private final Script script = new Script();
+	private final TestKeyboard keyboard = new TestKeyboard(script);
 	private final Map<String, Integer> poles = new HashMap<>();
 	private int polesBefore;
 
@@ -89,7 +88,7 @@ final class MountsSelfTest implements ClientTickEvents.EndTick {
 	}
 
 	private void placeOnEachMount() {
-		holdShift(true);
+		keyboard.holdShift(true);
 		place("floor", false, 54.5, 2.5, 57.5, 0.0, 2.5, 57, 0, 2, Mount.FLOOR, 0);
 		place("wall", false, 56.8, 4.5, WALL_X, 2.3, 4.5, WALL_X, 36, 4, Mount.WEST, 0);
 		place("ceiling", true, 55.5, 6.5, 57.5, ROOF_Y, 6.5, 57, ROOF_Y * 16, 6, Mount.CEILING, 0);
@@ -100,7 +99,7 @@ final class MountsSelfTest implements ClientTickEvents.EndTick {
 		place("pillar south", false, 50.5, 16.0, 50.5, 1.53, PILLAR_Z + 1, PILLAR_X, 24, PILLAR_Z, Mount.SOUTH, 0);
 		place("pillar west", false, 47.0, 12.5, PILLAR_X, 2.53, 12.5, PILLAR_X, 40, PILLAR_Z, Mount.WEST, 0);
 		place("pillar east", true, 54.0, 12.5, PILLAR_X + 1, 2.53, 12.5, PILLAR_X, 40, PILLAR_Z, Mount.EAST, 0);
-		holdShift(false);
+		keyboard.holdShift(false);
 	}
 
 	/** Stands on the field, looks at a point and presses J, or K for an anchor, while Shift is held. */
@@ -149,7 +148,7 @@ final class MountsSelfTest implements ClientTickEvents.EndTick {
 	}
 
 	private void beRefused() {
-		holdShift(true);
+		keyboard.holdShift(true);
 		// Eight blocks from the wall, above the poles on the way.
 		look(52.0, 1.5, WALL_X, 3.3, 1.5);
 		press(false);
@@ -161,7 +160,7 @@ final class MountsSelfTest implements ClientTickEvents.EndTick {
 		script.run(() -> Script.check("the pole on the wall is looked at", lookedAt.id() == poles.get("wall")));
 		press(false);
 		checkRefused("looking at a pole, which stays", Refusal.TOO_CLOSE.message());
-		holdShift(false);
+		keyboard.holdShift(false);
 		// What only a client that is wrong or lies would ask.
 		request("in the air", new PolePosition(0, 40, 4, Mount.WEST, 0), WALL_X - 2, Refusal.NO_SURFACE);
 		request("inside the wall", new PolePosition(0, 40, 4, Mount.WEST, 5), WALL_X, Refusal.NO_SURFACE);
@@ -198,9 +197,9 @@ final class MountsSelfTest implements ClientTickEvents.EndTick {
 		press(false);
 		script.run(() -> Script.check("J alone removes the pole on the wall",
 				set().poleCount() == polesBefore - 1 && !set().contains(poles.get("wall"))));
-		holdShift(true);
+		keyboard.holdShift(true);
 		place("wall", false, 56.8, 4.5, WALL_X, 2.3, 4.5, WALL_X, 36, 4, Mount.WEST, 0);
-		holdShift(false);
+		keyboard.holdShift(false);
 	}
 
 	private void viewEachMount() {
@@ -256,28 +255,10 @@ final class MountsSelfTest implements ClientTickEvents.EndTick {
 				trail.y() + y, originZ() + z)).waitTicks(TICKS_TO_ARRIVE);
 	}
 
-	/** The game asks SDL whether Shift is down, whose state of the keyboard nothing but a real key or this changes. */
-	private void holdShift(boolean down) {
-		script.run(() -> {
-			SDLKeyboard.SDL_GetKeyboardState().put(InputConstants.KEY_LSHIFT, (byte) (down ? 1 : 0));
-			send(InputConstants.KEY_LSHIFT, 0, down);
-			Script.check("Shift is " + (down ? "held" : "let go"), client.hasShiftDown() == down);
-		}).waitTicks(TICKS_TO_SHOW);
-	}
-
 	/** J, or K for an anchor. */
 	private void press(boolean anchor) {
-		int key = anchor ? InputConstants.KEY_K : InputConstants.KEY_J;
-		int character = anchor ? 'k' : 'j';
-		script.run(() -> {
-			polesBefore = set().poleCount();
-			send(key, character, true);
-		}).waitTicks(1).run(() -> send(key, character, false)).waitTicks(TICKS_TO_SHOW);
-	}
-
-	private void send(int key, int character, boolean down) {
-		client.keyboardHandler.keyPress(client.getWindow().handle(), down ? InputConstants.PRESS : InputConstants.RELEASE,
-				new KeyEvent(key, character, client.hasShiftDown() ? InputConstants.MOD_SHIFT : 0, false));
+		script.run(() -> polesBefore = set().poleCount());
+		keyboard.press(anchor ? InputConstants.KEY_K : InputConstants.KEY_J, anchor ? 'k' : 'j');
 	}
 
 	private double originX() {
