@@ -56,7 +56,12 @@ class ScaleTest {
 		time("make an existing pole an anchor", 1000, 5, i -> set.setAnchor(i * 90 + 45, true));
 		time("connection probe", 1000, 1.0, i ->
 				set.probe(beside(set.position(i * 90), 5, 0), TetherRules.DEFAULT, TestSets.NO_SIGHT));
-		time("remove a pole", 1000, 1.0, i -> set.remove(i * 90 + 20, TetherRules.DEFAULT, TestSets.CLEAR));
+		int[] rays = {0};
+		time("remove a pole", 1000, 1.0, i -> set.remove(i * 90 + 20, TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> {
+			rays[0]++;
+			return true;
+		}));
+		System.out.printf("  rays a removal: %.2f%n", rays[0] / 1000.0);
 
 		time("snapshot", 20, 200, i -> set.snapshot());
 		TetherSnapshot snapshot = set.snapshot();
@@ -78,44 +83,57 @@ class ScaleTest {
 		assertTrue(Files.size(file) / poles < 20);
 	}
 
-	/** The most there is to look at when a pole is placed: 400, 2 blocks apart, each in reach of up to 200. */
+	/** 400 poles, 2 blocks apart, each in reach of up to 200. */
 	@Test
 	void denseCluster() {
-		for (int smallestLoop = 3; smallestLoop <= 5; smallestLoop++) {
-			TetherRules rules = TetherRules.of(16, 4, smallestLoop);
-			TetherSet cluster = cluster(rules);
-			System.out.printf("400 poles 2 apart, smallest loop %d: %d links%n", smallestLoop, cluster.linkCount());
-			timePlacing("smallest loop " + smallestLoop, cluster, rules);
-		}
-		// The links a cluster had before there was a smallest loop, or nearly.
-		TetherSet web = cluster(TetherRules.of(16, 8, 3));
-		timePlacing("in a web of " + web.linkCount() + " links", web, TetherRules.DEFAULT);
-	}
-
-	private static TetherSet cluster(TetherRules rules) {
-		TetherSet cluster = new TetherSet();
-		for (int i = 0; i < 400; i++) {
-			cluster.place(PolePosition.onFloor(i % 20 * 2, 0, i / 20 * 2), i == 0, rules, TestSets.CLEAR);
-		}
-		return cluster;
-	}
-
-	private static void timePlacing(String what, TetherSet cluster, TetherRules rules) {
-		int[] rays = {0, 0};
+		TetherSet cluster = cluster(400, 20, 2);
+		System.out.printf("400 poles 2 apart: %d links%n", cluster.linkCount());
+		int[] rays = {0};
 		SightTest counting = (ax, ay, az, bx, by, bz) -> {
 			rays[0]++;
 			return true;
 		};
-		time("place and remove in the cluster, " + what, 2000, 2.0, i -> {
-			int before = rays[0];
-			PolePosition position = PolePosition.onFloor(i % 19 * 2 + 1, 0, i / 19 % 19 * 2 + 1);
-			int id = ((Placement.Placed) cluster.place(position, false, rules, counting)).id();
-			rays[1] = Math.max(rays[1], rays[0] - before);
-			cluster.remove(id, rules, TestSets.CLEAR);
-		});
-		System.out.printf("  rays a placement: %.2f, at most %d%n", rays[0] / 2000.0, rays[1]);
-		time("place alone in the cluster, " + what, 300, 1.0, i ->
-				cluster.place(PolePosition.onFloor(i % 19 * 2 + 1, 0, i / 19 * 2 + 1), false, rules, TestSets.CLEAR));
+		int[] ids = new int[361];
+		int[] most = {0, 0};
+		for (int round = 0; round < 6; round++) {
+			rays[0] = 0;
+			time("place in the cluster, round " + round, 361, 1.0, i -> {
+				int before = rays[0];
+				ids[i] = place(cluster, i, counting);
+				most[0] = Math.max(most[0], rays[0] - before);
+			});
+			System.out.printf("  rays a placement: %.2f, at most %d%n", rays[0] / 361.0, most[0]);
+			rays[0] = 0;
+			time("remove from the cluster, round " + round, 361, 10.0, i -> {
+				int before = rays[0];
+				cluster.remove(ids[i], TetherRules.DEFAULT, counting);
+				most[1] = Math.max(most[1], rays[0] - before);
+			});
+			System.out.printf("  rays a removal: %.2f, at most %d%n", rays[0] / 361.0, most[1]);
+		}
+		// One at a time, so that the cluster has always the same poles.
+		double[] millis = new double[361];
+		for (int i = 0; i < 361; i++) {
+			long start = System.nanoTime();
+			int id = place(cluster, i, TestSets.CLEAR);
+			millis[i] = (System.nanoTime() - start) / 1e6;
+			cluster.remove(id, TetherRules.DEFAULT, TestSets.CLEAR);
+		}
+		Arrays.sort(millis);
+		System.out.printf("place into just the 400: median %.4f ms, slowest %.4f ms%n", millis[180], millis[360]);
+	}
+
+	private static int place(TetherSet cluster, int i, SightTest sight) {
+		return ((Placement.Placed) cluster.place(PolePosition.onFloor(i % 19 * 2 + 1, 0, i / 19 * 2 + 1), false,
+				TetherRules.DEFAULT, sight)).id();
+	}
+
+	private static TetherSet cluster(int poles, int wide, int apart) {
+		TetherSet cluster = new TetherSet();
+		for (int i = 0; i < poles; i++) {
+			cluster.place(PolePosition.onFloor(i % wide * apart, 0, i / wide * apart), i == 0, TetherRules.DEFAULT, TestSets.CLEAR);
+		}
+		return cluster;
 	}
 
 	/** What it takes to have the distances right after a pole was put into the middle of a trail. */
@@ -146,11 +164,19 @@ class ScaleTest {
 				new TetherSet(spread).relink(0, 0, 0, 1e6, TetherRules.DEFAULT, TestSets.CLEAR));
 		TetherSet packed = new TetherSet();
 		for (int i = 0; i < 5_000; i++) {
-			packed.place(PolePosition.onFloor(i % 71 * 3, 0, i / 71 * 3), false, TetherRules.of(16, 4, 3), TestSets.CLEAR);
+			PolePosition position = PolePosition.onFloor(i % 71 * 3, 0, i / 71 * 3);
+			// As the first rule had it: to the four nearest that are there.
+			packed.add(i, position, false, null, packed.nearestPoles(position.baseX(), position.baseY(), position.baseZ(), 16, 4));
 		}
 		TetherSnapshot web = packed.snapshot();
+		int[] rays = {0};
+		SightTest counting = (ax, ay, az, bx, by, bz) -> {
+			rays[0]++;
+			return true;
+		};
 		time("relink 5,000 poles 3 apart from a web of " + web.linkCount() + " links", 10, 2000, i ->
-				new TetherSet(web).relink(0, 0, 0, 1e6, TetherRules.DEFAULT, TestSets.CLEAR));
+				new TetherSet(web).relink(0, 0, 0, 1e6, TetherRules.DEFAULT, counting));
+		System.out.printf("  rays: %,d%n", rays[0] / 10);
 	}
 
 	private static PolePosition beside(PolePosition pole, int sideways, int sixteenthsUp) {
