@@ -14,13 +14,15 @@ import com.aidandevelops.tetherline.world.BlockSight;
 
 /**
  * Keeps track of which pole the player is connected to, by asking what a pole placed now would link to: a few times a
- * second, only once a second while the player keeps still, and at once when a tether was placed, switched or removed or
- * the settings changed. Does nothing where no pole is near. Tells the renderer and the spool. Game thread only.
+ * second, only once a second when the player has kept still for one, and at once when a tether was placed, switched or
+ * removed or the settings changed. Does nothing where no pole is near. Tells the renderer and the spool. Game thread only.
  */
 public final class PlayerConnection {
 	private static final int TICKS_BETWEEN_CHECKS = 5;
 	/** While nothing has changed that the mod knows of. A wall built meanwhile is noticed that much later. */
 	private static final int TICKS_BETWEEN_CHECKS_AT_REST = 20;
+	/** How many checks in a row find nothing changed before they slow down: blocks may come after the player has. */
+	private static final int CHECKS_BEFORE_REST = 4;
 
 	private final TetherlineConfig config = TetherlineConfig.get();
 	private final TetherWorld world;
@@ -39,6 +41,7 @@ public final class PlayerConnection {
 	private double checkedZ;
 	private float checkedHeight;
 	private boolean settingsChanged;
+	private int checksUnchanged;
 	/** Whether the ribbon needs another look before it believes that a line is hidden, or in sight again. */
 	private boolean sightUndecided;
 	/** What the rule did not use of its sight tests in a check, which the ribbon may: a check never costs more than those. */
@@ -82,8 +85,10 @@ public final class PlayerConnection {
 			return;
 		}
 		ticksSinceCheck++;
-		if (tethers.version() != checkedVersion
-				|| ticksSinceCheck >= (isAsChecked(player, tethers) ? TICKS_BETWEEN_CHECKS_AT_REST : TICKS_BETWEEN_CHECKS)) {
+		boolean asChecked = tethers.version() == checkedVersion && isAsChecked(player, tethers);
+		if (tethers.version() != checkedVersion || ticksSinceCheck >= (asChecked && checksUnchanged >= CHECKS_BEFORE_REST
+				? TICKS_BETWEEN_CHECKS_AT_REST : TICKS_BETWEEN_CHECKS)) {
+			checksUnchanged = asChecked ? checksUnchanged + 1 : 0;
 			check(player, tethers);
 		}
 	}
