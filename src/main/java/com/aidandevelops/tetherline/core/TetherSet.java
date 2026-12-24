@@ -224,7 +224,7 @@ public final class TetherSet {
 	}
 
 	/** Whether of two poles, whose squared distances from a third are given, the first is nearer or its position comes first. */
-	private boolean isBefore(double length, int slot, double otherLength, int other) {
+	boolean isBefore(double length, int slot, double otherLength, int other) {
 		return length < otherLength || length == otherLength && comparePositions(slot, other) < 0;
 	}
 
@@ -240,11 +240,19 @@ public final class TetherSet {
 		return squaredLength(slot, other) <= linkDistance * linkDistance;
 	}
 
-	/** Asks in the same direction whichever comes first here: along the edges of blocks the answers can differ. */
 	boolean isInSight(int slot, int other, SightTest sight) {
-		int from = comparePositions(slot, other) < 0 ? slot : other;
-		int to = from == slot ? other : slot;
-		return sight.clear(headX(from), headY(from), headZ(from), headX(to), headY(to), headZ(to));
+		return isInSight(comparePositions(slot, other), headX(slot), headY(slot), headZ(slot), headX(other), headY(other),
+				headZ(other), sight);
+	}
+
+	/**
+	 * Asks in the same direction whichever comes first here: along the edges of blocks the answers can differ.
+	 *
+	 * @param order how the positions of the two compare
+	 */
+	private static boolean isInSight(int order, double ax, double ay, double az, double bx, double by, double bz,
+			SightTest sight) {
+		return order < 0 ? sight.clear(ax, ay, az, bx, by, bz) : sight.clear(bx, by, bz, ax, ay, az);
 	}
 
 	private double headX(int slot) {
@@ -687,7 +695,7 @@ public final class TetherSet {
 				continue;
 			}
 			tests++;
-			if (inSight(position, candidate, sight)) {
+			if (isInSight(position, candidate, sight)) {
 				seen = candidate;
 				seenLength = length;
 			} else if (nearest == NO_POLE) {
@@ -787,13 +795,11 @@ public final class TetherSet {
 		return dx * dx + dy * dy + dz * dz;
 	}
 
-	/** In the same direction as {@link #isInSight}. */
-	private boolean inSight(PolePosition position, int slot, SightTest sight) {
-		if (PolePosition.compare(position.blockX(), position.ySixteenths(), position.blockZ(), position.packedMount(),
-				x[slot], y[slot], z[slot], mount[slot]) < 0) {
-			return sight.clear(position.headX(), position.headY(), position.headZ(), headX(slot), headY(slot), headZ(slot));
-		}
-		return sight.clear(headX(slot), headY(slot), headZ(slot), position.headX(), position.headY(), position.headZ());
+	private boolean isInSight(PolePosition position, int slot, SightTest sight) {
+		int order = PolePosition.compare(position.blockX(), position.ySixteenths(), position.blockZ(), position.packedMount(),
+				x[slot], y[slot], z[slot], mount[slot]);
+		return isInSight(order, position.headX(), position.headY(), position.headZ(), headX(slot), headY(slot), headZ(slot),
+				sight);
 	}
 
 	private double lengthOfSlots(int a, int b) {
