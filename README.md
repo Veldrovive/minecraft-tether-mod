@@ -45,21 +45,22 @@ does not ask for confirmation.
 
 The keys are in the "Tetherline" category of the Controls screen; the click is whatever the game's own attack key is.
 
-**Poles and links.** A pole links to others within the link distance (16 blocks) that it has a clear line to. A line
-never passes through a block. A pole cannot be placed within a block of another. If you are connected to a pole when
-you place one, the new pole links to it. A pole stands on the ground under you, up to 4 blocks down if you are in the
-air.
+**Poles and links.** A line never passes through a block. A pole cannot be placed within a block of another. If you
+are connected to a pole when you place one, the new pole links to it. A pole stands on the ground under you, up to 4
+blocks down if you are in the air.
 
-Which of the possible links exist is chosen anew around every pole that is placed or removed, among up to 48 poles
-within twice the link distance: the shortest first, leaving out
+Two poles are linked when they are within the link distance (16 blocks), have a clear line to each other, and no third
+pole is between them: one that both have a clear line to and that is nearer to each of them than they are to each
+other. So poles in a row form a line, there are no triangles, a pole placed between two linked poles takes their link
+over, and whatever can be connected is. Only the links around a pole change when it is placed or removed.
 
-- those that would close a loop of fewer than 5 poles (the smallest loop), so that poles near each other form a line,
-  and one placed between two linked poles takes their link over;
-- those from a pole that already has 4 shorter ones (the links per pole), unless they join what is not connected.
+The spool tests the 8 nearest poles for a clear line. While it shows a connection, a pole placed now links. When it
+shows none, a pole can still link if more than 8 poles are in range and the first one in sight comes after those 8. A
+new pole links to 48 others at most.
 
-A removed pole's neighbours link to each other where they can. Links elsewhere stay as they are, also after a change of these
-settings; `/tetherline relink <radius>` chooses them anew, up to 256 blocks around you and as far as the chunks are
-loaded.
+A change of the link distance leaves the links that stand as they are, also those that are now too long;
+`/tetherline relink <radius>` decides anew about the links of all poles within so many blocks of you (up to 256), as
+far as the chunks are loaded. A linked pair counts as having a clear line, so a wall built through a line does not cut it.
 
 **On walls and ceilings.** With Shift held, `J` and `K` place a pole on the side of the block under the crosshair, as
 far as you can reach blocks, and never remove or switch one. The pole stands straight out from that side, in the
@@ -117,16 +118,13 @@ a few seconds to follow.
 
 ## Settings
 
-The settings screen opens from Mod Menu. A change takes effect on saving, without a restart; the link distance,
-the links per pole and the smallest loop count for links chosen from then on. In your own world they are the rules
-for everyone in it, also when it is open to LAN. On someone else's server with the mod they are the server's rules: greyed out, showing its values,
+The settings screen opens from Mod Menu. A change takes effect on saving, without a restart; the link distance
+counts for poles placed from then on. In your own world it is the rule for everyone in it, also when it is open to LAN. On someone else's server with the mod it is the server's: greyed out, showing its value,
 and so is "Poles cast light" where the server does not allow it.
 
 | Tab | Setting | Default | Range |
 | --- | --- | --- | --- |
 | Tethers | Link distance | 16 blocks | 8 to 48 |
-| Tethers | Links per pole | 4 | 1 to 8 |
-| Tethers | Smallest loop | 5 poles | 3 (every loop) to 8 |
 | Tethers | Draw distance | 256 blocks | 64 to 512 |
 | Tethers | Click a pole to remove it | on | |
 | Look | Style | Glow | Glow, Rope, Chain |
@@ -184,13 +182,11 @@ need nothing: whoever has the mod sees and changes the shared tethers, and whoev
 integrated server of a single-player world works the same way, except that its rules are the player's own settings.
 
 At its start the server logs its rules and how many tethers each dimension has. A dedicated server has its
-rules in `config/tetherline-server.json`, written with the defaults at the first start:
+rules in `config/tetherline-server.json`, written with the defaults at the first start. What it holds beside these keys is ignored:
 
 | Key | Default | Range | What it does |
 | --- | --- | --- | --- |
 | `linkDistance` | 16 | 8 to 48 | How far apart, in blocks, two poles can be and still link |
-| `linksPerPole` | 4 | 1 to 8 | How many links a pole has before it gets longer ones only to join what is not connected |
-| `smallestLoop` | 5 | 3 to 8 | No link closes a loop of fewer poles; 3 allows every loop |
 | `polesCastLight` | true | | Whether clients may show light from the poles |
 | `tethersPerPlayer` | 0 | 0 or more | How many a player can have over all dimensions; 0 is no limit |
 | `whoMayRemove` | `anyone` | or `placer_and_operators` | Who may remove a pole, switch it between tether and anchor, or mark it |
@@ -288,9 +284,9 @@ and on top of no other widget. It logs a `Self-test: PASS` or `FAIL` line for ev
 poles on them with Shift held, through the game's own handler for key events. It checks where each came to stand,
 which of them link, what is refused, by the client and by the server, and that `J` alone removes one from a wall. It
 saves `screenshots/mounts-<view>-<style>.png` close up in every style. It too needs a save without tethers.
-`links` places poles with `J` in the arrangements that decide whether the links look right: a cluster, rings, two trails
-side by side, a pole in the middle of a link, one removed from a trail. It checks the links of each, also after
-`/tetherline relink`, and saves `screenshots/links-*.png` from above. It needs a save without tethers and no
+`links` places poles with `J` in the arrangements that decide whether the links look right: a cluster, a straight
+run, two trails side by side, a grid, a pole in the middle of a link, one removed from a trail. It checks the links of
+each and what `/tetherline relink` does, and saves `screenshots/links-*.png` from above. It needs a save without tethers and no
 `config/tetherline.json`.
 `marks` lays the trail once more, places a tether and an anchor on the floor and on a wall, and marks them with the
 menu, by real mouse events, and with Shift and `U`. It saves `screenshots/marks-menu*.png` and
