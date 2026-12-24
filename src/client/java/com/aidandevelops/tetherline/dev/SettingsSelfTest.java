@@ -9,8 +9,12 @@ import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_SHOW;
 import java.util.Locale;
 import java.util.function.Consumer;
 
+import dev.isxander.yacl3.api.Option;
+import dev.isxander.yacl3.gui.YACLScreen;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 
 import com.aidandevelops.tetherline.Tetherline;
@@ -20,13 +24,18 @@ import com.aidandevelops.tetherline.TetherlineConfig.Corner;
 import com.aidandevelops.tetherline.client.PlayerConnection;
 import com.aidandevelops.tetherline.client.TetherActions;
 import com.aidandevelops.tetherline.client.TetherWorld;
+import com.aidandevelops.tetherline.compat.YaclConfigScreen;
+import com.aidandevelops.tetherline.config.ServerRules;
+import com.aidandevelops.tetherline.config.ServerRules.RemovePermission;
 import com.aidandevelops.tetherline.core.ConnectionProbe;
+import com.aidandevelops.tetherline.network.TetherPayloads;
 import com.aidandevelops.tetherline.render.TetherRenderer;
 import com.aidandevelops.tetherline.render.TetherStyle;
 
 /**
  * Lays a trail, then changes one setting after another the way the settings screen does, takes a screenshot of what each
- * does to the same view, by night for the light, and quits. Expects the default settings at the start and leaves others.
+ * does to the same view, by night for the light, and quits. Changes the server's rules as well, through their file.
+ * Expects the default settings and rules at the start and leaves other settings.
  */
 final class SettingsSelfTest implements ClientTickEvents.EndTick {
 	/** Beside the last link, in blocks: close enough to be connected. */
@@ -44,6 +53,7 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 	private final PlayerConnection connection;
 	private final TestTrail trail;
 	private final Script script = new Script();
+	private int linksBefore;
 
 	SettingsSelfTest(TetherRenderer renderer, TetherWorld world, TetherActions actions, PlayerConnection connection) {
 		this.renderer = renderer;
@@ -53,10 +63,11 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 		trail = new TestTrail(world, actions);
 
 		trail.lay(script);
-		script.run(() -> world.tethers().setAnchor(trail.id(LAST), true));
+		script.run(() -> ClientPlayNetworking.send(new TetherPayloads.SwitchAnchor(trail.id(LAST))));
 		changeLook();
 		changeSpool();
 		changeRules();
+		lockSettings();
 		changeDrawDistance();
 		changeLight();
 		script.run(client::stop);
@@ -139,25 +150,63 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 	private void changeRules() {
 		trail.standPastLast(script, 20);
 		script.run(() -> check("20 blocks are out of reach", ConnectionProbe.State.NONE));
-		change("links up to 32 blocks long, one to a pole", settings -> {
-			settings.linkDistance = 32;
-			settings.linksPerPole = 1;
-		});
+		change("links up to 48 blocks long, by the player's own settings", settings -> settings.linkDistance = 48);
+		script.run(() -> check("that changes nothing: it is up to the server", ConnectionProbe.State.NONE));
+		changeRules("links up to 32 blocks long, one to a pole",
+				new ServerRules(32, 1, true, 0, RemovePermission.ANYONE));
 		script.run(() -> {
 			check("now they are not", ConnectionProbe.State.CONNECTED);
 			Script.check("the spool goes by the new distance",
 					Math.abs(connection.spool().lineLeft() - (1.0 - 20.0 / 32.0)) < 0.01);
-			int links = world.tethers().linkCount();
+			linksBefore = world.tethers().linkCount();
 			actions.placeOrRemoveTether(client.player);
+		}).waitTicks(TICKS_TO_SHOW).run(() -> {
 			Script.check("a new pole makes one link", world.tethers().poleCount() == POLE_COUNT + 1
-					&& world.tethers().linkCount() == links + 1);
+					&& world.tethers().linkCount() == linksBefore + 1);
 			trail.removePoleAtFeet();
-		});
+		}).waitTicks(TICKS_TO_SHOW);
+		changeRules("no more poles for this player",
+				new ServerRules(32, 1, true, POLE_COUNT, RemovePermission.ANYONE));
+		script.run(() -> actions.placeOrRemoveTether(client.player)).waitTicks(TICKS_TO_SHOW).run(() -> {
+			Script.check("another pole is refused", world.tethers().poleCount() == POLE_COUNT);
+			Script.check("and the player is told why", TestWorld.messageAboveHotbar(client)
+					.equals("You have as many tethers as this server allows"));
+		}).screenshot("settings-13-too-many");
+	}
+
+	/** What the server decides is shown as it is and cannot be changed, and the rest can. */
+	private void lockSettings() {
+		changeRules("no light either", new ServerRules(32, 1, false, 0, RemovePermission.ANYONE));
+		script.run(() -> client.gui.setScreen(YaclConfigScreen.create(null))).waitTicks(TICKS_TO_ARRIVE).run(() -> {
+			checkOption("link_distance", 32, false);
+			checkOption("links_per_pole", 1, false);
+			checkOption("poles_cast_light", false, false);
+			checkOption("draw_distance", config.drawDistance, true);
+		}).screenshot("settings-13-locked").run(() -> client.gui.screen().onClose()).waitTicks(TICKS_FOR_LIGHT)
+				.run(() -> checkLit("where the server does not allow light no pole is lit", 0));
+		changeRules("the default rules", new ServerRules(16, 4, true, 0, RemovePermission.ANYONE));
+	}
+
+	private void checkOption(String name, Object value, boolean available) {
+		Component label = Component.translatable("tetherline.config." + name);
+		Option<?> option = ((YACLScreen) client.gui.screen()).config.categories().stream()
+				.flatMap(category -> category.groups().stream()).flatMap(group -> group.options().stream())
+				.filter(candidate -> candidate.name().equals(label)).findFirst().orElseThrow();
+		Script.check("the setting " + name + " shows " + value + (available ? " and can" : " and cannot") + " be changed",
+				option.pendingValue().equals(value) && option.available() == available);
+	}
+
+	private void changeRules(String what, ServerRules rules) {
+		script.run(() -> {
+			TestWorld.setRules(client, rules);
+			Tetherline.LOGGER.info("Self-test: applied: {}", what);
+		}).waitTicks(TICKS_TO_SHOW).run(() -> Script.check("the client knows the rules: " + what,
+				rules.equals(world.serverRules())));
 	}
 
 	private void changeDrawDistance() {
 		script.run(() -> {
-			TestWorld.command(client, "gamemode spectator @a");
+			TestWorld.command(client, "gamemode spectator @s");
 			TestWorld.lookFrom(client, trail.x(LAST), trail.y() + HIGH_ABOVE, trail.z(LAST), trail.x(0), trail.y(),
 					trail.z(0));
 		}).waitTicks(TICKS_TO_ARRIVE).run(() -> Script.check("from high above the trail is drawn",
@@ -168,7 +217,7 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 		change("the default draw distance", settings -> settings.drawDistance = new TetherlineConfig().drawDistance);
 		script.run(() -> {
 			Script.check("and now it is again", renderer.stats().meshedCells() > 0);
-			TestWorld.command(client, "gamemode creative @a");
+			TestWorld.command(client, "gamemode creative @s");
 		});
 	}
 

@@ -75,13 +75,16 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 		script.run(() -> {
 			log("trail laid");
 			actions.placeOrRemoveTether(client.player);
+		}).waitTicks(TICKS_TO_SHOW).run(() -> {
 			Script.check("a second pole in the same place is refused", set().poleCount() == TestTrail.POLE_COUNT);
-		}).waitTicks(TICKS_TO_SHOW).screenshot("play-01-refused").run(() -> {
-			TestWorld.command(client, "gamemode spectator @a");
+			Script.check("and the player is told why",
+					TestWorld.messageAboveHotbar(client).equals("There is already a tether here"));
+		}).screenshot("play-01-refused").run(() -> {
+			TestWorld.command(client, "gamemode spectator @s");
 			TestWorld.lookFrom(client, trail.x(LAST) + 8.0, trail.y() + 9.0, trail.z(LAST) + 6.0,
 					trail.x(LAST - 2), trail.y(), trail.z(LAST - 2));
 		}).waitTicks(TICKS_TO_ARRIVE).screenshot("play-02-trail-from-above")
-				.run(() -> TestWorld.command(client, "gamemode creative @a"));
+				.run(() -> TestWorld.command(client, "gamemode creative @s"));
 	}
 
 	private void walkAway() {
@@ -134,6 +137,8 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 		script.run(() -> {
 			remember();
 			actions.placeOrRemoveTether(client.player);
+			Script.check("nothing changes before the server has answered", set().poleCount() == polesBefore);
+		}).waitTicks(TICKS_TO_SHOW).run(() -> {
 			log("placed behind the wall");
 			Script.check("a pole placed behind the wall links to nothing",
 					set().poleCount() == polesBefore + 1 && set().linkCount() == linksBefore);
@@ -147,13 +152,12 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 		script.run(() -> {
 			remember();
 			actions.placeOrSwitchAnchor(client.player);
+		}).waitTicks(TICKS_TO_SHOW).run(() -> {
 			log("last pole made an anchor");
 			Script.check("looking at a pole switches it instead of placing one", set().poleCount() == polesBefore);
 			Script.check("it is an anchor", set().isAnchor(trail.id(LAST)) && set().distance(trail.id(LAST)) == 0.0);
-		}).waitTicks(TICKS_TO_SHOW).screenshot("play-11-switched-to-anchor").run(() -> {
-			actions.placeOrSwitchAnchor(client.player);
-			Script.check("it is a pole again", !set().isAnchor(trail.id(LAST)));
-		}).waitFor("distances are recomputed", () -> !set().distancesStale()).run(() -> {
+		}).screenshot("play-11-switched-to-anchor").run(() -> actions.placeOrSwitchAnchor(client.player))
+				.waitFor("it is a pole again", () -> !set().isAnchor(trail.id(LAST))).waitFor("distances are recomputed", () -> !set().distancesStale()).run(() -> {
 			log("switched back");
 			Script.check("distances are what they were", TetherDump.of(set()).equals(dumpBefore));
 		});
@@ -164,8 +168,8 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 				trail.x(LAST - 2), trail.y() + 0.5, trail.z(LAST - 2))).waitTicks(TICKS_TO_ARRIVE).run(() -> {
 			remember();
 			actions.placeOrRemoveTether(client.player);
+		}).waitFor("the pole looked at is gone", () -> !set().contains(trail.id(LAST - 2))).run(() -> {
 			log("removed the pole looked at");
-			Script.check("the pole looked at is gone", !set().contains(trail.id(LAST - 2)));
 			Script.check("only that one, with its links",
 					set().poleCount() == polesBefore - 1 && set().linkCount() < linksBefore);
 		}).waitFor("distances are recomputed after the removal", () -> !set().distancesStale()).run(() -> {
@@ -182,13 +186,13 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 		trail.standPastLast(script, 20);
 		script.run(() -> {
 			actions.placeOrRemoveTether(client.player);
+		}).waitTicks(TICKS_TO_SHOW).run(() -> {
 			remember();
 			client.player.connection.sendCommand("tetherline clear 3");
-			Script.check("the command first asks for confirmation", set().poleCount() == polesBefore);
-			client.player.connection.sendCommand("tetherline clear 3");
-			Script.check("and then removes what is in the radius", set().poleCount() == polesBefore - 1);
+		}).waitTicks(TICKS_TO_SHOW).run(() -> {
+			Script.check("the command removes what is in the radius", set().poleCount() == polesBefore - 1);
 			log("used the command");
-		}).waitTicks(TICKS_TO_SHOW).screenshot("play-13-command");
+		}).screenshot("play-13-command");
 	}
 
 	private void changeDimension() {
@@ -199,11 +203,13 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 				.run(() -> log("back in the overworld"));
 	}
 
-	/** Changes something and quits in the same tick, so that only the save on leaving can have kept it. */
+	/** Quits as soon as a change is there, so that only the save on leaving can have kept it. */
 	private void leaveUnsaved() {
 		script.run(() -> {
+			remember();
 			actions.placeOrSwitchAnchor(client.player);
-			log("placed a last anchor, quitting");
+		}).waitFor("a last anchor stands", () -> set().poleCount() == polesBefore + 1).run(() -> {
+			log("quitting");
 			try {
 				Files.writeString(client.gameDirectory.toPath().resolve(TetherDump.FILE), TetherDump.of(set()));
 			} catch (IOException e) {

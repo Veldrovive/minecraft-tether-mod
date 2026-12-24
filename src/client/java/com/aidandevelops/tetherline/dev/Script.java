@@ -30,7 +30,11 @@ final class Script {
 
 	/** Goes on when the condition holds, or as a failure when it does not within a minute. */
 	Script waitFor(String what, BooleanSupplier condition) {
-		return waitUntil(WAIT_LIMIT_TICKS, condition).run(() -> check(what, condition.getAsBoolean()));
+		return waitFor(what, WAIT_LIMIT_TICKS, condition);
+	}
+
+	Script waitFor(String what, int limitTicks, BooleanSupplier condition) {
+		return waitUntil(limitTicks, condition).run(() -> check(what, condition.getAsBoolean()));
 	}
 
 	private Script waitUntil(int limit, BooleanSupplier condition) {

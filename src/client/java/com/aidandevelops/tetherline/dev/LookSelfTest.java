@@ -117,7 +117,7 @@ final class LookSelfTest implements ClientTickEvents.EndTick {
 	}
 
 	private void viewCloseUp() {
-		script.run(() -> TestWorld.command(client, "gamemode spectator @a"));
+		script.run(() -> TestWorld.command(client, "gamemode spectator @s"));
 		view(9.0 + 0.6, 1.2, 3.0 + 2.2, 9.0, 0.6, 3.0);
 		inEveryStyle("pole");
 		view(-1.0, 1.3, 2.0, 0.2, 0.75, 0.0);
@@ -138,13 +138,13 @@ final class LookSelfTest implements ClientTickEvents.EndTick {
 	private void viewLineToPlayer() {
 		script.run(() -> {
 			client.gui.hud.toggle();
-			TestWorld.command(client, "gamemode creative @a");
+			TestWorld.command(client, "gamemode creative @s");
 		});
 		trail.standPastLast(script, 4);
 		inEveryStyle("player");
 		script.run(() -> {
 			client.gui.hud.toggle();
-			TestWorld.command(client, "gamemode spectator @a");
+			TestWorld.command(client, "gamemode spectator @s");
 		});
 	}
 
@@ -186,6 +186,7 @@ final class LookSelfTest implements ClientTickEvents.EndTick {
 				trail.x(0) + targetX, trail.y() + targetY, trail.z(0) + targetZ)).waitTicks(TICKS_TO_ARRIVE);
 	}
 
+	/** Only into this client's copy of the server's set, which will do for looking at. */
 	private void addRow() {
 		for (int bottom : new int[] {-1, 0}) {
 			trail.fill(STRIP_MIN_X, bottom, ROW_Z - STRIP_HALF_WIDTH, STRIP_MAX_X, bottom == 0 ? STRIP_CLEARANCE : bottom,

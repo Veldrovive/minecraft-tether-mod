@@ -115,11 +115,11 @@ final class InteractionSteps {
 	private void click() {
 		placeAndLook();
 		script.run(() -> press(client.options.keyAttack)).waitTicks(1).run(() -> {
-			Script.check("a click removes the pole looked at", !set().contains(pole));
-			Script.check("without swinging the arm", !client.player.isSwinging());
+			Script.check("a click on a pole does not swing the arm", !client.player.isSwinging());
 			// Without the mouse the game does not mine while the button is held, and the next check proves less.
 			Tetherline.LOGGER.info("Self-test: the game has the mouse: {}", client.mouseHandler.isMouseGrabbed());
 		}).waitTicks(TICKS_TO_SHOW).run(() -> {
+			Script.check("but removes it", !set().contains(pole));
 			checkBlockBehind("the block behind stands, though the button is still down", true);
 			Script.check("and is not being mined", !client.gameMode.isDestroying());
 			release(client.options.keyAttack);
@@ -207,8 +207,8 @@ final class InteractionSteps {
 		placeAndLook();
 		script.run(() -> {
 			setBlock(-1, 0, "air");
-			TestWorld.command(client, "gamemode survival @a");
-			TestWorld.command(client, "give @a stone 5");
+			TestWorld.command(client, "gamemode survival @s");
+			TestWorld.command(client, "give @s stone 5");
 			polesBefore = set().poleCount();
 		}).waitTicks(TICKS_TO_SHOW);
 		lookAtInventoryButton();
@@ -223,10 +223,10 @@ final class InteractionSteps {
 			Script.check("where a pole stands it places none, pressed with the Enter key",
 					set().poleCount() == polesBefore + 1);
 			Script.check("and closes the inventory all the same", client.gui.screen() == null);
-		}).screenshot("play-41-refused-from-inventory").run(() -> set().remove(poleAtFeet()));
+		}).screenshot("play-41-refused-from-inventory").run(() -> trail.remove(trail.poleAtFeet()));
 		clickWithItemInHand();
 		script.run(() -> {
-			set().remove(poleAtFeet());
+			trail.remove(trail.poleAtFeet());
 			config.spoolCorner = TetherlineConfig.Corner.BOTTOM_LEFT;
 			config.save();
 		});
@@ -237,14 +237,14 @@ final class InteractionSteps {
 					client.gui.screen().onClose();
 					config.spoolCorner = TetherlineConfig.Corner.BOTTOM_RIGHT;
 					config.save();
-					TestWorld.command(client, "gamemode creative @a");
+					TestWorld.command(client, "gamemode creative @s");
 				}).waitTicks(TICKS_TO_ARRIVE);
 		openInventory(CreativeModeInventoryScreen.class);
 		script.run(() -> checkButtonPlace("creative")).screenshot("play-43-creative").run(() -> {
 			Script.check("the Tab key comes to the button, creative", focusWithTab());
 		}).waitTicks(TICKS_TO_SHOW).screenshot("play-44-creative-highlighted").run(() -> clickOn(button()))
 				.waitTicks(TICKS_TO_SHOW).run(() -> checkAnchorPlaced("a click in creative")).run(() -> {
-					set().remove(poleAtFeet());
+					trail.remove(trail.poleAtFeet());
 					config.showInventoryButton = false;
 					config.save();
 				});
@@ -302,7 +302,7 @@ final class InteractionSteps {
 
 	private void checkAnchorPlaced(String by) {
 		Script.check(by + " on the button places an anchor",
-				set().poleCount() == polesBefore + 1 && set().isAnchor(poleAtFeet()));
+				set().poleCount() == polesBefore + 1 && set().isAnchor(trail.poleAtFeet()));
 		Script.check("and closes the inventory", client.gui.screen() == null);
 	}
 
@@ -316,7 +316,7 @@ final class InteractionSteps {
 		}).waitTicks(TICKS_TO_SHOW).run(() -> {
 			release(ownKey("place_tether"));
 			Script.check("J places a pole", set().poleCount() == polesBefore + 1);
-			pole = poleAtFeet();
+			pole = trail.poleAtFeet();
 		});
 		lookAtPole();
 		script.run(() -> Script.check("the pole is looked at", lookedAt.id() == pole));
@@ -333,7 +333,7 @@ final class InteractionSteps {
 	}
 
 	private void removePole() {
-		script.run(() -> set().remove(pole));
+		script.run(() -> trail.remove(pole));
 	}
 
 	private void openInventory(Class<? extends Screen> expected) {
@@ -462,10 +462,6 @@ final class InteractionSteps {
 
 	private double poleX() {
 		return trail.x(LAST) + POLE_AT;
-	}
-
-	private int poleAtFeet() {
-		return set().nearestPoles(client.player.getX(), client.player.getY(), client.player.getZ(), 1.0, 1).getInt(0);
 	}
 
 	private TetherSet set() {

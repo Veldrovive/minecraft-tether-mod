@@ -1,11 +1,13 @@
 package com.aidandevelops.tetherline.dev;
 
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
 
 import com.aidandevelops.tetherline.client.TetherActions;
 import com.aidandevelops.tetherline.client.TetherWorld;
 import com.aidandevelops.tetherline.core.TetherSet;
+import com.aidandevelops.tetherline.network.TetherPayloads;
 
 /**
  * A level field made in a throwaway save, with a trail of poles that the player lays on it through the code the keys
@@ -14,7 +16,7 @@ import com.aidandevelops.tetherline.core.TetherSet;
 final class TestTrail {
 	/** For a teleport to reach the client, the player to settle and the next connection check. */
 	static final int TICKS_TO_ARRIVE = 25;
-	/** For an action to show: a check, a mesh, a recomputation. */
+	/** For an action to show: an answer from the server, a check, a mesh, a recomputation. */
 	static final int TICKS_TO_SHOW = 10;
 	/** After entering a dimension. */
 	static final int TICKS_FOR_CHUNKS = 300;
@@ -54,7 +56,7 @@ final class TestTrail {
 	void lay(Script script) {
 		script.run(() -> {
 			TestWorld.fixConditions(client);
-			TestWorld.command(client, "gamemode creative @a");
+			TestWorld.command(client, "gamemode creative @s");
 		}).waitTicks(TICKS_FOR_CHUNKS).run(this::levelField).waitTicks(TICKS_TO_ARRIVE);
 		for (int i = 0; i < POLE_COUNT; i++) {
 			int pole = i;
@@ -67,10 +69,10 @@ final class TestTrail {
 				} else {
 					actions.placeOrRemoveTether(client.player);
 				}
-				ids[pole] = world.tethers().nearestPoles(x(pole), y(), z(pole), 1.0, 1).getInt(0);
-			});
+			}).waitTicks(TICKS_TO_SHOW)
+					.run(() -> ids[pole] = world.tethers().nearestPoles(x(pole), y(), z(pole), 1.0, 1).getInt(0));
 		}
-		script.waitTicks(TICKS_TO_SHOW).run(() -> {
+		script.run(() -> {
 			TetherSet set = world.tethers();
 			Script.check("a pole for every placement", set.poleCount() == POLE_COUNT);
 			Script.check("the trail is linked", set.linkCount() == LAST);
@@ -92,8 +94,21 @@ final class TestTrail {
 
 	/** Whatever the player looks at. */
 	void removePoleAtFeet() {
-		TetherSet set = world.tethers();
-		set.remove(set.nearestPoles(client.player.getX(), client.player.getY(), client.player.getZ(), 1.0, 1).getInt(0));
+		remove(poleAtFeet());
+	}
+
+	int poleAtFeet() {
+		return world.tethers().nearestPoles(client.player.getX(), client.player.getY(), client.player.getZ(), 1.0, 1)
+				.getInt(0);
+	}
+
+	/** Without looking at the pole. Where the server keeps the tethers it is gone a moment later. */
+	void remove(int pole) {
+		if (world.keptByServer()) {
+			ClientPlayNetworking.send(new TetherPayloads.Remove(pole));
+		} else {
+			world.tethers().remove(pole);
+		}
 	}
 
 	/** Goes some blocks past the last pole and looks back at it. */
@@ -125,11 +140,11 @@ final class TestTrail {
 
 	/** Goes to the Nether, waits for its tethers, and comes back to where the wall can be. */
 	void visitNether(Script script, Runnable inNether) {
-		script.run(() -> TestWorld.command(client, "execute in minecraft:the_nether run tp @a 0.5 100 0.5"))
+		script.run(() -> TestWorld.command(client, "execute in minecraft:the_nether run tp @s 0.5 100 0.5"))
 				.waitFor("the nether has its own, empty set", () -> client.level.dimension() == Level.NETHER
 						&& world.tethers() != null && world.tethers().poleCount() == 0)
 				.waitTicks(TICKS_TO_SHOW).run(inNether)
-				.run(() -> TestWorld.command(client, "execute in minecraft:overworld run tp @a %.2f %.2f %.2f"
+				.run(() -> TestWorld.command(client, "execute in minecraft:overworld run tp @s %.2f %.2f %.2f"
 						.formatted(x(LAST) + BEHIND_WALL, y(), z(LAST))));
 	}
 
