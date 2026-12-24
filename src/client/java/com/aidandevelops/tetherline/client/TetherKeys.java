@@ -70,6 +70,18 @@ public final class TetherKeys {
 		return nameOf(mark);
 	}
 
+	InputConstants.Key tetherKey() {
+		return KeyMappingHelper.getBoundKeyOf(placeTether);
+	}
+
+	InputConstants.Key anchorKey() {
+		return KeyMappingHelper.getBoundKeyOf(placeAnchor);
+	}
+
+	InputConstants.Key markKey() {
+		return KeyMappingHelper.getBoundKeyOf(mark);
+	}
+
 	public void tick(Minecraft client) {
 		if (client.player == null) {
 			return;

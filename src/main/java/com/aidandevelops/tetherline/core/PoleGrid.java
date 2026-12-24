@@ -1,9 +1,11 @@
 package com.aidandevelops.tetherline.core;
 
 import java.util.function.LongConsumer;
+import java.util.function.LongPredicate;
 
 import it.unimi.dsi.fastutil.ints.IntArrays;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongIterator;
 
 /**
  * Which pole slots are in which {@link TetherCell}. Each cell is a linked list threaded through one array, so a pole
@@ -48,6 +50,21 @@ final class PoleGrid {
 
 	int next(int slot) {
 		return nextInCell[slot];
+	}
+
+	/** How many cells hold a pole. */
+	int cells() {
+		return firstInCell.size();
+	}
+
+	/** Whether a cell that holds a pole is like this. */
+	boolean anyCell(LongPredicate condition) {
+		for (LongIterator cells = firstInCell.keySet().iterator(); cells.hasNext(); ) {
+			if (condition.test(cells.nextLong())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	void forEachCell(LongConsumer action) {

@@ -38,7 +38,10 @@ class LookedAtPoleTest {
 	}
 
 	private int find(HitResult target, HitResult wall) {
-		return LookedAtPole.find(set, EYE, AHEAD, target, wall);
+		int candidate = PolePicker.pick(set, EYE.x, EYE.y, EYE.z, AHEAD.x, AHEAD.y, AHEAD.z, 6);
+		double distance = PolePicker.distance(set, candidate, EYE.x, EYE.y, EYE.z, AHEAD.x, AHEAD.y, AHEAD.z);
+		return LookedAtPole.isBefore(distance, EYE, LookedAtPole.entityOf(target))
+				&& LookedAtPole.isBefore(distance, EYE, wall) ? candidate : TetherSet.NO_POLE;
 	}
 
 	@Test

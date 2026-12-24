@@ -12,6 +12,7 @@ import it.unimi.dsi.fastutil.doubles.DoubleArrays;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrays;
 import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.ints.IntLists;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import org.jspecify.annotations.Nullable;
 
@@ -724,6 +725,9 @@ public final class TetherSet {
 	 */
 	public IntList nearestPoles(double px, double py, double pz, double radius, int limit) {
 		findNear(px, py, pz, radius);
+		if (near.isEmpty()) {
+			return IntLists.EMPTY_LIST;
+		}
 		IntArrayList found = new IntArrayList();
 		while (!near.isEmpty() && found.size() < limit) {
 			found.add(ids[SlotQueue.slot(near.pop())]);
@@ -872,6 +876,31 @@ public final class TetherSet {
 
 	public boolean hasPoles(long cell) {
 		return grid.first(cell) != PoleGrid.END;
+	}
+
+	/** How many cells hold a pole. */
+	public int cellCount() {
+		return grid.cells();
+	}
+
+	/** Whether a pole is in a cell or one of those around it, up to so many cells away in every direction. */
+	public boolean hasPolesAround(long cell, int cells) {
+		int side = 2 * cells + 1;
+		if (cellCount() < side * side * side) {
+			return grid.anyCell(other -> Math.abs(TetherCell.x(other) - TetherCell.x(cell)) <= cells
+					&& Math.abs(TetherCell.y(other) - TetherCell.y(cell)) <= cells
+					&& Math.abs(TetherCell.z(other) - TetherCell.z(cell)) <= cells);
+		}
+		for (int x = -cells; x <= cells; x++) {
+			for (int y = -cells; y <= cells; y++) {
+				for (int z = -cells; z <= cells; z++) {
+					if (hasPoles(TetherCell.key(TetherCell.x(cell) + x, TetherCell.y(cell) + y, TetherCell.z(cell) + z))) {
+						return true;
+					}
+				}
+			}
+		}
+		return false;
 	}
 
 	/** Visits every cell that holds a pole. */

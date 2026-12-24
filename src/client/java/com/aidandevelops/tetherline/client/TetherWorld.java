@@ -11,6 +11,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.Tetherline;
@@ -61,6 +62,7 @@ public final class TetherWorld {
 	private final TetherRenderer renderer;
 	private final ExecutorService worker = Executors.newSingleThreadExecutor(
 			Thread.ofPlatform().name("Tetherline files").daemon().factory());
+	private final NearbyPoles nearby = new NearbyPoles();
 	private @Nullable Dimension current;
 	private boolean keptByServer;
 	/** Null if the server keeps no tethers, has not said its rules yet or has another version of the mod. */
@@ -87,6 +89,18 @@ public final class TetherWorld {
 
 	public @Nullable ServerRules serverRules() {
 		return serverRules;
+	}
+
+	/** Whether a pole is anywhere near the player. If not, nothing of this mod has anything to do around them. */
+	public boolean hasPolesNear(Player player) {
+		TetherSet tethers = tethers();
+		return tethers != null && nearby.around(tethers, player.getX(), player.getY(), player.getZ(),
+				linkDistance());
+	}
+
+	/** That of the {@link #rules}, in blocks. */
+	int linkDistance() {
+		return serverRules == null ? TetherlineConfig.get().linkDistance : serverRules.linkDistance();
 	}
 
 	/** What a pole placed now goes by. */
@@ -217,6 +231,7 @@ public final class TetherWorld {
 				save(current, current.tethers);
 			}
 			current = null;
+			nearby.forget();
 			renderer.show(new TetherSet());
 		}
 	}

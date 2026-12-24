@@ -29,14 +29,18 @@ final class PolePicker {
 		double pickedDistance = reach;
 		for (int i = 0; i < near.size(); i++) {
 			int id = near.getInt(i);
-			double distance = distanceToBox(x, y, z, dx, dy, dz,
-					PoleShape.bounds(set.position(id), set.isAnchor(id), RADIUS));
+			double distance = distance(set, id, x, y, z, dx, dy, dz);
 			if (distance <= pickedDistance) {
 				picked = id;
 				pickedDistance = distance;
 			}
 		}
 		return picked;
+	}
+
+	/** How far away a pole is on a line of sight, or infinity if it is not on it. */
+	static double distance(TetherSet set, int id, double x, double y, double z, double dx, double dy, double dz) {
+		return distanceToBox(x, y, z, dx, dy, dz, PoleShape.bounds(set.position(id), set.isAnchor(id), RADIUS));
 	}
 
 	/** Distance along a ray to a pole's box: infinite if the ray misses it or starts inside. */
