@@ -81,7 +81,7 @@
 	"tetherline.config.wave_depth": "Wave depth",
 	"tetherline.config.wave_depth.description": "How much darker the ribbon is in the middle of a band. Only for dimming and greyed out with wiggle.",
 	"tetherline.config.wiggle_height": "Wiggle height",
-	"tetherline.config.wiggle_height.description": "How far the line rises and sinks at most; a block is 100 cm. Only for wiggle and greyed out with dimming.",
+	"tetherline.config.wiggle_height.description": "How far a line between far apart poles rises and sinks at most, a short one less; a block is 100 cm. Only for wiggle and greyed out with dimming.",
 
 	"tetherline.config.category.screen": "On screen",
 	"tetherline.config.show_spool": "Show spool",

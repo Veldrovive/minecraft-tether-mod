@@ -103,7 +103,10 @@ public final class TetherlineConfig {
 	public int waveSpacing = TetherLook.DEFAULT_WAVE_SPACING;
 	/** How much of the brightness a band takes away at its darkest. Only for {@link WaveAnimation#DIMMING}. */
 	public int waveDepthPercent = TetherLook.DEFAULT_WAVE_DEPTH_PERCENT;
-	/** How far the line rises and sinks at most, in hundredths of a block. Only for {@link WaveAnimation#WIGGLE}. */
+	/**
+	 * In hundredths of a block, how far the line rises and sinks at most, which it does on a link as long as a wave. Only
+	 * for {@link WaveAnimation#WIGGLE}.
+	 */
 	public int wiggleHeightCm = TetherLook.DEFAULT_WIGGLE_HEIGHT_CM;
 
 	public boolean showSpool = true;

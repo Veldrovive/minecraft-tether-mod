@@ -45,36 +45,18 @@ class RibbonWavesTest {
 	}
 
 	@Test
-	void theDirectionTurnsWhereTheDistancePeaks() {
-		assertEquals(1, RibbonWaves.pathDirection(10, 14, 12, 7));
-		assertEquals(0, RibbonWaves.pathDirection(10, 14, 12, 8));
-		assertEquals(-1, RibbonWaves.pathDirection(10, 14, 12, 9));
-		assertEquals(1, RibbonWaves.pathDirection(5, UNREACHABLE, 12, 4));
-		assertEquals(-1, RibbonWaves.pathDirection(UNREACHABLE, 5, 12, 4));
-		assertEquals(0, RibbonWaves.pathDirection(UNREACHABLE, UNREACHABLE, 12, 4));
+	void theFoldIsWhereTheDistancePeaks() {
+		assertEquals(1, RibbonWaves.fold(20, 32, 12));
+		assertEquals(0, RibbonWaves.fold(32, 20, 12));
+		assertEquals(8 / 12.0, RibbonWaves.fold(10, 14, 12), 1e-9);
+		assertEquals(0.5, RibbonWaves.fold(0, 0, 12));
 	}
 
 	@Test
-	void theLineIsHeldAtBothPolesAndFreeBetweenThem() {
-		for (double length : new double[] {1, 3, 8, 16, 48}) {
-			assertEquals(0, RibbonWaves.freedom(length, 0));
-			assertEquals(1, RibbonWaves.freedom(length, length / 2), 1e-9);
-			assertEquals(0, RibbonWaves.freedom(length, length));
-		}
-		assertEquals(1, RibbonWaves.freedom(16, TetherLook.WIGGLE_FADE), 1e-9);
-	}
-
-	@Test
-	void slopeIsTheDerivativeOfTheFreedom() {
-		double step = 1e-6;
-		for (double length : new double[] {1, 3, 8, 16}) {
-			for (double t = 0.05; t < 1; t += 0.1) {
-				double along = length * t;
-				double measured = (RibbonWaves.freedom(length, along + step) - RibbonWaves.freedom(length, along - step))
-						/ (2 * step);
-				assertEquals(measured, RibbonWaves.freedomSlope(length, along), 1e-4);
-			}
-		}
+	void oneReachableEndMeansNoFold() {
+		assertEquals(1, RibbonWaves.fold(5, UNREACHABLE, 12));
+		assertEquals(0, RibbonWaves.fold(UNREACHABLE, 5, 12));
+		assertEquals(0, RibbonWaves.fold(UNREACHABLE, UNREACHABLE, 12));
 	}
 
 	@Test

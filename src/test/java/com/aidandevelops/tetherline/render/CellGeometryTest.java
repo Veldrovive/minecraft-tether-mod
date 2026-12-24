@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 
 import net.minecraft.util.LightCoordsUtil;
 import org.junit.jupiter.api.Test;
@@ -103,41 +104,54 @@ class CellGeometryTest {
 		place(12, 0, false);
 		place(24, 0, true);
 		try (CellGeometry geometry = build(TetherCell.containing(0, 64 * 16, 0))) {
-			float previous = 0;
+			double previous = 0;
 			for (int vertex = 0; vertex < RibbonShape.vertices(12); vertex++) {
-				float along = geometry.data.getFloat(ribbonVertex(vertex) + 24);
+				double along = fraction(geometry.data, ribbonVertex(vertex) + 24)
+						* fraction(geometry.data, ribbonVertex(vertex) + 26) * RibbonShape.MAX_LENGTH;
 				assertTrue(along >= previous);
 				// From one end of the link, in blocks; which end the vertices start at is all the same.
 				assertEquals(Math.abs(geometry.data.getFloat(ribbonVertex(vertex))
-						- geometry.data.getFloat(ribbonVertex(0))), along, 1e-5);
+						- geometry.data.getFloat(ribbonVertex(0))), along, 0.002);
 				previous = along;
 			}
-			assertEquals(12, previous);
+			assertEquals(12, previous, 0.001);
 		}
 	}
 
+	/** As {@code ribbon.vsh} works them out, to pin the line at both poles. */
 	@Test
-	void theLineIsHeldAtThePolesAndFreeBetweenThem() {
-		place(0, 0, true);
-		place(12, 0, false);
-		try (CellGeometry geometry = build(TetherCell.containing(0, 64 * 16, 0))) {
-			int left = 0;
-			boolean anchorFirst = geometry.data.getFloat(ribbonVertex(0) + 16) == 0;
-			for (int vertex = 0; vertex < geometry.ribbonVertices; vertex++) {
-				int start = ribbonVertex(vertex);
-				float along = geometry.data.getFloat(start + 24);
-				int sideAndFreedom = geometry.data.get(start + 15);
-				assertEquals(Math.round(1 + 126 * RibbonWaves.freedom(12, along)), Math.abs(sideAndFreedom));
-				// The droop makes the line a little longer than the way along it, so the direction is a little less than 1.
-				if (along > 0 && along < 12) {
-					assertEquals(anchorFirst ? 127 : -127, geometry.data.get(start + 23), 5);
-				}
-				left += sideAndFreedom < 0 ? 1 : 0;
-			}
-			assertEquals(geometry.ribbonVertices / 2, left);
-			assertEquals(1, Math.abs(geometry.data.get(ribbonVertex(0) + 15)));
-			assertEquals(1, Math.abs(geometry.data.get(ribbonVertex(geometry.ribbonVertices - 1) + 15)));
+	void everyVertexTellsThePathDistancesOfBothEnds() {
+		assertEndsAreTold(new double[] {20, 36}, 16, 20, 36);
+		assertEndsAreTold(new double[] {33, 20}, 13, 33, 20);
+		assertEndsAreTold(new double[] {10, 14}, 12, 10, 14);
+		assertEndsAreTold(new double[] {0, 0}, 14.5, 0, 0);
+		assertEndsAreTold(new double[] {1000, 1048}, 48, 1000, 1048);
+		assertEndsAreTold(new double[] {7, TetherSet.UNREACHABLE}, 9, 7, 16);
+		assertEndsAreTold(new double[] {TetherSet.UNREACHABLE, 7}, 9, 16, 7);
+	}
+
+	private static void assertEndsAreTold(double[] distances, double length, double atStart, double atEnd) {
+		int vertices = RibbonShape.vertices(length);
+		ByteBuffer data = ByteBuffer.allocate(vertices * RibbonShape.VERTEX_BYTES).order(ByteOrder.nativeOrder());
+		RibbonShape.write(data, 0, 0, 0, distances[0], length, 0, 0, distances[1], 5, t -> 0);
+		for (int vertex = 0; vertex < vertices; vertex++) {
+			int start = vertex * RibbonShape.VERTEX_BYTES;
+			float pathDistance = data.getFloat(start + 16);
+			float fold = fraction(data, start + 22);
+			float place = fraction(data, start + 24);
+			double told = fraction(data, start + 26) * RibbonShape.MAX_LENGTH;
+			assertEquals(length, told, 0.001);
+			boolean grows = place < fold || fold == 1;
+			double from = grows ? pathDistance - place * told : pathDistance + (place - 2 * fold) * told;
+			assertEquals(atStart, from, 0.005);
+			assertEquals(atEnd, from + (2 * fold - 1) * told, 0.005);
 		}
+		assertEquals(0, fraction(data, 24));
+		assertEquals(1, fraction(data, (vertices - 1) * RibbonShape.VERTEX_BYTES + 24));
+	}
+
+	private static float fraction(ByteBuffer data, int index) {
+		return Short.toUnsignedInt(data.getShort(index)) / 65535.0F;
 	}
 
 	@Test

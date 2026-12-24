@@ -43,36 +43,15 @@ public final class RibbonWaves {
 	}
 
 	/**
-	 * Whether the path distance grows or shrinks on the way along a link.
+	 * Where on a link the path distance stops growing and starts to shrink, as a fraction of its length from the first
+	 * end. With it a point's own path distance tells those of both ends, which {@code ribbon.vsh} needs.
 	 *
-	 * @return 1, -1, or 0 where it does neither: where it turns, which can be at an end, or if no anchor can be reached
+	 * @return 1 if the distance only grows, 0 if it only shrinks or no anchor can be reached
 	 */
-	public static int pathDirection(double fromDistance, double toDistance, double length, double along) {
-		return Double.compare(toDistance + length - along, fromDistance + along);
-	}
-
-	/**
-	 * How much of the wiggle there is at a point of a link: none at the poles, which hold the line, all of it from
-	 * {@link TetherLook#WIGGLE_FADE} on, with no bend where it gets there.
-	 *
-	 * @param along blocks from the first end
-	 */
-	public static double freedom(double length, double along) {
-		return Math.sin(fadeAngle(length, along));
-	}
-
-	/** Derivative of {@link #freedom} with respect to {@code along}. */
-	public static double freedomSlope(double length, double along) {
-		double slope = Math.cos(fadeAngle(length, along)) * Math.PI / 2.0 / fadeLength(length);
-		return along <= length / 2.0 ? slope : -slope;
-	}
-
-	/** From 0 at a pole to a right angle where the line is free. */
-	private static double fadeAngle(double length, double along) {
-		return Math.min(1.0, Math.min(along, length - along) / fadeLength(length)) * Math.PI / 2.0;
-	}
-
-	private static double fadeLength(double length) {
-		return Math.min(TetherLook.WIGGLE_FADE, length / 2.0);
+	public static double fold(double fromDistance, double toDistance, double length) {
+		if (fromDistance == TetherSet.UNREACHABLE) {
+			return 0.0;
+		}
+		return Math.clamp((toDistance - fromDistance + length) / 2.0 / length, 0.0, 1.0);
 	}
 }

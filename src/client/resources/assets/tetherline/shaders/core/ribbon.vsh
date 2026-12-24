@@ -11,15 +11,15 @@
 #endif
 
 layout(location = 0) in vec3 Position;
-// The sign of w is the side of the strip, its size how free the line is to wiggle, see below.
 layout(location = 1) in vec4 TangentSide;
 layout(location = 2) in float PathDistance;
 layout(location = 3) in ivec3 CellOrigin;
-// Along the tangent: how fast the freedom to wiggle grows, and whether the path distance grows (1) or shrinks (-1).
-layout(location = 4) in vec2 Wiggle;
+// Where on the link the path distance turns from growing to shrinking, from 0 at its start to 1 at its end.
+layout(location = 4) in float Fold;
+// Where on the link this is, likewise, and how long the link is, as a fraction of MAX_LENGTH.
+layout(location = 5) in vec2 PlaceLength;
 #ifdef LIT
-layout(location = 5) in vec2 Light;
-layout(location = 6) in float Along;
+layout(location = 6) in vec2 Light;
 
 uniform sampler2D Sampler2;
 #endif
@@ -40,20 +40,36 @@ const float MIN_HALF_WIDTH_PIXELS = 0.6;
 const float MAX_HALF_WIDTH_OF_HEIGHT = 0.009;
 
 const float TAU = 6.2831853;
-// What 1 stands for in Wiggle.x.
-const float MAX_FREEDOM_SLOPE = 3.1415927;
+// In blocks, as in RibbonShape.
+const float MAX_LENGTH = 96.0;
+
+float wave_angle(float pathDistance) {
+    return TAU * wave_cycle(pathDistance);
+}
 
 // How far the wiggle lifts the line here, in blocks, and how much steeper it makes it, in blocks per block.
+//
+// It is the wave that runs along the path, less the straight line between its heights at the two poles. So the line stays
+// on both, while the wave keeps its size up to the pole and goes on behind it, where the next link takes off the same.
 vec2 wiggle() {
     // Negative where no anchor can be reached: a line at rest.
     if (PathDistance < 0.0) {
         return vec2(0.0);
     }
-    float angle = TAU * wave_cycle(PathDistance);
-    // From 0 at a pole, which holds the line, to 1. A signed byte that starts at 1, so that it always has a sign.
-    float freedom = (abs(TangentSide.w) * 127.0 - 1.0) / 126.0;
-    float slope = Wiggle.x * MAX_FREEDOM_SLOPE * sin(angle) + freedom * cos(angle) * TAU / WaveSpacing * Wiggle.y;
-    return WiggleHeight * vec2(freedom * sin(angle), slope);
+    float place = PlaceLength.x;
+    float linkLength = PlaceLength.y * MAX_LENGTH;
+    // The path distances of the link's ends. This point's own goes by way of the start up to the fold, then of the end.
+    bool grows = place < Fold || Fold == 1.0;
+    float start = grows ? PathDistance - place * linkLength : PathDistance + (place - 2.0 * Fold) * linkLength;
+    float end = start + (2.0 * Fold - 1.0) * linkLength;
+
+    float angle = wave_angle(PathDistance);
+    float atStart = sin(wave_angle(start));
+    float atEnd = sin(wave_angle(end));
+    // Exactly nothing at the poles, whatever is lost to rounding: the line must not creep on them.
+    float lift = place > 0.0 && place < 1.0 ? sin(angle) - mix(atStart, atEnd, place) : 0.0;
+    float slope = (grows ? 1.0 : -1.0) * cos(angle) * TAU / WaveSpacing - (atEnd - atStart) / linkLength;
+    return WiggleHeight * vec2(lift, slope);
 }
 
 void main() {
@@ -62,7 +78,7 @@ void main() {
     vec2 liftAndSlope = wiggle();
     centre.y += liftAndSlope.x;
     // Turned with the line, so that the strip and the pattern on it are not sheared. What this adds to its length, under
-    // 2% with the highest wiggle on a long link, is left out.
+    // 1% with the highest wiggle and the default waves, is left out.
     vec3 tangent = TangentSide.xyz + vec3(0.0, liftAndSlope.y, 0.0);
 
     // Negative behind the camera. The upper limit needs it so: only a width that goes on in proportion to the depth
@@ -77,11 +93,11 @@ void main() {
     float sidewaysLength = length(sideways);
     vec3 offset = sidewaysLength > 1.0e-5 ? sideways / sidewaysLength : vec3(0.0);
 
-    across = sign(TangentSide.w);
+    across = TangentSide.w;
     pathDistance = PathDistance;
 #ifdef LIT
     lightColor = sample_lightmap(Sampler2, Light);
-    along = Along;
+    along = PlaceLength.x * PlaceLength.y * MAX_LENGTH;
 #endif
     vec3 corner = centre + offset * across * halfWidth;
     gl_Position = ProjMat * ViewMat * vec4(corner, 1.0);

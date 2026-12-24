@@ -44,7 +44,8 @@ final class FrameUniforms implements AutoCloseable {
 					.putFloat((float) wavePhase)
 					.putFloat((float) spacing)
 					.putFloat(config.waves && !wiggles ? config.waveDepthPercent / 100.0F : 0.0F)
-					.putFloat(config.waves && wiggles ? config.wiggleHeightCm / 100.0F : 0.0F)
+					// Half of the height: between two poles where the wave is at its lowest, it rises by twice this.
+					.putFloat(config.waves && wiggles ? config.wiggleHeightCm / 200.0F : 0.0F)
 					.get());
 		}
 	}
