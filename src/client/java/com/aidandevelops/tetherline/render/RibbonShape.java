@@ -25,13 +25,15 @@ final class RibbonShape {
 	private RibbonShape() {
 	}
 
-	static int vertices(double length) {
-		return RibbonCurve.segments(length) * CellGeometry.VERTICES_PER_QUAD;
+	static int vertices(int segments) {
+		return segments * CellGeometry.VERTICES_PER_QUAD;
 	}
 
 	/**
-	 * Writes a ribbon between two points, given relative to the mesh's origin.
+	 * Writes a ribbon between two points, given relative to the mesh's origin: as many vertices as {@link #vertices} says.
 	 *
+	 * @param segments from {@link RibbonCurve#segments}. Not worked out here, because whoever made room for the vertices has
+	 *     counted them, and the length between points relative to an origin can differ from the one in the world by its last bit
 	 * @param fromDistance path distance at the first point, or {@code UNREACHABLE}
 	 * @param fromHops {@link RibbonWaves#hopDistance} at the first point; without meaning if the distance is {@code UNREACHABLE}
 	 * @param toDistance path distance at the second point, or {@code UNREACHABLE}
@@ -39,7 +41,7 @@ final class RibbonShape {
 	 * @param droopPercent as in the settings
 	 * @param light packed light by {@code t} from 0 to 1 along the ribbon, as from a {@link LightSource}
 	 */
-	static void write(ByteBuffer out, double fromX, double fromY, double fromZ, double fromDistance, double fromHops,
+	static void write(ByteBuffer out, int segments, double fromX, double fromY, double fromZ, double fromDistance, double fromHops,
 			double toX, double toY, double toZ, double toDistance, double toHops, int droopPercent,
 			DoubleToIntFunction light) {
 		double dx = toX - fromX;
@@ -47,13 +49,12 @@ final class RibbonShape {
 		double dz = toZ - fromZ;
 		double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
 		double sag = RibbonCurve.sag(length, droopPercent);
-		int segments = RibbonCurve.segments(length);
 		double fold = RibbonWaves.fold(fromDistance, toDistance, length);
 		short shortLength = unsignedShort(length / MAX_LENGTH);
 		int lightedJoint = -1;
 		int lightAtJoint = 0;
 		// Both quads at a joint use the tangent of the curve there, so the strip has no gaps when it bends.
-		for (int corner = 0; corner < segments * CellGeometry.VERTICES_PER_QUAD; corner++) {
+		for (int corner = 0; corner < vertices(segments); corner++) {
 			int cornerOfQuad = corner % CellGeometry.VERTICES_PER_QUAD;
 			int joint = corner / CellGeometry.VERTICES_PER_QUAD + (cornerOfQuad >= 2 ? 1 : 0);
 			int side = cornerOfQuad == 1 || cornerOfQuad == 2 ? 1 : -1;

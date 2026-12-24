@@ -41,7 +41,7 @@ class CellGeometryTest {
 		place(-10, 0, true);
 		place(-22, 0, false);
 		try (CellGeometry geometry = build(TetherCell.containing(-10, 64 * 16, 0))) {
-			assertEquals(RibbonShape.vertices(12), geometry.ribbonVertices);
+			assertEquals(RibbonShape.vertices(RibbonCurve.segments(12)), geometry.ribbonVertices);
 			assertEquals(TetherStyle.GLOW.shape(true).vertices() + TetherStyle.GLOW.shape(false).vertices(),
 					geometry.poleVertices);
 			ByteBuffer data = geometry.data;
@@ -78,7 +78,7 @@ class CellGeometryTest {
 		place(40, 0, false);
 		try (CellGeometry lower = build(TetherCell.containing(30, 64 * 16, 0));
 				CellGeometry higher = build(TetherCell.containing(40, 64 * 16, 0))) {
-			assertEquals(RibbonShape.vertices(10), lower.ribbonVertices);
+			assertEquals(RibbonShape.vertices(RibbonCurve.segments(10)), lower.ribbonVertices);
 			assertEquals(0, higher.ribbonVertices);
 			assertTrue(lower.bounds.maxX >= 40.5);
 		}
@@ -110,7 +110,7 @@ class CellGeometryTest {
 		place(24, 0, true);
 		try (CellGeometry geometry = build(TetherCell.containing(0, 64 * 16, 0))) {
 			double previous = 0;
-			for (int vertex = 0; vertex < RibbonShape.vertices(12); vertex++) {
+			for (int vertex = 0; vertex < RibbonShape.vertices(RibbonCurve.segments(12)); vertex++) {
 				double along = fraction(geometry.data, ribbonVertex(vertex) + 28)
 						* fraction(geometry.data, ribbonVertex(vertex) + 30) * RibbonShape.MAX_LENGTH;
 				assertTrue(along >= previous);
@@ -126,9 +126,9 @@ class CellGeometryTest {
 	@Test
 	void everyVertexTellsWhatTheWiggleGoesBy() {
 		int length = 16;
-		int vertices = RibbonShape.vertices(length);
+		int vertices = RibbonShape.vertices(RibbonCurve.segments(length));
 		ByteBuffer data = ByteBuffer.allocate(vertices * RibbonShape.VERTEX_BYTES).order(ByteOrder.nativeOrder());
-		RibbonShape.write(data, 0, 0, 0, 57, 5, length, 0, 0, 41, 4, 5, t -> 0);
+		RibbonShape.write(data, RibbonCurve.segments(length), 0, 0, 0, 57, 5, length, 0, 0, 41, 4, 5, t -> 0);
 		for (int vertex = 0; vertex < vertices; vertex++) {
 			int start = vertex * RibbonShape.VERTEX_BYTES;
 			float place = fraction(data, start + 28);

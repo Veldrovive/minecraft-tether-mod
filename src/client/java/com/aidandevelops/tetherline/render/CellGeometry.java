@@ -43,9 +43,16 @@ public final class CellGeometry implements AutoCloseable {
 		set.forEachLinkIn(cell, builder::countLink);
 		set.forEachPoleIn(cell, builder::countPole);
 		builder.allocate();
-		set.forEachLinkIn(cell, builder::addLink);
-		set.forEachPoleIn(cell, builder::addPole);
-		return builder.finish();
+		try {
+			set.forEachLinkIn(cell, builder::addLink);
+			builder.checkFilledTo(ORIGIN_BYTES + builder.ribbonVertices * RibbonShape.VERTEX_BYTES);
+			set.forEachPoleIn(cell, builder::addPole);
+			builder.checkFilledTo(builder.data.capacity());
+			return builder.finish();
+		} catch (RuntimeException e) {
+			MemoryUtil.memFree(builder.data);
+			throw e;
+		}
 	}
 
 	private static final class Builder {
@@ -88,7 +95,12 @@ public final class CellGeometry implements AutoCloseable {
 		}
 
 		void countLink(int lowerId, int higherId) {
-			ribbonVertices += RibbonShape.vertices(set.length(lowerId, higherId));
+			ribbonVertices += RibbonShape.vertices(segments(lowerId, higherId));
+		}
+
+		/** The one place this comes from, for counting and for writing. */
+		private int segments(int lowerId, int higherId) {
+			return RibbonCurve.segments(set.length(lowerId, higherId));
 		}
 
 		void countPole(int id) {
@@ -104,6 +116,13 @@ public final class CellGeometry implements AutoCloseable {
 			data.putInt(originX).putInt(originY).putInt(originZ);
 		}
 
+		/** Too much does not fit in the buffer, but too little would have the GPU draw what is not there. */
+		void checkFilledTo(int bytes) {
+			if (data.position() != bytes) {
+				throw new IllegalStateException("Wrote " + data.position() + " bytes where " + bytes + " were counted");
+			}
+		}
+
 		void addLink(int lowerId, int higherId) {
 			PolePosition from = set.position(lowerId);
 			PolePosition to = set.position(higherId);
@@ -113,7 +132,7 @@ public final class CellGeometry implements AutoCloseable {
 			double toX = to.headX() - originX;
 			double toY = to.headY() - originY;
 			double toZ = to.headZ() - originZ;
-			RibbonShape.write(data, fromX, fromY, fromZ, set.distance(lowerId), set.hops(lowerId),
+			RibbonShape.write(data, segments(lowerId, higherId), fromX, fromY, fromZ, set.distance(lowerId), set.hops(lowerId),
 					toX, toY, toZ, set.distance(higherId), set.hops(higherId), droopPercent,
 					// On the straight line, which is known to be clear: the droop may dip into a block, where it is dark.
 					t -> light.at(originX + fromX + (toX - fromX) * t, originY + fromY + (toY - fromY) * t,

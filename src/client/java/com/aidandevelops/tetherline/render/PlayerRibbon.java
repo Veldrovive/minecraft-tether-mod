@@ -33,10 +33,15 @@ final class PlayerRibbon implements AutoCloseable {
 	/** How much there is to draw in this frame: 0 without a connection. */
 	int indices;
 
+	private final MeshGuard guard;
 	private boolean connected;
 	private final LineAttachment attachment = new LineAttachment();
 	private int lightAtLine;
 	private int lightAtPlayer;
+
+	PlayerRibbon(MeshGuard guard) {
+		this.guard = guard;
+	}
 
 	/**
 	 * @param sight for the points of the pole's lines, asked at most {@code rays} times
@@ -66,10 +71,10 @@ final class PlayerRibbon implements AutoCloseable {
 	 * @param wiggleHeight as the lines have it in this frame, like the phase
 	 */
 	void write(double wiggleHeight, double wigglePhase) {
+		indices = 0;
 		Minecraft client = Minecraft.getInstance();
 		LocalPlayer player = client.player;
 		if (!connected || player == null) {
-			indices = 0;
 			return;
 		}
 		// As the game places the player's own model in this frame.
@@ -87,12 +92,17 @@ final class PlayerRibbon implements AutoCloseable {
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			ByteBuffer data = stack.malloc(BYTES);
 			data.putInt(originX).putInt(originY).putInt(originZ);
+			int segments = RibbonCurve.segments(Math.sqrt(Mth.lengthSquared(waistX - attachment.x, waistY - attachment.y,
+					waistZ - attachment.z)));
 			// Only the way by the line leads to an anchor.
-			RibbonShape.write(data, attachment.x - originX, attachment.y - originY, attachment.z - originZ,
+			if (!guard.writePlayerRibbon(() -> RibbonShape.write(data, segments,
+					attachment.x - originX, attachment.y - originY, attachment.z - originZ,
 					attachment.pathDistance, attachment.hopDistance,
 					waistX - originX, waistY - originY, waistZ - originZ, TetherSet.UNREACHABLE, 0,
-					config.droopPercent, t -> LightSource.between(t, lightAtLine, lightAtPlayer));
-			indices = CellMesh.indices((data.position() - VERTICES_START) / RibbonShape.VERTEX_BYTES);
+					config.droopPercent, t -> LightSource.between(t, lightAtLine, lightAtPlayer)))) {
+				return;
+			}
+			indices = CellMesh.indices(RibbonShape.vertices(segments));
 			RenderSystem.getDevice().createCommandEncoder().writeToBuffer(whole, data.flip());
 		}
 	}

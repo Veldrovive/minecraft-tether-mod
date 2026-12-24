@@ -51,8 +51,8 @@ public final class TetherRenderer {
 	private static final class Cell {
 		final long key;
 		final AABB space;
-		/** Stays in use while the cell is stale, until its replacement is built. */
-		CellMesh mesh;
+		/** Stays in use while the cell is stale, until its replacement is built. Null before, and if that failed. */
+		@Nullable CellMesh mesh;
 		boolean stale;
 
 		Cell(long key) {
@@ -129,6 +129,7 @@ public final class TetherRenderer {
 	}
 
 	private final TetherlineConfig config = TetherlineConfig.get();
+	private final MeshGuard guard = new MeshGuard();
 	private TetherSet tethers = new TetherSet();
 	/** The same cells twice: to look one up, and to go through them every frame without an iterator. */
 	private final Long2ObjectMap<Cell> cellsByKey = new Long2ObjectOpenHashMap<>();
@@ -192,7 +193,7 @@ public final class TetherRenderer {
 	 */
 	public void connectPlayer(int poleId, LocalPlayer player, SightTest sight, int rays) {
 		if (playerRibbon == null) {
-			playerRibbon = new PlayerRibbon();
+			playerRibbon = new PlayerRibbon(guard);
 		}
 		playerRibbon.connect(tethers, poleId, player, sight, rays, lightSource());
 	}
@@ -340,8 +341,11 @@ public final class TetherRenderer {
 			cellsByKey.remove(cell.key);
 			return;
 		}
-		try (CellGeometry geometry = CellGeometry.build(tethers, cell.key, config, lightSource())) {
-			cell.mesh = new CellMesh(geometry);
+		try (CellGeometry geometry = guard.build(cell.key,
+				() -> CellGeometry.build(tethers, cell.key, config, lightSource()))) {
+			if (geometry != null) {
+				cell.mesh = new CellMesh(geometry);
+			}
 		}
 	}
 
