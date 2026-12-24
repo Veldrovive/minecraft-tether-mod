@@ -96,7 +96,8 @@ own eye is inside is not looked at (otherwise sneaking right after placing one w
 it), and none is while a screen is open or the camera is not the player's. Poles are not blocks or entities, so the
 game's own targeting does not see them.
 
-**Bulk removal.** A client-side command: `/tetherline clear <radius>` and `/tetherline clear all` (this dimension),
+**Bulk removal.** A client-side command: `/tetherline clear <radius>` (the poles left around it are linked again by
+the rule) and `/tetherline clear all` (this dimension),
 confirmed by repeating the command within 10 seconds. On a server with the mod, clearing is the server's decision
 (section 9).
 
@@ -427,9 +428,9 @@ the tethers are in the world save (section 9).
 
 | Operation | Cost |
 | --- | --- |
-| A frame | One draw per visible cell that has tethers; no per-tether work |
+| A frame | Two draws per visible cell that has tethers (poles, lines); no per-tether work |
 | A tick | Nothing, except the connection check a few times a second (at most 8 rays) |
-| Placing a pole | A neighbour lookup in the cell grid, a ray per candidate, a few operations to set `d`, one or two cells re-meshed |
+| Placing a pole | A neighbour lookup in the cell grid, the linking rule over the poles in range (section 3a; 1 ray beside a settled line, 256 at most), a few operations to set `d`, one or two cells re-meshed |
 | Anchor change or removal | Background recomputation; affected cells re-meshed a few per frame, nearest first |
 | Memory | About 65 bytes a pole in the model; meshes only for cells within the draw distance |
 | Disk and network | About 18 bytes a pole, 4 compressed |
@@ -480,12 +481,12 @@ world runs the same server code inside the game, so single player goes through i
   | Link distance | 16 |
   | Poles may cast light | yes |
   | Tethers per player (all dimensions, 0 = no limit) | 0 |
-  | Who may remove or switch a pole | `anyone` (or `placer_and_operators`) |
+  | Who may remove, switch or mark a pole | `anyone` (or `placer_and_operators`) |
 
   In a player's own world, also when opened to LAN, there is no such file: the rules are the host's own settings
   (link distance from the settings screen, no limit, anyone may remove), and a change there
   takes effect at once. Who may remove is a server setting by Aidan's decision.
-- **Commands.** `/tetherline count`, `clear <radius>`, `clear all [dimension]` and `reload` for operators and the
+- **Commands.** `/tetherline count`, `clear <radius>`, `clear all [dimension]`, `relink <radius>` and `reload` for operators and the
   console (each answers in one line, with English text for a console or a client without the mod);
   `/tetherline upload` for every player with the mod.
 - **Tethers from before.** A player's own world takes over the local files of that save once, the first time a
