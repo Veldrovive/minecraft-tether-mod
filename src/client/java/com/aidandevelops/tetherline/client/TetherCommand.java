@@ -13,7 +13,10 @@ import net.minecraft.world.phys.Vec3;
 
 import com.aidandevelops.tetherline.core.TetherSet;
 
-/** {@code /tetherline clear <radius>} and {@code /tetherline clear all}, for this dimension, on this client only. */
+/**
+ * {@code /tetherline clear <radius>} and {@code /tetherline clear all}, for this dimension, where
+ * the tethers are this client's own. A server that keeps them has a command of the same name.
+ */
 public final class TetherCommand {
 	private static final String RADIUS = "radius";
 	private static final double EVERYWHERE = Double.POSITIVE_INFINITY;
@@ -30,6 +33,8 @@ public final class TetherCommand {
 
 	public void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
 		dispatcher.register(ClientCommands.literal("tetherline")
+				// Otherwise the game does not look for the command here and sends it to the server.
+				.requires(source -> !world.keptByServer())
 				.then(ClientCommands.literal("clear")
 						.then(ClientCommands.literal("all")
 								.executes(context -> clear(context.getSource(), EVERYWHERE)))

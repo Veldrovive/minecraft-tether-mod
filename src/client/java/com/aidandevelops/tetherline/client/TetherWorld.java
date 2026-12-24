@@ -5,25 +5,29 @@ import java.nio.file.Path;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.server.IntegratedServer;
-import net.minecraft.world.level.storage.LevelResource;
 import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.Tetherline;
+import com.aidandevelops.tetherline.TetherlineConfig;
+import com.aidandevelops.tetherline.config.ServerRules;
 import com.aidandevelops.tetherline.core.PathDistances;
+import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.core.TetherSnapshot;
 import com.aidandevelops.tetherline.io.TetherFiles;
 import com.aidandevelops.tetherline.render.TetherRenderer;
 
 /**
- * Owns the tethers of the dimension the player is in: loads them on entering it, saves them shortly after a change and
- * on leaving, and keeps their path distances current.
+ * Owns the tethers of the dimension the player is in and keeps their path distances current. On a server with the mod,
+ * which the world of a single player has too, they are a copy of what the server keeps and change only when it says so.
+ * On any other server they are this player's own: loaded from a file on entering the dimension, and saved shortly after
+ * a change and on leaving.
  *
  * <p>Game thread only. Files and long computations run on a thread of its own, one at a time and in order, so
  * a dimension that is left and entered again is saved before it is read. That thread only ever sees snapshots, and
@@ -38,7 +42,8 @@ public final class TetherWorld {
 	/** A dimension the player is in, and its tethers once they are loaded. */
 	private static final class Dimension {
 		final ClientLevel level;
-		final Path file;
+		/** Null if the server keeps the tethers. */
+		final @Nullable Path file;
 		@Nullable TetherSet tethers;
 		/** The version of the set that was last read from the file or handed over to be written. */
 		long savedVersion;
@@ -47,7 +52,7 @@ public final class TetherWorld {
 		int ticksUntilSave;
 		boolean recomputing;
 
-		Dimension(ClientLevel level, Path file) {
+		Dimension(ClientLevel level, @Nullable Path file) {
 			this.level = level;
 			this.file = file;
 		}
@@ -57,6 +62,9 @@ public final class TetherWorld {
 	private final ExecutorService worker = Executors.newSingleThreadExecutor(
 			Thread.ofPlatform().name("Tetherline files").daemon().factory());
 	private @Nullable Dimension current;
+	private boolean keptByServer;
+	/** Null if the server keeps no tethers, has not said its rules yet or has another version of the mod. */
+	private @Nullable ServerRules serverRules;
 
 	public TetherWorld(TetherRenderer renderer) {
 		this.renderer = renderer;
@@ -67,9 +75,46 @@ public final class TetherWorld {
 		return current == null ? null : current.tethers;
 	}
 
-	/** Takes away all tethers of this dimension at once. */
+	/** Whether the tethers can only be changed by asking the server. */
+	public boolean keptByServer() {
+		return keptByServer;
+	}
+
+	public @Nullable ServerRules serverRules() {
+		return serverRules;
+	}
+
+	/** What a pole placed now goes by. */
+	public TetherRules rules() {
+		return serverRules == null ? TetherlineConfig.get().rules() : serverRules.placing();
+	}
+
+	/**
+	 * The server has the mod, so what this client has of its own for it is left alone.
+	 *
+	 * @param rules null if this client does not understand the server: then there are no tethers here
+	 */
+	void leaveToServer(Minecraft client, @Nullable ServerRules rules) {
+		keptByServer = true;
+		serverRules = rules;
+		if (current != null && current.file != null) {
+			leave();
+		}
+		follow(client);
+	}
+
+	/** Shows what the server has for the dimension the player is in, in place of what was shown before. */
+	void showServerSet(Minecraft client, TetherSnapshot tethers) {
+		// This can come before the first tick in a new dimension.
+		follow(client);
+		if (current != null) {
+			use(current, new TetherSet(tethers));
+		}
+	}
+
+	/** Takes away all tethers of this dimension at once, if they are this client's own. */
 	public void clear() {
-		if (current != null && current.tethers != null) {
+		if (current != null && current.file != null && current.tethers != null) {
 			use(current, new TetherSet());
 			current.savedVersion = NEVER;
 			current.ticksUntilSave = SAVE_DELAY_TICKS;
@@ -78,6 +123,17 @@ public final class TetherWorld {
 
 	/** Notices by itself when the player has entered or left a dimension. Costs a few comparisons. */
 	public void tick(Minecraft client) {
+		if (client.level == null) {
+			keptByServer = false;
+			serverRules = null;
+		}
+		follow(client);
+		if (current != null && current.tethers != null) {
+			keepUp(client, current, current.tethers);
+		}
+	}
+
+	private void follow(Minecraft client) {
 		// The player is set last on entering a world, and the server's address is known only through them.
 		ClientLevel level = client.player == null ? null : client.level;
 		if (level != (current == null ? null : current.level)) {
@@ -85,9 +141,6 @@ public final class TetherWorld {
 			if (level != null) {
 				enter(client, level);
 			}
-		}
-		if (current != null && current.tethers != null) {
-			keepUp(client, current, current.tethers);
 		}
 	}
 
@@ -105,8 +158,15 @@ public final class TetherWorld {
 	}
 
 	private void enter(Minecraft client, ClientLevel level) {
-		Dimension entered = new Dimension(level, fileOf(client, level));
+		if (client.getSingleplayerServer() != null) {
+			// Known before it has said so.
+			keptByServer = true;
+		}
+		Dimension entered = new Dimension(level, keptByServer ? null : fileOf(client, level));
 		current = entered;
+		if (entered.file == null) {
+			return;
+		}
 		worker.execute(() -> {
 			TetherSnapshot saved = TetherFiles.load(entered.file);
 			TetherSet loaded = new TetherSet(saved);
@@ -121,26 +181,34 @@ public final class TetherWorld {
 		});
 	}
 
+	/**
+	 * Reads what this client has of its own for the dimension the player is in, from before the server had the mod.
+	 *
+	 * @param then called on the game thread, unless the player has left the dimension by then
+	 */
+	void readOwn(Minecraft client, Consumer<TetherSnapshot> then) {
+		ClientLevel level = client.level;
+		Path file = fileOf(client, level);
+		worker.execute(() -> {
+			TetherSnapshot own = TetherFiles.load(file);
+			client.execute(() -> {
+				if (client.level == level) {
+					then.accept(own);
+				}
+			});
+		});
+	}
+
 	private static Path fileOf(Minecraft client, ClientLevel level) {
-		String kind;
-		String name;
-		IntegratedServer ownServer = client.getSingleplayerServer();
-		if (ownServer != null) {
-			kind = "singleplayer";
-			name = ownServer.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString();
-		} else {
-			kind = "multiplayer";
-			ServerData server = client.getCurrentServer();
-			// The game always knows the address of a server it joined; the type just does not promise it.
-			name = server == null ? "unknown" : server.ip;
-		}
-		return TetherFiles.resolve(FabricLoader.getInstance().getGameDir(), kind, name,
-				level.dimension().identifier().toString());
+		ServerData server = client.getCurrentServer();
+		// The game always knows the address of a server it joined; the type just does not promise it.
+		return TetherFiles.resolve(FabricLoader.getInstance().getGameDir(), "multiplayer",
+				server == null ? "unknown" : server.ip, level.dimension().identifier().toString());
 	}
 
 	private void leave() {
 		if (current != null) {
-			if (current.tethers != null && current.tethers.version() != current.savedVersion) {
+			if (current.file != null && current.tethers != null && current.tethers.version() != current.savedVersion) {
 				save(current, current.tethers);
 			}
 			current = null;
@@ -156,14 +224,20 @@ public final class TetherWorld {
 	}
 
 	private void keepUp(Minecraft client, Dimension dimension, TetherSet tethers) {
+		if (dimension.file != null) {
+			saveSoon(dimension, tethers);
+		}
+		if (tethers.distancesStale() && !dimension.recomputing) {
+			recomputeDistances(client, dimension, tethers);
+		}
+	}
+
+	private void saveSoon(Dimension dimension, TetherSet tethers) {
 		if (tethers.version() != dimension.seenVersion) {
 			dimension.seenVersion = tethers.version();
 			dimension.ticksUntilSave = SAVE_DELAY_TICKS;
 		} else if (tethers.version() != dimension.savedVersion && --dimension.ticksUntilSave <= 0) {
 			save(dimension, tethers);
-		}
-		if (tethers.distancesStale() && !dimension.recomputing) {
-			recomputeDistances(client, dimension, tethers);
 		}
 	}
 

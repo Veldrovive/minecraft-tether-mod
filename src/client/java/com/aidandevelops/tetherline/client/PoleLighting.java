@@ -48,7 +48,8 @@ public final class PoleLighting {
 
 	/**
 	 * @param player where the player is, or null without one
-	 * @param tethers those around the player, or null outside a world or while they are being loaded
+	 * @param tethers those around the player, or null outside a world, while they are being loaded and
+	 *                where the server does not allow light
 	 */
 	public void tick(@Nullable Vec3 player, @Nullable TetherSet tethers, TetherlineConfig config) {
 		if (engine == null) {

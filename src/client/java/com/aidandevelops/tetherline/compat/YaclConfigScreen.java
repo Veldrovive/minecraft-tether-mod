@@ -17,7 +17,9 @@ import dev.isxander.yacl3.api.controller.TickBoxControllerBuilder;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.Nullable;
 
+import com.aidandevelops.tetherline.TetherlineClient;
 import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.TetherlineConfig.Corner;
 import com.aidandevelops.tetherline.config.Range;
@@ -35,6 +37,8 @@ public final class YaclConfigScreen {
 
 	private final TetherlineConfig config = TetherlineConfig.get();
 	private final TetherlineConfig defaults = new TetherlineConfig();
+	/** Null where the player's own settings count. */
+	private final @Nullable ServerRules serverRules = TetherlineClient.serverRules();
 
 	private YaclConfigScreen() {
 	}
@@ -54,8 +58,10 @@ public final class YaclConfigScreen {
 				.title(text("title"))
 				.category(category("tethers",
 						slider("link_distance", ServerRules.LINK_DISTANCE, "blocks",
+								serverRules == null ? null : serverRules.linkDistance(),
 								settings -> settings.linkDistance, value -> config.linkDistance = value),
 						slider("links_per_pole", ServerRules.LINKS_PER_POLE, "links",
+								serverRules == null ? null : serverRules.linksPerPole(),
 								settings -> settings.linksPerPole, value -> config.linksPerPole = value),
 						slider("draw_distance", TetherlineConfig.DRAW_DISTANCE, "blocks",
 								settings -> settings.drawDistance, value -> config.drawDistance = value),
@@ -96,8 +102,10 @@ public final class YaclConfigScreen {
 						tickBox("show_inventory_button", settings -> settings.showInventoryButton,
 								value -> config.showInventoryButton = value)))
 				.category(category("light",
-						needsLightMod(tickBox("poles_cast_light",
-								settings -> settings.polesCastLight, value -> config.polesCastLight = value)),
+						needsLightMod(option("poles_cast_light",
+								serverRules == null || serverRules.polesCastLight() ? null : false,
+								settings -> settings.polesCastLight, value -> config.polesCastLight = value)
+								.controller(TickBoxControllerBuilder::create).build()),
 						needsLightMod(slider("pole_brightness", TetherlineConfig.BRIGHTNESS, "light_level",
 								settings -> settings.poleBrightness, value -> config.poleBrightness = value)),
 						needsLightMod(slider("anchor_brightness", TetherlineConfig.BRIGHTNESS, "light_level",
@@ -122,6 +130,24 @@ public final class YaclConfigScreen {
 				.binding(value.apply(defaults), () -> value.apply(config), change);
 	}
 
+	/**
+	 * An option without a control yet, for a setting that a server can decide. The player's own value is kept, but
+	 * neither shown nor changeable then.
+	 *
+	 * @param decided what the server decided, or null if it is up to the player
+	 */
+	private <T> Option.Builder<T> option(String name, @Nullable T decided, Function<TetherlineConfig, T> value,
+			Consumer<T> change) {
+		if (decided == null) {
+			return option(name, value, change);
+		}
+		return Option.<T>createBuilder()
+				.name(text(name))
+				.description(OptionDescription.of(text(name + ".description"), text("set_by_server")))
+				.binding(decided, () -> decided, ignored -> { })
+				.available(false);
+	}
+
 	private Option<Boolean> tickBox(String name, Function<TetherlineConfig, Boolean> value,
 			Consumer<Boolean> change) {
 		return option(name, value, change).controller(TickBoxControllerBuilder::create).build();
@@ -130,7 +156,12 @@ public final class YaclConfigScreen {
 	/** @param unit the last part of the name of a text that takes the number */
 	private Option<Integer> slider(String name, Range range, String unit,
 			Function<TetherlineConfig, Integer> value, Consumer<Integer> change) {
-		return option(name, value, change).controller(option -> IntegerSliderControllerBuilder.create(option)
+		return slider(name, range, unit, null, value, change);
+	}
+
+	private Option<Integer> slider(String name, Range range, String unit, @Nullable Integer decided,
+			Function<TetherlineConfig, Integer> value, Consumer<Integer> change) {
+		return option(name, decided, value, change).controller(option -> IntegerSliderControllerBuilder.create(option)
 				.range((int) range.min(), (int) range.max())
 				.step((int) range.step())
 				.formatValue(number -> text("unit." + unit, number))).build();
@@ -161,7 +192,9 @@ public final class YaclConfigScreen {
 
 	/** Grey without the mod that makes the light; the descriptions say so. */
 	private static Option<?> needsLightMod(Option<?> option) {
-		option.setAvailable(FabricLoader.getInstance().isModLoaded(LIGHT_MOD_ID));
+		if (!FabricLoader.getInstance().isModLoaded(LIGHT_MOD_ID)) {
+			option.setAvailable(false);
+		}
 		return option;
 	}
 

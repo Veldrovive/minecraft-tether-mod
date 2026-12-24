@@ -66,7 +66,7 @@ public final class PlayerConnection {
 		boolean lastPoleStands = probe != null && tethers.contains(probe.poleId());
 		BlockSight sight = new BlockSight(player.level());
 		PolePosition position = sight.polePosition(player);
-		TetherRules rules = config.rules();
+		TetherRules rules = world.rules();
 		probe = tethers.probe(position.blockX(), position.ySixteenths(), position.blockZ(), rules, sight);
 		checkedVersion = tethers.version();
 		ticksSinceCheck = 0;
