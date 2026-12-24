@@ -73,10 +73,11 @@ pole. A pole stays where it is when the block behind it goes. It is the Shift ke
 bound to; while they are bound to sneaking you sneak too, and if the game's Sneak setting is "Toggle", each press
 switches it.
 
-**Marks.** A pole can carry a small flag in one of the game's 16 dye colors, to tell others something about the place,
-such as "mined out"; what a color means is up to you. In the menu, a white frame shows the color the pole has and a
-white dot the last one used, which `U` chooses. A click on a color marks the pole, "No mark" takes the flag away, and `Esc` changes
-nothing. The flag is no part of what counts as looking at a pole. Marks change nothing about links and distances, are
+**Marks.** A pole can carry a mark in one of the game's 16 dye colors, to tell others something about the place,
+such as "mined out"; what a color means is up to you. It is a band tied around the middle of the post with two ends
+hanging down, and an anchor shows it below its own color. In the menu, a white frame shows the color the pole has and a
+white dot the last one used, which `U` chooses. A click on a color marks the pole, "No mark" takes it away, and `Esc` changes
+nothing. The mark is no part of what counts as looking at a pole. Marks change nothing about links and distances, are
 seen by everyone who shares the tethers, and may be changed by whoever may remove the pole. A new pole has none.
 
 **Anchors and waves.** Every line carries slow waves that run toward the nearest anchor, measured along the lines, so
@@ -115,7 +116,7 @@ The Style setting changes the whole look. Rules, links and files are the same in
 | Rope | Wooden stake with turns of rope | Taller, with a cloth in the anchor color | Twisted hemp rope |
 | Chain | Iron rod with a collar | Collar and a ring on top in the anchor color | Chain links |
 
-A mark's flag is the same in every style. Glow shines the same in the dark, the flag too. Rope and Chain are lit by the world like blocks, with no minimum brightness
+A mark is the same band in every style, as wide as the post needs. Glow shines the same in the dark, the mark too. Rope and Chain are lit by the world like blocks, with no minimum brightness
 (Aidan's choice): in an unlit cave they are nearly black unless the poles cast light. After a torch is placed they take
 a few seconds to follow.
 
@@ -291,8 +292,8 @@ saves `screenshots/mounts-<view>-<style>.png` close up in every style. It too ne
 run, two trails side by side, a grid, a pole in the middle of a link, one removed from a trail. It checks the links of
 each and what `/tetherline relink` does, and saves `screenshots/links-*.png` from above. It needs a save without tethers and no
 `config/tetherline.json`.
-`marks` lays the trail once more, places a tether and an anchor on the floor and on a wall, and marks them with the
-menu, by real mouse events, and with Shift and `U`. It saves `screenshots/marks-menu*.png` and
+`marks` lays the trail once more, places a tether and an anchor on the floor and on a wall and a tether on a ceiling, and
+marks them with the menu, by real mouse events, and with Shift and `U`. It saves `screenshots/marks-menu*.png` and
 `screenshots/marks-<view>-<style>.png`. It needs a save without tethers and no `config/tetherline.json`.
 `play-verify`, started after `play`, `mounts` or `marks` on the same save, checks that the same tethers were loaded from the
 save, and then clears them. It also checks the move of old files: before it, put a file with tethers in the old format

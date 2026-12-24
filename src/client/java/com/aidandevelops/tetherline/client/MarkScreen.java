@@ -41,7 +41,7 @@ final class MarkScreen extends Screen {
 	private static final int GRID_TOP = MARGIN + LINE_HEIGHT + GAP;
 	private static final int BUTTON_TOP = GRID_TOP + Marks.COLORS / COLUMNS * STEP + GAP;
 	private static final int LAST_TOP = BUTTON_TOP + BUTTON_HEIGHT + 2 * GAP;
-	/** From the crosshair, where there is room for it: past the pole and its flag. */
+	/** From the crosshair, where there is room for it: past the pole. */
 	static final int FROM_CROSSHAIR = 40;
 	/** What the game draws at the lower edge: the hotbar, experience, health and food, armour and air. */
 	static final int BARS_HEIGHT = 60;

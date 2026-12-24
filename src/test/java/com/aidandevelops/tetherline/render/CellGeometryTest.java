@@ -292,7 +292,7 @@ class CellGeometryTest {
 
 	/** For both kinds of pole on every mount: below the head, in the mark's colour, lit as the style is. */
 	@Test
-	void aMarkedPoleHasAFlagOfItsColour() {
+	void aMarkedPoleHasABandOfItsColour() {
 		int color = MarkColors.rgb(MarkColors.markOf(DyeColor.MAGENTA));
 		for (TetherStyle style : TetherStyle.values()) {
 			config.style = style;
@@ -305,7 +305,7 @@ class CellGeometryTest {
 					single.setMark(0, MarkColors.markOf(DyeColor.MAGENTA));
 					try (CellGeometry geometry = CellGeometry.build(single, single.cellOf(0), config, LIGHT)) {
 						int plain = style.shape(anchor).vertices();
-						assertEquals(plain + style.flag.vertices(), geometry.poleVertices, what);
+						assertEquals(plain + style.mark.vertices(), geometry.poleVertices, what);
 						int brightest = 0;
 						double farthest = 0;
 						for (int vertex = plain; vertex < geometry.poleVertices; vertex++) {
@@ -314,7 +314,7 @@ class CellGeometryTest {
 							double y = geometry.data.getFloat(start + 4) - pole.baseY();
 							double z = geometry.data.getFloat(start + 8) - pole.baseZ();
 							double up = x * mount.x + y * mount.y + z * mount.z;
-							assertTrue(up > 0.3 && up < 0.7, what);
+							assertTrue(up > 0.15 && up < 0.6, what);
 							// Across the post only, on whichever two axes those are.
 							farthest = Math.max(farthest, Math.max(Math.max(mount.x == 0 ? Math.abs(x) : 0,
 									mount.y == 0 ? Math.abs(y) : 0), mount.z == 0 ? Math.abs(z) : 0));
@@ -324,7 +324,7 @@ class CellGeometryTest {
 							assertEquals(style.lit, geometry.data.getInt(start + 16) != 0, what);
 						}
 						assertEquals(color >> 16, brightest, what);
-						assertEquals(PoleShape.FLAG_RADIUS, farthest, 0.01, what);
+						assertEquals(0.09, farthest, 0.021, what);
 					}
 					single.setMark(0, Marks.NONE);
 					try (CellGeometry geometry = CellGeometry.build(single, single.cellOf(0), config, LIGHT)) {
@@ -335,29 +335,36 @@ class CellGeometryTest {
 		}
 	}
 
-	/** So it does not vanish for someone who looks along any of the axes, whichever way the pole points. */
+	/** From all four sides and along the post, whichever way the pole points. */
 	@Test
-	void aFlagIsSeenBroadsideFromEverySide() {
-		for (Mount mount : Mount.values()) {
-			PoleShape flag = TetherStyle.GLOW.flag;
-			ByteBuffer data = ByteBuffer.allocate(flag.vertices() * PoleShape.VERTEX_BYTES).order(ByteOrder.nativeOrder());
-			flag.write(data, 0, 0, 0, mount, 0, 0);
-			double[] largest = new double[3];
-			for (int quad = 0; quad < flag.vertices(); quad += 4) {
-				double[] size = new double[3];
-				for (int axis = 0; axis < 3; axis++) {
-					int start = quad * PoleShape.VERTEX_BYTES + axis * Float.BYTES;
-					// Two corners across from each other.
-					size[axis] = Math.abs(data.getFloat(start) - data.getFloat(start + 2 * PoleShape.VERTEX_BYTES));
+	void aMarkFacesEveryDirection() {
+		for (TetherStyle style : TetherStyle.values()) {
+			for (Mount mount : Mount.values()) {
+				int vertices = style.mark.vertices();
+				ByteBuffer data = ByteBuffer.allocate(vertices * PoleShape.VERTEX_BYTES).order(ByteOrder.nativeOrder());
+				style.mark.write(data, 0, 0, 0, mount, 0, 0);
+				double[][] area = new double[3][2];
+				for (int quad = 0; quad < vertices; quad += 4) {
+					for (int axis = 0; axis < 3; axis++) {
+						int next = (axis + 1) % 3;
+						int last = (axis + 2) % 3;
+						// The part along this axis of the cross product of two sides, which points to the front.
+						double toFront = side(data, quad, 0, next) * side(data, quad, 1, last)
+								- side(data, quad, 0, last) * side(data, quad, 1, next);
+						area[axis][toFront > 0 ? 0 : 1] += Math.abs(toFront);
+					}
 				}
-				for (int axis = 0; axis < 3; axis++) {
-					largest[axis] = Math.max(largest[axis], size[(axis + 1) % 3] * size[(axis + 2) % 3]);
+				for (double[] both : area) {
+					assertTrue(Math.min(both[0], both[1]) > 0.02, style + " " + mount);
 				}
-			}
-			for (double area : largest) {
-				assertTrue(area > 0.1, mount.name());
 			}
 		}
+	}
+
+	/** One coordinate of the way from a corner of a quad to the next. */
+	private static double side(ByteBuffer data, int quad, int corner, int axis) {
+		int start = (quad + corner) * PoleShape.VERTEX_BYTES + axis * Float.BYTES;
+		return data.getFloat(start + PoleShape.VERTEX_BYTES) - data.getFloat(start);
 	}
 
 	@Test
