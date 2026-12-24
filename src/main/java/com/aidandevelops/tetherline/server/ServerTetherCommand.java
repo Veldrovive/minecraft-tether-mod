@@ -12,6 +12,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.server.level.ServerLevel;
@@ -69,9 +70,9 @@ final class ServerTetherCommand {
 
 	private static int reportCleared(CommandSourceStack source, ServerLevel level, int count) {
 		if (count == 0) {
-			source.sendFailure(Component.translatable("tetherline.command.clear.none"));
+			source.sendFailure(text("clear.none"));
 		} else {
-			source.sendSuccess(() -> Component.translatable("tetherline.command.clear.done_in", nameOf(level), count),
+			source.sendSuccess(() -> text("clear.done_in", nameOf(level), count),
 					true);
 		}
 		return count;
@@ -83,16 +84,16 @@ final class ServerTetherCommand {
 		for (ServerLevel level : source.getServer().getAllLevels()) {
 			int count = TetherData.of(level).tethers().poleCount();
 			total += count;
-			counts.add(Component.translatable("tetherline.command.count.dimension", nameOf(level), count));
+			counts.add(text("count.dimension", nameOf(level), count));
 		}
-		source.sendSuccess(() -> Component.translatable("tetherline.command.count",
+		source.sendSuccess(() -> text("count",
 				ComponentUtils.formatList(counts, Component.literal(", "))), false);
 		return total;
 	}
 
 	private int reload(CommandSourceStack source) {
 		tethers.reloadRules(source.getServer());
-		source.sendSuccess(() -> Component.translatable("tetherline.command.reload", tethers.rules().toString()), true);
+		source.sendSuccess(() -> text("reload", tethers.rules().toString()), true);
 		return 1;
 	}
 
@@ -100,8 +101,14 @@ final class ServerTetherCommand {
 		if (tethers.askForUpload(source.getPlayerOrException())) {
 			return 1;
 		}
-		source.sendFailure(Component.translatable("tetherline.command.upload.no_mod"));
+		source.sendFailure(text("upload.no_mod"));
 		return 0;
+	}
+
+	/** With the English text beside the key, because an operator's client need not have the mod. */
+	private static Component text(String name, Object... values) {
+		String key = "tetherline.command." + name;
+		return Component.translatableWithFallback(key, Language.getInstance().getOrDefault(key), values);
 	}
 
 	private static Component nameOf(ServerLevel level) {

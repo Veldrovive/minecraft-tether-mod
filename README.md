@@ -1,16 +1,17 @@
 # Tetherline
 
-A client-side Fabric mod for Minecraft Java 26.4. You drop tether poles as you go; poles that can see each other join
+A Fabric mod for Minecraft Java 26.4. You drop tether poles as you go; poles that can see each other join
 with a drooping line, and the lines show the way back to an **anchor** (a base, a portal, a mine entrance). The idea is
 Astroneer's tethers, used for finding the way home.
 
-It is purely visual: nothing is placed in the world and nothing is sent to the server, so it works on any server and
-other players see nothing. The tethers are kept on this computer, one set per world and dimension.
+It is purely visual: nothing is placed in the world. On its own the client works on any server: nothing is sent to it,
+other players see nothing, and the tethers are kept on this computer, one set per server and dimension. With the same
+jar on the server, everyone there who has the mod shares one set, kept in the world save (see "Server").
 
 | Where to read | For |
 | --- | --- |
 | This file | Installing, using, the settings, building and testing |
-| `DESIGN.md` | How it works and why: the rules, the drawing, the file format, costs, the planned server side, open questions |
+| `DESIGN.md` | How it works and why: the rules, the drawing, the file format, costs, the server side, open questions |
 
 ## Requirements and installing
 
@@ -33,6 +34,9 @@ builds yet, so a jar is identified by the commit it was built from.
 | Anchor icon in the inventory | Place an anchor where you stand |
 | `/tetherline clear <radius>` | Remove all tethers within so many blocks; repeat within 10 seconds to confirm |
 | `/tetherline clear all` | Remove all tethers of this dimension; repeat within 10 seconds to confirm |
+
+In single-player and on a server with the mod, `/tetherline` is the server's command instead (see "Server"), which
+does not ask for confirmation.
 
 The keys are in the "Tetherline" category of the Controls screen; the click is whatever the game's own attack key is.
 
@@ -79,7 +83,9 @@ a few seconds to follow.
 ## Settings
 
 The settings screen opens from Mod Menu. A change takes effect on saving, without a restart; the link distance and the
-links per pole count for poles placed from then on.
+links per pole count for poles placed from then on. In single-player and on a server with the mod, the link distance
+and the links per pole are the server's rules: they are greyed out and show its values, and so is "Poles cast light"
+where the server does not allow it.
 
 | Tab | Setting | Default | Range |
 | --- | --- | --- | --- |
@@ -115,23 +121,58 @@ blocks give light.
 
 ## Where the tethers are kept
 
-`<game folder>/tetherline/singleplayer/<save folder>/<dimension>.dat` and
-`<game folder>/tetherline/multiplayer/<server address>/<dimension>.dat`: one file per dimension, so the Overworld, the
-Nether, the End and each world of a multi-world server have their own set. The previous file is kept beside it as
-`.bak`, and a file that cannot be read is moved aside as `.unreadable` instead of being overwritten. Changes are saved
+In single-player and on a server with the mod, in the world save:
+`<save>/dimensions/<namespace>/<dimension>/data/tetherline/tethers.dat`. The game writes it together with the rest of the world, and a copy of the save has its tethers. A file that cannot be
+read is moved aside as `.unreadable`.
+
+Single-player tethers from before the mod kept them in the save, in
+`<game folder>/tetherline/singleplayer/<save folder>`, are moved into the save the first time that it is opened; the old files stay beside with `.imported` added to the name.
+
+On a server without the mod, in `<game folder>/tetherline/multiplayer/<server address>/<dimension>.dat`: one file per
+dimension, so the Overworld, the Nether, the End and each world of a multi-world server have their own set.
+The previous file is kept beside it as `.bak`, and a file that cannot be read is moved aside as `.unreadable` instead of being overwritten. Changes are saved
 two seconds after the last one and on leaving. To move tethers to another computer, copy the `tetherline` folder.
 
 Known limit: a proxy network that puts several servers behind one address, each with its own `minecraft:overworld`,
 shares one set between them.
 
+## Server
+
+Put the same jar into the `mods` folder of a Fabric 26.4 server; Fabric API is the only other mod it needs. Players
+need nothing: whoever has the mod sees and changes the shared tethers, and whoever has not is sent nothing. The
+integrated server of a single-player world works the same way.
+
+At its start the server logs its rules and how many tethers each dimension has. The rules are in
+`config/tetherline-server.json`, written with the defaults at the first start:
+
+| Key | Default | Range | What it does |
+| --- | --- | --- | --- |
+| `linkDistance` | 16 | 8 to 48 | How far apart, in blocks, two poles can be and still link |
+| `linksPerPole` | 4 | 1 to 8 | How many poles a new one links to at most |
+| `polesCastLight` | true | | Whether clients may show light from the poles |
+| `tethersPerPlayer` | 0 | 0 or more | How many a player can have over all dimensions; 0 is no limit |
+| `whoMayRemove` | `anyone` | or `placer_and_operators` | Who may remove a pole or switch it between tether and anchor |
+
+`/tetherline reload` applies a changed file and tells the players. The commands are for operators (level 2), the
+console and RCON, and the owner of a single-player world, except `upload`:
+
+| Command | What it does |
+| --- | --- |
+| `/tetherline count` | How many tethers each dimension has |
+| `/tetherline clear <radius>` | Remove those within so many blocks of whoever gives the command |
+| `/tetherline clear all [dimension]` | Remove all of a dimension, by default the one the command is given in |
+| `/tetherline reload` | Read the rules again |
+| `/tetherline upload` | For every player: add the tethers this client kept for this server and dimension before the server had the mod, up to 5,000 at once. The local file stays |
+
+A client and a server with versions of the mod that do not understand each other show no tethers; the client says so
+when joining.
+
 ## Status
 
-Everything above is built. It was checked by unit tests (`./gradlew test`, 122 tests) and by scripted runs in the real
-game on the Vulkan backend with Aidan's full mod set (see "Test in the game"). Not yet tried: physical key and mouse
-presses, a multiplayer server, the OpenGL backend with the current drawing, and the styles in motion or under water.
-
-Planned and not started: an optional server side, where the same jar on a server keeps one set of tethers shared by
-everyone and enforces its rules (`DESIGN.md` section 9).
+Everything above is built. It was checked by unit tests (`./gradlew test`, 150 tests), by scripted runs in the real
+game on the Vulkan backend with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and with two
+players (see "Test in the game"). Not yet tried: physical key and mouse presses, the OpenGL backend with the current
+drawing, the styles in motion or under water, and a client and server whose versions do not understand each other.
 
 ## Build
 
@@ -149,13 +190,19 @@ compiled against are in `gradle.properties`; keep them in step with the installe
 
 | Path | Holds |
 | --- | --- |
-| `src/main/java/.../core` | The tether model: poles, links, the connection rule, path distances. No Minecraft classes |
-| `src/main/java/.../io` | The file format and the files |
-| `src/main/java/.../render` | Drawing: cell meshes, pipelines, styles |
-| `src/main/java/.../client` | Keys, clicks, the command, the spool, the hint, the inventory icon, which poles are lit |
-| `src/main/java/.../compat` | Mod Menu, YetAnotherConfigLib and LambDynamicLights, each in the one class that touches it |
-| `src/main/java/.../dev` | The scripted self-tests; they run only when asked for on the command line |
-| `src/main/resources/assets/tetherline` | Shaders and English texts |
+| `src/main` | What a dedicated server loads too; nothing in it may refer to a client class |
+| `src/main/java/.../core` | The tether model: poles, owners, links, the connection rule, path distances. No Minecraft classes |
+| `src/main/java/.../io` | The file format and the client's own files |
+| `src/main/java/.../config` | The server's rules, and what both settings files need |
+| `src/main/java/.../network` | What client and server send each other |
+| `src/main/java/.../world` | Lines of sight and where a pole stands |
+| `src/main/java/.../server` | The shared sets in the world save, the checking of requests, the server's command |
+| `src/main/resources` | `fabric.mod.json` and the English texts |
+| `src/client/java/.../render` | Drawing: cell meshes, pipelines, styles |
+| `src/client/java/.../client` | Keys, clicks, the client's command, the spool, the hint, the inventory icon, which poles are lit, following a server |
+| `src/client/java/.../compat` | Mod Menu, YetAnotherConfigLib and LambDynamicLights, each in the one class that touches it |
+| `src/client/java/.../dev` | The scripted self-tests; they run only when asked for on the command line |
+| `src/client/resources` | Shaders |
 | `src/test/java` | Unit tests |
 | `tools/launch_test.py` | Starts the game for a self-test without the launcher (macOS, Apple Silicon) |
 
@@ -166,15 +213,16 @@ There are no mixins and no access wideners.
 `tools/launch_test.py <game folder>` starts Fabric 26.4 without the launcher, using the launcher's own Java,
 libraries and assets, in a throwaway game folder: copy the jars from
 `~/Library/Application Support/minecraft/instances/fabric-26.4/mods` and the built jar into `<game folder>/mods`
-first. It prints the game's process id and writes the game's output to `<game folder>/stdout.log`. Single-player
-only (the access token is a dummy); add `--quickPlaySingleplayer <save name>` to go straight into a world in
-`<game folder>/saves`.
+first. It prints the game's process id and writes the game's output to `<game folder>/stdout.log`. The access
+token is a dummy, so it can join only servers in offline mode. Add `--quickPlaySingleplayer <save name>` to go straight
+into a world in `<game folder>/saves`, or `--quickPlayMultiplayer <address>` to join a server, and `--player=<name>`
+for another name than TetherDev.
 
 With nobody at the keyboard, add `-Dtetherline.selftest=config-screen`: the game opens the mod's settings screen
 from the title screen, saves a screenshot of each tab to `<game folder>/screenshots`, clicks through the styles without
 saving, and quits.
 
-The other modes need `--quickPlaySingleplayer <save name>` with a throwaway copy of a save, which they change
+The next modes need `--quickPlaySingleplayer <save name>` with a throwaway copy of a save, which they change
 (spectator mode, time, weather). `look` takes the same views in every style and saves them as
 `screenshots/look-<view>-<style>.png`: a chain of test tethers on open ground, by day (twice, one second apart, to
 compare the waves) and by night, then a levelled field with poles close up, a long row, the line to the player, a
@@ -188,13 +236,25 @@ trail, walks out of range, goes behind a wall, switches and removes poles, visit
 last change. On the way it presses the keys, the attack button and the inventory icon the way the game's input
 handlers do, to check what a click on a pole does and does not do, the hint, and that the icon is in the spool's place
 and on top of no other widget. It logs a `Self-test: PASS` or `FAIL` line for every check, and saves
-`screenshots/play-*.png`. Start it on a save without tethers, so delete `<game folder>/tetherline` first.
-`play-verify`, started afterwards on the same save, checks that the same tethers were loaded from the files, and then
-clears them.
+`screenshots/play-*.png`. Start it on a save without tethers.
+`play-verify`, started afterwards on the same save, checks that the same tethers were loaded from the save, and then
+clears them. It also checks the move of old files: before it, put a file with tethers in the old format at
+`<game folder>/tetherline/singleplayer/<save folder>/minecraft%3Athe_nether.dat`.
 
-`settings` lays the same trail, changes one setting after another the way the settings screen does, by night for the
+`settings` lays the same trail, changes one setting and server rule after another, by night for the
 light, and saves `screenshots/settings-*.png` along with `PASS` and `FAIL` lines. It too needs a save without tethers.
-It expects the default settings and leaves others, so delete `<game folder>/config/tetherline.json` before and after.
+It expects the default settings and leaves others, so delete `<game folder>/config/tetherline.json` and
+`tetherline-server.json` before and after.
+
+The modes for a server need a throwaway one in offline mode, with the default rules. They log `Self-test: WAITING for
+someone to ...` when something has to be done from its console, such as making the player an operator, changing a rule
+or restarting it.
+
+| Mode | What it checks |
+| --- | --- |
+| `server-without-mod` | On a server without the mod the client keeps the tethers itself, as ever. Leaves a trail in the local file |
+| `server` | After the mod was installed there: uploading that trail, every request, a refusal, the Nether, joining again, a restart, 70,000 tethers |
+| `server-first-player`, `server-second-player` | Two games at once, each in a game folder of its own and with `-Dtetherline.selftest.peer=<the other's folder>`: both have the same poles, ids and links after every change, and `placer_and_operators` holds. The second player must be called TetherB and not be an operator; start it when the first waits for it |
 
 Every launch opens a game window. A build goes into the real `mods` folder only after it was reviewed.
 
