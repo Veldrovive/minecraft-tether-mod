@@ -6,6 +6,8 @@
 	"tetherline.message.too_many": "You have as many tethers as this server allows",
 	"tetherline.message.not_yours": "Only whoever placed this tether, or an operator, can change it",
 	"tetherline.message.out_of_reach": "That tether is too far away",
+	"tetherline.message.no_surface": "There is nothing to fix a tether to there",
+	"tetherline.message.look_at_block": "Look at a block within reach to place a tether there",
 	"tetherline.message.gone": "That tether is no longer there",
 	"tetherline.message.upload_too_large": "Too many tethers to upload at once",
 	"tetherline.message.upload_unreadable": "The server could not read the tethers",

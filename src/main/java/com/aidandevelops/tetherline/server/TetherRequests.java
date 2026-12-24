@@ -1,7 +1,7 @@
 package com.aidandevelops.tetherline.server;
 
 import java.util.UUID;
-
+import java.util.function.Predicate;
 
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
@@ -39,6 +39,18 @@ final class TetherRequests {
 			return Refusal.OUT_OF_REACH;
 		}
 		return rules.allowChange(tethers.owner(pole), player, operator) ? null : Refusal.NOT_YOURS;
+	}
+
+	/**
+	 * @param hasSurface whether a pole can be fixed to something at a position; only asked near the eyes
+	 * @return why a pole may not be placed at a position the player's client came up with, or null if it may
+	 */
+	static @Nullable Refusal checkPlace(PolePosition position, double eyeX, double eyeY, double eyeZ,
+			Predicate<PolePosition> hasSurface) {
+		if (!isWithinReach(position, 0.0, eyeX, eyeY, eyeZ)) {
+			return Refusal.OUT_OF_REACH;
+		}
+		return hasSurface.test(position) ? null : Refusal.NO_SURFACE;
 	}
 
 	/** @param height how much of the pole counts, from its base, in blocks */

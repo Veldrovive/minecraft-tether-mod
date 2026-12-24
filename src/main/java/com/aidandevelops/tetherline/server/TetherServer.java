@@ -78,6 +78,7 @@ public final class TetherServer {
 		ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
 				(player, origin, destination) -> sendTethers(player, destination));
 		receive(TetherPayloads.Place.TYPE, (player, request) -> place(player, request.anchor()));
+		receive(TetherPayloads.PlaceAt.TYPE, (player, request) -> placeAt(player, request.position(), request.anchor()));
 		receive(TetherPayloads.Remove.TYPE, (player, request) -> remove(player, request.id()));
 		receive(TetherPayloads.SwitchAnchor.TYPE, (player, request) -> switchAnchor(player, request.id()));
 		receive(TetherPayloads.Upload.TYPE, this::upload);
@@ -129,6 +130,16 @@ public final class TetherServer {
 
 	private void place(ServerPlayer player, boolean anchor) {
 		place(player, new BlockSight(player.level()).polePosition(player), anchor);
+	}
+
+	private void placeAt(ServerPlayer player, PolePosition position, boolean anchor) {
+		Refusal refusal = TetherRequests.checkPlace(position, player.getX(), player.getEyeY(), player.getZ(),
+				new BlockSight(player.level())::hasSurface);
+		if (refusal == null) {
+			place(player, position, anchor);
+		} else {
+			refuse(player, refusal);
+		}
 	}
 
 	private void place(ServerPlayer player, PolePosition position, boolean anchor) {

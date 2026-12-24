@@ -10,6 +10,8 @@ public enum Refusal {
 	TOO_MANY,
 	NOT_YOURS,
 	OUT_OF_REACH,
+	/** There is nothing to fix a pole to where one was to be placed. */
+	NO_SURFACE,
 	/** Someone else was faster. */
 	GONE,
 	UPLOAD_TOO_LARGE,

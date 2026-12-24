@@ -8,6 +8,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.SightTest;
@@ -28,6 +29,19 @@ public record BlockSight(Level level) implements SightTest {
 		// Without an entity, so that the answer depends on the blocks only.
 		return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
 				CollisionContext.empty()));
+	}
+
+	/** Where a pole stands that this player places on the block they look at, or null if none is within their reach. */
+	public @Nullable PolePosition lookedAt(Player player) {
+		return PoleSurface.lookedAt(level, player.getEyePosition(), player.getViewVector(1.0F),
+				player.blockInteractionRange());
+	}
+
+	/** Whether there is something at this position that a pole can be fixed to. */
+	public boolean hasSurface(PolePosition position) {
+		// The surface can be in the next block, and that in the next chunk.
+		return isLoaded(position.baseX() - 1.0, position.baseZ() - 1.0, position.baseX() + 1.0, position.baseZ() + 1.0)
+				&& PoleSurface.holds(level, position);
 	}
 
 	/** Where a pole stands that this player places at their feet now. */

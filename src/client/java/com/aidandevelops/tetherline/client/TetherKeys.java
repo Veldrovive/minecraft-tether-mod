@@ -10,23 +10,44 @@ import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.Tetherline;
 
-/** The mod's keys, in a category of their own on the Controls screen. */
+/**
+ * The mod's keys, in a category of their own on the Controls screen. With Shift held they place a pole on the block
+ * looked at.
+ */
 public final class TetherKeys {
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
 			Identifier.fromNamespaceAndPath(Tetherline.MOD_ID, "tethers"));
 
+	/** Notes whether Shift is down when the key goes down, because it can be up again when the next tick asks. */
+	private static final class PlacingKey extends KeyMapping {
+		private boolean withShift;
+
+		PlacingKey(String name, int key, int order) {
+			super("key." + Tetherline.MOD_ID + "." + name, InputConstants.Type.KEYBOARD, key, CATEGORY, order);
+		}
+
+		@Override
+		public void setDown(boolean down) {
+			super.setDown(down);
+			if (down) {
+				withShift = Minecraft.getInstance().hasShiftDown();
+			}
+		}
+	}
+
 	private final TetherActions actions;
-	private final KeyMapping placeTether = register("place_tether", InputConstants.KEY_J, 0);
-	private final KeyMapping placeAnchor = register("place_anchor", InputConstants.KEY_K, 1);
+	private final PlacingKey placeTether = register("place_tether", InputConstants.KEY_J, 0);
+	private final PlacingKey placeAnchor = register("place_anchor", InputConstants.KEY_K, 1);
 
 	public TetherKeys(TetherActions actions) {
 		this.actions = actions;
 	}
 
 	/** @param order the key's place in the category */
-	private static KeyMapping register(String name, int key, int order) {
-		return KeyMappingHelper.registerKeyMapping(new KeyMapping("key." + Tetherline.MOD_ID + "." + name,
-				InputConstants.Type.KEYBOARD, key, CATEGORY, order));
+	private static PlacingKey register(String name, int key, int order) {
+		PlacingKey mapping = new PlacingKey(name, key, order);
+		KeyMappingHelper.registerKeyMapping(mapping);
+		return mapping;
 	}
 
 	/** What the player knows a key by, or null if it is not bound to any. */
@@ -47,10 +68,18 @@ public final class TetherKeys {
 			return;
 		}
 		while (placeTether.consumeClick()) {
-			actions.placeOrRemoveTether(client.player);
+			if (placeTether.withShift) {
+				actions.placeOnSurface(client.player, false);
+			} else {
+				actions.placeOrRemoveTether(client.player);
+			}
 		}
 		while (placeAnchor.consumeClick()) {
-			actions.placeOrSwitchAnchor(client.player);
+			if (placeAnchor.withShift) {
+				actions.placeOnSurface(client.player, true);
+			} else {
+				actions.placeOrSwitchAnchor(client.player);
+			}
 		}
 	}
 }

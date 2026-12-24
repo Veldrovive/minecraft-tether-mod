@@ -2,6 +2,8 @@ package com.aidandevelops.tetherline.client;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+
 import com.aidandevelops.tetherline.core.Placement;
 import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherSet;
@@ -70,6 +72,24 @@ public final class TetherActions {
 		}
 		BlockSight sight = new BlockSight(player.level());
 		place(player, sight.polePosition(player), anchor, sight);
+	}
+
+	/** Places a pole on the side of a block the player looks at, whatever pole is there to be looked at. */
+	public void placeOnSurface(LocalPlayer player, boolean anchor) {
+		if (world.tethers() == null) {
+			return;
+		}
+		BlockSight sight = new BlockSight(player.level());
+		PolePosition position = sight.lookedAt(player);
+		if (position == null) {
+			player.sendOverlayMessage(Component.translatable("tetherline.message.look_at_block"));
+		} else if (world.keptByServer()) {
+			ClientPlayNetworking.send(new TetherPayloads.PlaceAt(position, anchor));
+		} else if (sight.hasSurface(position)) {
+			place(player, position, anchor, sight);
+		} else {
+			player.sendOverlayMessage(Refusal.NO_SURFACE.message());
+		}
 	}
 
 	/** In this client's own set. */

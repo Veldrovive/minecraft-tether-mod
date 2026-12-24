@@ -72,6 +72,25 @@ class TetherRequestsTest {
 	}
 
 	@Test
+	void aPoleCanBePlacedOnASurfaceWithinReach() {
+		PolePosition wall = new PolePosition(5, 32, 0, Mount.WEST, 0);
+		// Its base is at 5, 2, 0.5: the pole itself comes nearer, which does not count.
+		assertNull(TetherRequests.checkPlace(wall, -2.9, 2, 0.5, position -> position == wall));
+		assertEquals(Refusal.OUT_OF_REACH, TetherRequests.checkPlace(wall, -3.1, 2, 0.5, position -> true));
+		assertEquals(Refusal.OUT_OF_REACH, TetherRequests.checkPlace(wall, Double.NaN, 2, 0.5, position -> true));
+		assertEquals(Refusal.NO_SURFACE, TetherRequests.checkPlace(wall, 2, 2, 0.5, position -> false));
+	}
+
+	/** The blocks there may not even be loaded. */
+	@Test
+	void aSurfaceOutOfReachIsNotLookedFor() {
+		assertEquals(Refusal.OUT_OF_REACH, TetherRequests.checkPlace(
+				PolePosition.onFloor(Integer.MAX_VALUE, Integer.MIN_VALUE, 0), 0, 0, 0, position -> {
+					throw new AssertionError();
+				}));
+	}
+
+	@Test
 	void mergedPolesKeepTheirMounts() {
 		TetherSet own = new TetherSet();
 		PolePosition wall = new PolePosition(5, 32, 0, Mount.EAST, 7);
