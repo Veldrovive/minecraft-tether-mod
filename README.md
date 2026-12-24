@@ -106,7 +106,7 @@ and so is "Poles cast light" where the server does not allow it.
 | Waves | Wave spacing (Dimming only) | 10 blocks | 4 to 40 |
 | Waves | Wave depth (Dimming only) | 30% | 5 to 80% |
 | Waves | Wiggle height (Wiggle only) | 20 cm | 2 to 30, up and as much down, in the middle of a line; lines shorter than 12 blocks move less; a block is 100 cm |
-| Waves | Wiggle length (Wiggle only) | 2 lines | 0.5 to 6: how many lines from pole to pole one wave spans, however long they are |
+| Waves | Wiggle length (Wiggle only) | 1.25 lines | 0.5 to 6: how many lines from pole to pole one wave spans, however long they are |
 | On screen | Show spool | on | |
 | On screen | Spool corner | bottom right | any corner |
 | On screen | Spool distance from side, from top or bottom | 4 pixels each | 0 to 200 |

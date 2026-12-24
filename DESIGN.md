@@ -150,19 +150,26 @@ of place): the line itself moves up and down in a long, slow wave that travels t
 animation" chooses: Dimming, Wiggle, or Auto (default), which dims Glow and sways Rope and Chain. A line either dims
 or sways, never both.
 
-- **Shape** (Aidan: "a large wavelength and low frequency... like a sway"): a continuous sine along `d`, 1.6 times the
-  wave spacing long (16 blocks at the default, about one full link) and travelling at 0.95 of the wave speed, which
-  gives a period of 5.6 seconds. Vertical only. Height is a setting, 2 to 30 cm, default 20 cm: the greatest
-  movement on a link about one wave long. From 14 blocks away 12 cm is hard to see and 30 cm is plain.
-- **The ends stay on the poles, and the wave runs through them** (Aidan: "so that it looks like waves flow from one
-  to the adjacent one"). On each link the lift is the travelling wave minus the straight line between the values
-  the wave has at the link's two poles: `H * (w(d(s)) - [(1 - s/L) * w(dA) + (s/L) * w(dB)])`, with `H` half the
-  height setting. It is exactly 0 at both poles, has its full size right up to them, and because `d` is continuous
-  through a pole the line passes through the head as one curve that rocks on it; a short link barely moves, like
-  a short taut rope. The first version faded the wave out over four blocks before each pole instead, which made
-  every link sway by itself. What a fixed pole still does: the height of a crest goes to nothing as it passes the
-  pole and grows again behind it (about 1.4 seconds at the defaults); what passes through is the tilt and the
-  timing. A crest that visibly crosses a pole would need the line to move on the pole.
+- **Shape** (Aidan's formula, after two versions that did not read): `D` is the distance to the nearest anchor
+  counted in links, whole links for the poles and the fraction between them, and the lift is
+  `H * amp(L) * sin(pi * u) * sin(2 pi * (D / wavelength + t / period))`, with `u` the place on the link from 0 to
+  1. The second sine is one wave that travels toward the anchor along all links; because it goes by `D`, every link
+  holds the same part of a wave whatever its length, and what reaches a pole comes out of the next link at that
+  moment. The first sine is an envelope that pinches at every pole: there the line does not move, it only pivots.
+- **Wavelength** is the setting "Wiggle length" in links, 0.5 to 6, default 1.25. The product of the two sines is
+  two waves of half the size; below 2 links both run toward the anchor, at 2 one of them has no direction (the link
+  just bobs) and above 2 it runs away from the anchor, so long waves hide the direction. At 1 every link does the
+  same at the same moment; 1.25 staggers them and the low point of a link still moves toward the anchor for 98% of
+  a round. **Period** is 16.8 / wave speed seconds: 5.6 at the default. **Height** `H` is the setting "Wiggle
+  height", 2 to 30 cm, default 20: the movement at the middle of a link of 12 blocks or more; `amp` scales it down
+  in proportion on a shorter link, like a short taut rope. Vertical only.
+- **Hop counts.** The model keeps, beside each pole's path distance, the number of links on that same shortest
+  path (fewer links win an exact tie), updated wherever the distance is; neither is stored or sent. Between two
+  anchors, where the path distance peaks inside a link, `D` is rounded over the peak so the two halves meet
+  without a corner.
+- **What was tried before:** a fade over four blocks at each pole (every link swayed by itself), then the wave
+  minus the straight line between its values at the two poles (smooth through the poles, but with a wave as long
+  as a link it looked like a standing wave and the direction could not be read).
 - **The line turns with its slope** (Aidan: "we do have to angle the segments"): the vertex shader adds the slope of
   the lift to the resting tangent before it works out the strip's width direction, so the rope's twist and the
   chain's links stay square to the line instead of being sheared. The extra length, under 2% at the greatest
@@ -172,8 +179,7 @@ or sways, never both.
   length of the animation in force, so switching between the two does not jump. Cell bounds allow for the greatest
   height, so nothing is culled wrongly.
 - **Known limits:** line segments are 1.5 blocks long, so at 30 cm with the smallest spacing the sway shows corners;
-  where `d` peaks inside a link (between two anchors) the two halves mirror each other and meet in a corner that
-  is visible at 30 cm; world light is not recomputed for the moved line; with the greatest droop (8%) the default
+  world light is not recomputed for the moved line; with the greatest droop (8%) the default
   height dips a 16-block link about 14 cm into level ground (at the default 5% it stays 16 cm above).
 
 ## 5. The spool
@@ -293,10 +299,9 @@ line's surface, and whether the line glows or is lit by the world.
   lights behave as for blocks. The game does not say where light changed, so the cells within 48 blocks of the
   player take turns to be re-meshed, one every 10 ticks; a new torch can take a few seconds to show. Farther cells
   keep the light they were meshed with. Glow ignores world light.
-- **Vertices:** line 28 bytes: position, tangent with the side of the strip, path distance, cell origin, light
-  as two bytes, and three 16-bit fractions for the sway and the pattern: the place on the link (exactly 0 and 1 at
-  its ends), the link's length out of 96 blocks, and the place where `d` peaks. From these and its own `d` the
-  shader recovers `d` at both poles. Pole 20. Glow carries the light bytes unused, so there is one mesh format.
+- **Vertices:** line 32 bytes: position, tangent with the side of the strip, path distance, cell origin, the
+  distance in links `D` as a float and how it changes along the link, the place on the link (exactly 0 and 1 at
+  its ends) and the link's length as 16-bit fractions, light as two bytes. Pole 20. Glow carries the light bytes unused, so there is one mesh format.
 - All styles keep the attach height, pole heights and the widest radius, so placing, linking and looking at a
   pole are the same.
 - The waves dim or sway the line in every style (section 4). The tether colour tints Glow only and is greyed out otherwise. The
@@ -449,7 +454,7 @@ at once, values baked into meshes (droop, pole colours, draw distance) re-mesh t
 | --- | --- |
 | Tethers | Link distance (8 to 48, default 16), links per pole (1 to 8, default 4), draw distance (64 to 512, default 256), click a pole to remove it |
 | Look | Style (Glow, Rope, Chain), tether colour, anchor colour, ribbon width (0.04 to 0.30 block, default 0.10), droop (0 to 8%, default 5%) |
-| Waves | On/off, animation (Auto, Dimming, Wiggle), speed (0.5 to 16 blocks/s, default 3), spacing (4 to 40 blocks, default 10), depth (5 to 80%, default 30%), wiggle height (2 to 30 cm, default 20) |
+| Waves | On/off, animation (Auto, Dimming, Wiggle), speed (0.5 to 16 blocks/s, default 3), spacing (4 to 40 blocks, default 10), depth (5 to 80%, default 30%), wiggle height (2 to 30 cm, default 20), wiggle length (0.5 to 6 links, default 1.25) |
 | On screen | Spool on/off, corner, offsets, size (50 to 300%); ribbon to the player on/off; hint when looking at a pole; inventory button |
 | Light | Poles cast light, pole brightness (default 8), anchor brightness (default 12) |
 
@@ -497,8 +502,8 @@ its phase is advanced frame by frame.
    key or mouse press yet.
 6b. Styles: Rope and Chain beside Glow. **Done**, seen in stills by day, by night, by a torch and in a dark room;
    not yet in motion or under water.
-6c. The sway as a second wave animation. **Done**, seen in stills only (two a known time apart gave the direction
-   and 2.9 blocks a second); not yet seen in motion.
+6c. The sway as a second wave animation. **Done** in its third form; stills and offline animations made from the
+   shader's own text agree with the formula. Aidan judges the motion in the game.
 7. Server side. **Done**: one shared set per dimension in the world save, rules, commands, upload and import of
    older local tethers; checked by scripted clients on a throwaway dedicated server (section 9).
 8. Install into `instances/fabric-26.4/mods`. **Done** on 2026-12-23 with Aidan's go-ahead; the file there is

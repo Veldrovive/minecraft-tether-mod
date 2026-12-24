@@ -14,7 +14,7 @@ public final class TetherLook {
 	public static final int DEFAULT_WAVE_SPACING = 10;
 	public static final int DEFAULT_WAVE_DEPTH_PERCENT = 30;
 	public static final int DEFAULT_WIGGLE_HEIGHT_CM = 20;
-	public static final float DEFAULT_WIGGLE_LENGTH = 2.0F;
+	public static final float DEFAULT_WIGGLE_LENGTH = 1.25F;
 
 	/** Links longer than this droop no deeper: poles are too short for it, and a ribbon must stay off the ground. */
 	public static final double MAX_DROOPING_LENGTH = 10.0;
