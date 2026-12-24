@@ -17,8 +17,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The tethers of one dimension: poles, the links between them, and each pole's distance along the links to its
- * nearest anchor, in blocks and in links. Built for hundreds of thousands of poles: they live in primitive arrays, not objects, and changes
- * and queries cost only what is near them.
+ * nearest anchor, in blocks and in links. Built for hundreds of thousands of poles: they live in primitive arrays, not
+ * objects, and changes and queries cost only what is near them.
  *
  * <p>A pole is known by an id that is never reused. It stands at the centre of a block column, at a height in
  * sixteenths of a block. Links are undirected, and always reported with the lower id first. A pole can have an owner,

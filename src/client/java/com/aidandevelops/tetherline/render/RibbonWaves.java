@@ -46,8 +46,7 @@ public final class RibbonWaves {
 	}
 
 	/**
-	 * Where on a link the path distance stops growing and starts to shrink, as a fraction of its length from the first
-	 * end.
+	 * Where on a link the path distance stops growing and starts to shrink, as a fraction of its length from the first end.
 	 *
 	 * @return 1 if the distance only grows, 0 if it only shrinks or no anchor can be reached
 	 */
