@@ -136,6 +136,7 @@ final class ServerSelfTest implements ClientTickEvents.EndTick {
 			TetherlineConfig own = TetherlineConfig.get();
 			TestSettingsScreen.checkOption(client, "link_distance", 32, false);
 			TestSettingsScreen.checkOption(client, "links_per_pole", 1, false);
+			TestSettingsScreen.checkOption(client, "smallest_loop", 5, false);
 			TestSettingsScreen.checkOption(client, "poles_cast_light", false, false);
 			TestSettingsScreen.checkOption(client, "draw_distance", own.drawDistance, true);
 			Script.check("the player's own settings are kept", own.linkDistance == 16 && own.linksPerPole == 4
