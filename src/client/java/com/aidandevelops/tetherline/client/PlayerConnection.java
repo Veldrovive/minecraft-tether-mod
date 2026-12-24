@@ -29,6 +29,8 @@ public final class PlayerConnection {
 	private @Nullable TetherSet checkedSet;
 	private long checkedVersion;
 	private @Nullable ConnectionProbe probe;
+	/** What the rule did not use of its sight tests in a check, which the ribbon may: a check never costs more than those. */
+	private int raysLeft;
 
 	public PlayerConnection(TetherWorld world, TetherRenderer renderer) {
 		this.world = world;
@@ -65,13 +67,17 @@ public final class PlayerConnection {
 		boolean lastPoleStands = probe != null && tethers.contains(probe.poleId());
 		BlockSight sight = new BlockSight(player.level());
 		TetherRules rules = world.rules();
-		probe = tethers.probe(sight.polePosition(player), rules, sight);
+		raysLeft = rules.sightTests();
+		probe = tethers.probe(sight.polePosition(player), rules, (ax, ay, az, bx, by, bz) -> {
+			raysLeft--;
+			return sight.clear(ax, ay, az, bx, by, bz);
+		});
 		checkedVersion = tethers.version();
 		ticksSinceCheck = 0;
 
 		spool.update(probe, rules.linkDistance(), lastPoleStands, Util.getMillis());
 		if (probe.state() == ConnectionProbe.State.CONNECTED && config.ribbonToPlayer) {
-			renderer.connectPlayer(probe.poleId());
+			renderer.connectPlayer(probe.poleId(), player, sight, raysLeft);
 		} else {
 			renderer.disconnectPlayer();
 		}

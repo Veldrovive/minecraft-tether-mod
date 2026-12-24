@@ -147,8 +147,8 @@ it toward the anchor.
 
 A second way to show the same direction (Aidan's idea, for the rope and the chain, where bands of dimming look out
 of place): the line itself moves up and down in a long, slow wave that travels toward the anchor. The setting "Wave
-animation" chooses: Dimming, Wiggle, or Auto (default), which dims Glow and sways Rope and Chain. A line either dims
-or sways, never both.
+animation" chooses: Dimming, Wiggle, Both, or Auto (default), which dims Glow and sways Rope and Chain. Under Both
+a line sways while the bands of dimming run along it, each with its own motion.
 
 - **Shape** (Aidan's formula, after two versions that did not read): `D` is the distance to the nearest anchor
   counted in links, whole links for the poles and the fraction between them, and the lift is
@@ -175,10 +175,10 @@ or sways, never both.
   chain's links stay square to the line instead of being sheared. The extra length, under 2% at the greatest
   height, is ignored.
 - **In the vertex shader only.** Nothing is re-meshed and nothing is computed per tether: the per-frame block
-  carries the height (0 while dimming is in force) and the one wave phase, which is advanced with the speed and
-  length of the animation in force, so switching between the two does not jump. Cell bounds allow for the greatest
+  carries the height (0 while the sway is not in force) and a phase for each animation; both phases always
+  advance, so switching between the four values makes neither pattern jump. Cell bounds allow for the greatest
   height, so nothing is culled wrongly.
-- **Known limits:** line segments are 1.5 blocks long, so at 30 cm with the smallest spacing the sway shows corners;
+- **Known limits:** line segments are 1.5 blocks long, so at 30 cm with the shortest wiggle length the sway shows corners;
   world light is not recomputed for the moved line; with the greatest droop (8%) the default
   height dips a 16-block link about 14 cm into level ground (at the default 5% it stays 16 cm above).
 
@@ -202,9 +202,24 @@ found the first, hotbar-slot-sized one too large), crisp at GUI scales 1 to 4. T
 middle of the screen: in a left-hand corner the drawing is mirrored. Nothing in it is animated. While an inventory
 screen shows the anchor button in its place, the spool is not drawn; both take their place from one piece of code.
 
-A ribbon is also drawn from the connected pole to the player's waist, as in Astroneer (visible in third person and
-when you look down or back). It carries no information of its own and can be switched off in the settings. Its
-waves continue from the pole's path distance.
+A ribbon is also drawn to the player's waist, as in Astroneer (visible in third person and when you look down or
+back). It carries no information of its own and can be switched off in the settings.
+
+- **It ends on the nearest line, not on the pole** (Aidan, after Astroneer: the jump from pole to pole while
+  running along a line was distracting). Only the drawing changed: which pole the player is connected to, the
+  range, the sight test and the spool still go by the nearest pole, because "connected" has to keep meaning that a
+  pole placed here would link. The ribbon ends at the nearest point of the lines that leave the connected pole.
+  The line beside the player always joins the two poles the connection switches between, and the nearest point on
+  it is the same for both, so the end slides along the line. A pole without lines, or a point hidden by blocks,
+  gives the pole's head as before.
+- **On the line as drawn:** the end takes the line's droop and the sway's lift at that point in that frame. The
+  lift is worked out on the CPU from the frame's phase, a second copy of the shader's formula that a unit test
+  pins to the shader's own text. The ribbon's waves and brightness continue from the line's values at the point.
+- **Cost and smoothing:** each frame a projection onto the connected pole's lines that are in sight (usually one
+  or two); sight to the point is tested in the existing connection check with rays left over from its budget of
+  8, and a change of sight counts after two checks in a row. Another line must be 0.4 block nearer to take over,
+  and a change of line or a fall back to the pole eases over a quarter of a second. Inside a sharp bend the
+  nearest point really does leap from one line to the next; during that ease the end is on neither.
 
 ## 6. How it is drawn
 
@@ -454,7 +469,7 @@ at once, values baked into meshes (droop, pole colours, draw distance) re-mesh t
 | --- | --- |
 | Tethers | Link distance (8 to 48, default 16), links per pole (1 to 8, default 4), draw distance (64 to 512, default 256), click a pole to remove it |
 | Look | Style (Glow, Rope, Chain), tether colour, anchor colour, ribbon width (0.04 to 0.30 block, default 0.10), droop (0 to 8%, default 5%) |
-| Waves | On/off, animation (Auto, Dimming, Wiggle), speed (0.5 to 16 blocks/s, default 3), spacing (4 to 40 blocks, default 10), depth (5 to 80%, default 30%), wiggle height (2 to 30 cm, default 20), wiggle length (0.5 to 6 links, default 1.25) |
+| Waves | On/off, animation (Auto, Dimming, Wiggle, Both), speed (0.5 to 16 blocks/s, default 3), spacing (4 to 40 blocks, default 10), depth (5 to 80%, default 30%), wiggle height (2 to 30 cm, default 20), wiggle length (0.5 to 6 links, default 1.25) |
 | On screen | Spool on/off, corner, offsets, size (50 to 300%); ribbon to the player on/off; hint when looking at a pole; inventory button |
 | Light | Poles cast light, pole brightness (default 8), anchor brightness (default 12) |
 

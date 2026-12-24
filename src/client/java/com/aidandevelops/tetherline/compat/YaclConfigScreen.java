@@ -68,9 +68,10 @@ public final class YaclConfigScreen {
 		Runnable greyOutWhatHasNoEffect = () -> {
 			// The other styles have the colours of their material.
 			tetherColor.setAvailable(style.pendingValue() == TetherStyle.GLOW);
-			boolean wiggles = waveAnimation.pendingValue().inForce(style.pendingValue()) == WaveAnimation.WIGGLE;
-			waveSpacing.setAvailable(!wiggles);
-			waveDepth.setAvailable(!wiggles);
+			boolean dims = waveAnimation.pendingValue().dims(style.pendingValue());
+			boolean wiggles = waveAnimation.pendingValue().wiggles(style.pendingValue());
+			waveSpacing.setAvailable(dims);
+			waveDepth.setAvailable(dims);
 			wiggleHeight.setAvailable(wiggles);
 			wiggleLength.setAvailable(wiggles);
 		};

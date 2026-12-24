@@ -102,16 +102,16 @@ public final class TetherlineConfig {
 	public WaveAnimation waveAnimation = WaveAnimation.AUTO;
 	/** Blocks per second, toward the anchor. */
 	public float waveSpeed = TetherLook.DEFAULT_WAVE_SPEED;
-	/** Only for {@link WaveAnimation#DIMMING}. */
+	/** Only for lines that dim. */
 	public int waveSpacing = TetherLook.DEFAULT_WAVE_SPACING;
-	/** How much of the brightness a band takes away at its darkest. Only for {@link WaveAnimation#DIMMING}. */
+	/** How much of the brightness a band takes away at its darkest. Only for lines that dim. */
 	public int waveDepthPercent = TetherLook.DEFAULT_WAVE_DEPTH_PERCENT;
 	/**
 	 * In hundredths of a block, how far the line rises and sinks at most, which it does in the middle of a long link. Only
-	 * for {@link WaveAnimation#WIGGLE}.
+	 * for lines that wiggle.
 	 */
 	public int wiggleHeightCm = TetherLook.DEFAULT_WIGGLE_HEIGHT_CM;
-	/** Of one wave, in links, however long these are. Only for {@link WaveAnimation#WIGGLE}. */
+	/** Of one wave, in links, however long these are. Only for lines that wiggle. */
 	public float wiggleLength = TetherLook.DEFAULT_WIGGLE_LENGTH;
 
 	public boolean showSpool = true;

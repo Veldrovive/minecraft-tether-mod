@@ -7,7 +7,9 @@ public enum WaveAnimation {
 	/** Darker bands run along a line that keeps still. */
 	DIMMING,
 	/** A line that keeps its brightness sways up and down, in long waves that run along it. */
-	WIGGLE;
+	WIGGLE,
+	/** A line sways while bands run along it, each at its own pace. */
+	BOTH;
 
 	/** @return what this choice comes to with a style: never {@link #AUTO} */
 	public WaveAnimation inForce(TetherStyle style) {
@@ -16,5 +18,13 @@ public enum WaveAnimation {
 		}
 		// A line that gives off light can dim. One of rope or iron can only move.
 		return style.lit ? WIGGLE : DIMMING;
+	}
+
+	public boolean dims(TetherStyle style) {
+		return inForce(style) != WIGGLE;
+	}
+
+	public boolean wiggles(TetherStyle style) {
+		return inForce(style) != DIMMING;
 	}
 }

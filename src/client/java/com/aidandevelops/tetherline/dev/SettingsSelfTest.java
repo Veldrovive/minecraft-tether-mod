@@ -44,6 +44,8 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 	/** Within the default draw distance, but not within the shortest. */
 	private static final double HIGH_ABOVE = 130.0;
 	private static final int WAVES_TAB = 2;
+	/** With the ticks a picture takes, one second. */
+	private static final int TICKS_BETWEEN_PAIR = 15;
 	/** For the light engine to notice and the world around the poles to be meshed again. */
 	private static final int TICKS_FOR_LIGHT = 60;
 
@@ -132,10 +134,10 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 			TestSettingsScreen.change(client, "style", TetherStyle.ROPE);
 			checkWaveOptions(WaveAnimation.AUTO, TetherStyle.ROPE, WaveAnimation.WIGGLE);
 			TestSettingsScreen.change(client, "wiggle_height", (int) TetherlineConfig.WIGGLE_HEIGHT_CM.max());
-			TestSettingsScreen.change(client, "wiggle_length", 1.25F);
+			TestSettingsScreen.change(client, "wiggle_length", 1.5F);
 			checkFile("\"waveAnimation\": \"AUTO\"");
 			checkFile("\"wiggleHeightCm\": 30");
-			checkFile("\"wiggleLength\": 1.25");
+			checkFile("\"wiggleLength\": 1.5");
 		}).waitTicks(TICKS_TO_SHOW).screenshot("settings-waves-tab-rope").run(() -> client.gui.screen().onClose())
 				.waitTicks(TICKS_TO_SHOW).screenshot("settings-wiggle-auto-rope")
 				.run(() -> TestSettingsScreen.open(client)).waitTicks(TICKS_TO_ARRIVE).run(() -> {
@@ -149,6 +151,9 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 					checkFile("\"waveAnimation\": \"WIGGLE\"");
 					client.gui.screen().onClose();
 				}).waitTicks(TICKS_TO_SHOW).screenshot("settings-wiggle-glow");
+		for (TetherStyle style : new TetherStyle[] {TetherStyle.ROPE, TetherStyle.GLOW}) {
+			showBoth(style);
+		}
 		change("the default wave animation", settings -> {
 			settings.waveAnimation = WaveAnimation.AUTO;
 			settings.wiggleHeightCm = new TetherlineConfig().wiggleHeightCm;
@@ -156,14 +161,27 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 		});
 	}
 
+	/** Dimming and wiggle at once, in two pictures a second apart. */
+	private void showBoth(TetherStyle style) {
+		String name = "settings-both-" + style.name().toLowerCase(Locale.ROOT);
+		script.run(() -> TestSettingsScreen.open(client)).waitTicks(TICKS_TO_ARRIVE).run(() -> {
+			TestSettingsScreen.tabBar(client).selectTab(WAVES_TAB, false);
+			TestSettingsScreen.change(client, "style", style);
+			TestSettingsScreen.change(client, "wave_animation", WaveAnimation.BOTH);
+			checkWaveOptions(WaveAnimation.BOTH, style, WaveAnimation.BOTH);
+			checkFile("\"waveAnimation\": \"BOTH\"");
+		}).waitTicks(TICKS_TO_SHOW).screenshot(name + "-tab").run(() -> client.gui.screen().onClose())
+				.waitTicks(TICKS_TO_SHOW).screenshot(name).waitTicks(TICKS_BETWEEN_PAIR).screenshot(name + "-later");
+	}
+
 	private void checkWaveOptions(WaveAnimation chosen, TetherStyle style, WaveAnimation inForce) {
 		Script.check(chosen + " with " + style + " is " + inForce, config.waveAnimation == chosen
 				&& config.style == style && config.waveAnimation.inForce(config.style) == inForce);
 		TestSettingsScreen.checkOption(client, "wave_animation", chosen, true);
-		TestSettingsScreen.checkOption(client, "wave_spacing", config.waveSpacing, inForce == WaveAnimation.DIMMING);
-		TestSettingsScreen.checkOption(client, "wave_depth", config.waveDepthPercent, inForce == WaveAnimation.DIMMING);
-		TestSettingsScreen.checkOption(client, "wiggle_height", config.wiggleHeightCm, inForce == WaveAnimation.WIGGLE);
-		TestSettingsScreen.checkOption(client, "wiggle_length", config.wiggleLength, inForce == WaveAnimation.WIGGLE);
+		TestSettingsScreen.checkOption(client, "wave_spacing", config.waveSpacing, inForce != WaveAnimation.WIGGLE);
+		TestSettingsScreen.checkOption(client, "wave_depth", config.waveDepthPercent, inForce != WaveAnimation.WIGGLE);
+		TestSettingsScreen.checkOption(client, "wiggle_height", config.wiggleHeightCm, inForce != WaveAnimation.DIMMING);
+		TestSettingsScreen.checkOption(client, "wiggle_length", config.wiggleLength, inForce != WaveAnimation.DIMMING);
 	}
 
 	private static void checkFile(String setting) {
