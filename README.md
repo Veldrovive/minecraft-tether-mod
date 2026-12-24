@@ -32,6 +32,8 @@ builds yet, so a jar is identified by the commit it was built from.
 | `K` | Place an anchor; while looking at a pole, switch it between tether and anchor |
 | Shift + `J` | Place a tether on the block you look at: on its top, on a side or, hanging down, on its underside |
 | Shift + `K` | The same with an anchor |
+| `M` | While looking at a pole, open the menu of colors to mark it with; `M` again picks the last color used |
+| Shift + `M` | While looking at a pole, mark it with the last color at once, or take that mark away again |
 | Left click on a pole | Remove it, and leave what is behind it alone; holding the button to mine never removes one |
 | Anchor icon in the inventory | Place an anchor where you stand |
 | `/tetherline clear <radius>` | Remove all tethers within so many blocks; repeat within 10 seconds to confirm |
@@ -55,6 +57,12 @@ pole. A pole stays where it is when the block behind it goes. It is the Shift ke
 bound to; while they are bound to sneaking you sneak too, and if the game's Sneak setting is "Toggle", each press
 switches it.
 
+**Marks.** A pole can carry a small flag in one of the game's 16 dye colors, to tell others something about the place,
+such as "mined out"; what a color means is up to you. In the menu, a white frame shows the color the pole has and a
+white dot the last one used. A click on a color marks the pole, "No mark" takes the flag away, and `Esc` changes
+nothing. The flag is no part of what counts as looking at a pole. Marks change nothing about links and distances, are
+seen by everyone who shares the tethers, and may be changed by whoever may remove the pole. A new pole has none.
+
 **Anchors and waves.** Every line carries slow waves that run toward the nearest anchor, measured along the lines, so
 following them leads back. A glowing line shows them as bands of dimming, a rope or a chain by swaying gently up and
 down, in waves that travel along each line and go on in the next, while the line stays put at the poles; the setting
@@ -73,7 +81,8 @@ you lose the connection to the nearest pole, and a line is drawn from that pole 
 
 **Looking at a pole.** You look at a pole when it is the first thing under the crosshair, within 6 blocks: a block or
 a mob in front of it gets the click as usual. Grass, flowers, torches and other blocks you can walk through do not
-hide it. A line of text under the crosshair then names the keys that do something to it.
+hide it. A line of text under the crosshair then names the keys that do something to it, and
+a second line the key for marking.
 
 **The inventory icon.** While the inventory is open, survival or creative, a small anchor sits where the spool is
 otherwise. Clicking it places an anchor where you stand and closes the inventory; its tooltip names the keys.
@@ -88,7 +97,7 @@ The Style setting changes the whole look. Rules, links and files are the same in
 | Rope | Wooden stake with turns of rope | Taller, with a cloth in the anchor color | Twisted hemp rope |
 | Chain | Iron rod with a collar | Collar and a ring on top in the anchor color | Chain links |
 
-Glow shines the same in the dark. Rope and Chain are lit by the world like blocks, with no minimum brightness
+A mark's flag is the same in every style. Glow shines the same in the dark, the flag too. Rope and Chain are lit by the world like blocks, with no minimum brightness
 (Aidan's choice): in an unlit cave they are nearly black unless the poles cast light. After a torch is placed they take
 a few seconds to follow.
 
@@ -128,7 +137,7 @@ and so is "Poles cast light" where the server does not allow it.
 | Light | Pole brightness | level 8 | 1 to 15 |
 | Light | Anchor brightness | level 12 | 1 to 15 |
 
-The settings are kept in `config/tetherline.json` in the game folder, which can also be edited by hand while the game
+The settings and the last color used for marking are kept in `config/tetherline.json` in the game folder, which can also be edited by hand while the game
 is closed. Values out of range are brought into range, and a file that cannot be read gives the defaults.
 
 Light from the poles is only for the eye: mobs spawn as if it were not there. Only the 64 poles nearest you within 48
@@ -168,7 +177,7 @@ rules in `config/tetherline-server.json`, written with the defaults at the first
 | `linksPerPole` | 4 | 1 to 8 | How many poles a new one links to at most |
 | `polesCastLight` | true | | Whether clients may show light from the poles |
 | `tethersPerPlayer` | 0 | 0 or more | How many a player can have over all dimensions; 0 is no limit |
-| `whoMayRemove` | `anyone` | or `placer_and_operators` | Who may remove a pole or switch it between tether and anchor |
+| `whoMayRemove` | `anyone` | or `placer_and_operators` | Who may remove a pole, switch it between tether and anchor, or mark it |
 
 `/tetherline reload` applies a changed file and tells the players. The commands are for operators (level 2), the
 console and RCON, and the owner of a single-player world, except `upload`:
@@ -182,8 +191,8 @@ console and RCON, and the owner of a single-player world, except `upload`:
 | `/tetherline upload` | For every player: add the tethers this client kept for this server and dimension before the server had the mod, up to 5,000 at once. The local file stays |
 
 A client and a server with versions of the mod that do not understand each other show no tethers; the client says so
-when joining. Poles on walls and ceilings changed what they say to each other: a build with them and one from before
-do not go together, so replace the jar on both sides. The newer build reads the older files, but an older build cannot
+when joining. Poles on walls and ceilings and marks changed what they say to each other: a build with them and one from
+before do not go together, so replace the jar on both sides. The newer build reads the older files, but an older build cannot
 read a file that this one has written, and moves it aside as `.unreadable`.
 
 ## Status
@@ -210,7 +219,7 @@ compiled against are in `gradle.properties`; keep them in step with the installe
 | Path | Holds |
 | --- | --- |
 | `src/main` | What a dedicated server loads too; nothing in it may refer to a client class |
-| `src/main/java/.../core` | The tether model: poles, owners, links, the connection rule, path distances. No Minecraft classes |
+| `src/main/java/.../core` | The tether model: poles, owners, marks, links, the connection rule, path distances. No Minecraft classes |
 | `src/main/java/.../io` | The file format and the client's own files |
 | `src/main/java/.../config` | The server's rules, and what both settings files need |
 | `src/main/java/.../network` | What client and server send each other |
@@ -218,7 +227,7 @@ compiled against are in `gradle.properties`; keep them in step with the installe
 | `src/main/java/.../server` | The shared sets in the world save, the checking of requests, the server's command |
 | `src/main/resources` | `fabric.mod.json` and the English texts |
 | `src/client/java/.../render` | Drawing: cell meshes, pipelines, styles |
-| `src/client/java/.../client` | Keys, clicks, the client's command, the spool, the hint, the inventory icon, which poles are lit, following a server |
+| `src/client/java/.../client` | Keys, clicks, the client's command, the spool, the hint, the inventory icon, the menu of marks, which poles are lit, following a server |
 | `src/client/java/.../compat` | Mod Menu, YetAnotherConfigLib and LambDynamicLights, each in the one class that touches it |
 | `src/client/java/.../dev` | The scripted self-tests; they run only when asked for on the command line |
 | `src/client/resources` | Shaders |
@@ -262,7 +271,10 @@ and on top of no other widget. It logs a `Self-test: PASS` or `FAIL` line for ev
 poles on them with Shift held, through the game's own handler for key events. It checks where each came to stand,
 which of them link, what is refused, by the client and by the server, and that `J` alone removes one from a wall. It
 saves `screenshots/mounts-<view>-<style>.png` close up in every style. It too needs a save without tethers.
-`play-verify`, started after `play` or `mounts` on the same save, checks that the same tethers were loaded from the
+`marks` lays the trail once more, places a tether and an anchor on the floor and on a wall, and marks them with the
+menu, by real mouse events, and with Shift and `M`. It saves `screenshots/marks-menu*.png` and
+`screenshots/marks-<view>-<style>.png`. It needs a save without tethers and no `config/tetherline.json`.
+`play-verify`, started after `play`, `mounts` or `marks` on the same save, checks that the same tethers were loaded from the
 save, and then clears them. It also checks the move of old files: before it, put a file with tethers in the old format
 at `<game folder>/tetherline/singleplayer/<save folder>/minecraft%3Athe_nether.dat`.
 
