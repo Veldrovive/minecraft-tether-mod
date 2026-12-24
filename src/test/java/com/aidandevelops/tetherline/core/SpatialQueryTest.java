@@ -16,7 +16,7 @@ class SpatialQueryTest {
 	private static TetherSet scattered(Random random) {
 		TetherSet set = new TetherSet();
 		for (int i = 0; i < 3000; i++) {
-			set.place(random.nextInt(400) - 200, random.nextInt(3200) - 1600, random.nextInt(400) - 200, false,
+			set.place(PolePosition.onFloor(random.nextInt(400) - 200, random.nextInt(3200) - 1600, random.nextInt(400) - 200), false,
 					TetherRules.DEFAULT, CLEAR);
 		}
 		for (int id = 0; id < 3000; id += 3) {
@@ -59,9 +59,9 @@ class SpatialQueryTest {
 	}
 
 	private static double distance(TetherSet set, int id, double x, double y, double z) {
-		double dx = set.blockX(id) + 0.5 - x;
-		double dy = set.ySixteenths(id) / 16.0 - y;
-		double dz = set.blockZ(id) + 0.5 - z;
+		double dx = set.position(id).baseX() - x;
+		double dy = set.position(id).baseY() - y;
+		double dz = set.position(id).baseZ() - z;
 		return Math.sqrt(dx * dx + dy * dy + dz * dz);
 	}
 
@@ -70,9 +70,9 @@ class SpatialQueryTest {
 		TetherSet set = scattered(new Random(8));
 		set.forEachCell(cell -> set.forEachPoleIn(cell, id -> {
 			assertEquals(cell, set.cellOf(id));
-			assertEquals(Math.floorDiv(set.blockX(id), TetherCell.SIZE), TetherCell.x(cell));
-			assertEquals(Math.floorDiv(set.ySixteenths(id), 16 * TetherCell.SIZE), TetherCell.y(cell));
-			assertEquals(Math.floorDiv(set.blockZ(id), TetherCell.SIZE), TetherCell.z(cell));
+			assertEquals(Math.floorDiv(set.position(id).blockX(), TetherCell.SIZE), TetherCell.x(cell));
+			assertEquals(Math.floorDiv(set.position(id).ySixteenths(), 16 * TetherCell.SIZE), TetherCell.y(cell));
+			assertEquals(Math.floorDiv(set.position(id).blockZ(), TetherCell.SIZE), TetherCell.z(cell));
 		}));
 	}
 

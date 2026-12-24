@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
+import com.aidandevelops.tetherline.core.Mount;
 import com.aidandevelops.tetherline.core.Placement;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 
@@ -14,7 +16,13 @@ class PolePickerTest {
 	private final TetherSet set = new TetherSet();
 
 	private int place(int x, int z, boolean anchor) {
-		return ((Placement.Placed) set.place(x, 0, z, anchor, TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> true)).id();
+		int pole = place(PolePosition.onFloor(x, 0, z));
+		set.setAnchor(pole, anchor);
+		return pole;
+	}
+
+	private int place(PolePosition position) {
+		return ((Placement.Placed) set.place(position, false, TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> true)).id();
 	}
 
 	/** From an eye at the centre of block 0, 0 toward a point. */
@@ -63,6 +71,26 @@ class PolePickerTest {
 	void worksStraightDown() {
 		int pole = place(0, 0, false);
 		assertEquals(pole, PolePicker.pick(set, 0.5, EYE, 0.5, 0, -1, 0, 6));
+	}
+
+	@Test
+	void aPoleOnAWallOrACeilingIsPickedWhereItIs() {
+		int wall = place(new PolePosition(4, 32, 0, Mount.WEST, 0));
+		int ceiling = place(new PolePosition(-3, 48, 0, Mount.CEILING, 0));
+		int inPane = place(new PolePosition(0, 16, 4, Mount.NORTH, 7));
+		// From x = 3 to 4 at a height of 2; above it a pole on a floor would be.
+		assertEquals(wall, PolePicker.pick(set, 3.5, 2.05, -2, 0, 0, 1, 6));
+		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, 3.5, 2.5, -2, 0, 0, 1, 6));
+		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, 2.9, 2, -2, 0, 0, 1, 6));
+		set.setAnchor(wall, true);
+		assertEquals(wall, PolePicker.pick(set, 2.9, 2, -2, 0, 0, 1, 6));
+		// Down from 3 to 2.
+		assertEquals(ceiling, PolePicker.pick(set, -2.5, 2.1, -2, 0, 0, 1, 6));
+		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, -2.5, 1.9, -2, 0, 0, 1, 6));
+		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, -2.5, 3.1, -2, 0, 0, 1, 6));
+		// Its base is at z = 4 + 7/16, a sixteenth less than the middle of the block.
+		assertEquals(inPane, PolePicker.pick(set, -2, 1, 4.43, 1, 0, 0, 6));
+		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, -2, 1, 4.45, 1, 0, 0, 6));
 	}
 
 	@Test

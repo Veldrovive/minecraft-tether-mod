@@ -8,7 +8,7 @@ import com.aidandevelops.tetherline.core.TetherSet;
 
 /** A tether set as text, one line a pole in order of id, so that two runs of the game can be compared. */
 final class TetherDump {
-	/** In the game folder: written at the end of {@code play}, compared by {@code play-verify}. */
+	/** In the game folder: written at the end of {@code play}, {@code mounts} and {@code marks}, compared by {@code play-verify}. */
 	static final String FILE = "tetherline-selftest.txt";
 
 	private TetherDump() {
@@ -23,9 +23,8 @@ final class TetherDump {
 			IntArrayList neighbours = new IntArrayList();
 			set.forEachNeighbour(id, neighbours::add);
 			neighbours.sort(null);
-			text.append(String.format(Locale.ROOT, "%d %s at %d %.4f %d, %.3f and %d links to the anchor, linked to %s%n", id,
-					set.isAnchor(id) ? "anchor" : "pole", set.blockX(id), set.ySixteenths(id) / 16.0, set.blockZ(id),
-					set.distance(id), set.hops(id), neighbours));
+			text.append(String.format(Locale.ROOT, "%d %s at %s, mark %d, %.3f and %d links to the anchor, linked to %s%n", id,
+					set.isAnchor(id) ? "anchor" : "pole", set.position(id), set.mark(id), set.distance(id), set.hops(id), neighbours));
 		}
 		return text.toString();
 	}

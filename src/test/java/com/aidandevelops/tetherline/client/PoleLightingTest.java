@@ -10,14 +10,15 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tetherline.TetherlineConfig;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TestSets;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 
 class PoleLightingTest {
 	private static final Vec3 HERE = new Vec3(0.5, 64, 0.5);
-	private static final PoleLight ANCHOR = new PoleLight(0, 1024, 0, 12);
-	private static final PoleLight POLE = new PoleLight(10, 1024, 0, 8);
+	private static final PoleLight ANCHOR = new PoleLight(PolePosition.onFloor(0, 1024, 0), 12);
+	private static final PoleLight POLE = new PoleLight(PolePosition.onFloor(10, 1024, 0), 8);
 
 	private final TetherlineConfig config = new TetherlineConfig();
 	private final TetherSet set = anchorAndPole();
@@ -27,8 +28,8 @@ class PoleLightingTest {
 
 	private static TetherSet anchorAndPole() {
 		TetherSet set = new TetherSet();
-		set.place(0, 1024, 0, true, TetherRules.DEFAULT, TestSets.CLEAR);
-		set.place(10, 1024, 0, false, TetherRules.DEFAULT, TestSets.CLEAR);
+		set.place(PolePosition.onFloor(0, 1024, 0), true, TetherRules.DEFAULT, TestSets.CLEAR);
+		set.place(PolePosition.onFloor(10, 1024, 0), false, TetherRules.DEFAULT, TestSets.CLEAR);
 		return set;
 	}
 
@@ -57,7 +58,7 @@ class PoleLightingTest {
 	}
 
 	private static List<PoleLight> sorted(List<PoleLight> lights) {
-		return lights.stream().sorted(Comparator.comparingInt(PoleLight::blockX)).toList();
+		return lights.stream().sorted(Comparator.comparingInt((PoleLight light) -> light.position().blockX())).toList();
 	}
 
 	@Test
@@ -75,7 +76,7 @@ class PoleLightingTest {
 		connect();
 		assertTick(HERE, set, List.of(ANCHOR, POLE), List.of());
 		set.setAnchor(0, false);
-		assertTick(HERE, set, List.of(new PoleLight(0, 1024, 0, 8)), List.of(ANCHOR));
+		assertTick(HERE, set, List.of(new PoleLight(PolePosition.onFloor(0, 1024, 0), 8)), List.of(ANCHOR));
 		set.remove(1);
 		assertTick(HERE, set, List.of(), List.of(POLE));
 	}

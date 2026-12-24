@@ -11,10 +11,12 @@ import net.minecraft.util.Util;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
+import com.aidandevelops.tetherline.core.LinkChanges;
 import com.aidandevelops.tetherline.core.TetherSet;
+import com.aidandevelops.tetherline.world.BlockSight;
 
 /**
- * {@code /tetherline clear <radius>} and {@code /tetherline clear all}, for this dimension, where
+ * {@code /tetherline clear <radius>}, {@code /tetherline clear all} and {@code /tetherline relink <radius>}, for this dimension, where
  * the tethers are this client's own. A server that keeps them has a command of the same name.
  */
 public final class TetherCommand {
@@ -40,7 +42,21 @@ public final class TetherCommand {
 								.executes(context -> clear(context.getSource(), EVERYWHERE)))
 						.then(ClientCommands.argument(RADIUS, IntegerArgumentType.integer(1))
 								.executes(context -> clear(context.getSource(),
+										IntegerArgumentType.getInteger(context, RADIUS)))))
+				.then(ClientCommands.literal("relink")
+						.then(ClientCommands.argument(RADIUS, IntegerArgumentType.integer(1, TetherSet.MAX_RELINK_RADIUS))
+								.executes(context -> relink(context.getSource(),
 										IntegerArgumentType.getInteger(context, RADIUS))))));
+	}
+
+	/** @return how many links changed */
+	private int relink(FabricClientCommandSource source, int radius) {
+		Vec3 position = source.getPosition();
+		LinkChanges changes = world.tethers() == null ? LinkChanges.NONE : world.tethers().relink(position.x, position.y,
+				position.z, radius, world.rules(), new BlockSight(world.level()));
+		source.sendFeedback(Component.translatable("tetherline.command.relink", changes.removedCount(),
+				changes.addedCount()));
+		return changes.removedCount() + changes.addedCount();
 	}
 
 	/** @return how many tethers were removed */

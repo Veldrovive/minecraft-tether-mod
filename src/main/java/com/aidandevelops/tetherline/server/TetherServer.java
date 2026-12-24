@@ -28,14 +28,15 @@ import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.config.ServerRules;
+import com.aidandevelops.tetherline.core.LinkChanges;
 import com.aidandevelops.tetherline.core.Placement;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.core.TetherSnapshot;
 import com.aidandevelops.tetherline.io.TetherNbt;
 import com.aidandevelops.tetherline.network.Refusal;
 import com.aidandevelops.tetherline.network.TetherPayloads;
 import com.aidandevelops.tetherline.world.BlockSight;
-import com.aidandevelops.tetherline.world.PolePosition;
 
 /**
  * Keeps the tethers of a server: does what players ask for if the rules allow it, and tells everyone in the dimension
@@ -78,8 +79,10 @@ public final class TetherServer {
 		ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
 				(player, origin, destination) -> sendTethers(player, destination));
 		receive(TetherPayloads.Place.TYPE, (player, request) -> place(player, request.anchor()));
+		receive(TetherPayloads.PlaceAt.TYPE, (player, request) -> placeAt(player, request.position(), request.anchor()));
 		receive(TetherPayloads.Remove.TYPE, (player, request) -> remove(player, request.id()));
 		receive(TetherPayloads.SwitchAnchor.TYPE, (player, request) -> switchAnchor(player, request.id()));
+		receive(TetherPayloads.Mark.TYPE, (player, request) -> mark(player, request.id(), request.mark()));
 		receive(TetherPayloads.Upload.TYPE, this::upload);
 		CommandRegistrationCallback.EVENT.register(
 				(dispatcher, buildContext, selection) -> new ServerTetherCommand(this).register(dispatcher, selection));
@@ -128,28 +131,38 @@ public final class TetherServer {
 	// Requests
 
 	private void place(ServerPlayer player, boolean anchor) {
+		place(player, new BlockSight(player.level()).polePosition(player), anchor);
+	}
+
+	private void placeAt(ServerPlayer player, PolePosition position, boolean anchor) {
+		Refusal refusal = TetherRequests.checkPlace(position, player.getX(), player.getEyeY(), player.getZ(),
+				new BlockSight(player.level())::hasSurface);
+		if (refusal == null) {
+			place(player, position, anchor);
+		} else {
+			refuse(player, refusal);
+		}
+	}
+
+	private void place(ServerPlayer player, PolePosition position, boolean anchor) {
 		if (!rules.allowAnother(standing(player))) {
 			refuse(player, Refusal.TOO_MANY);
 			return;
 		}
 		ServerLevel level = player.level();
 		TetherData data = TetherData.of(level);
-		BlockSight sight = new BlockSight(level);
-		PolePosition position = sight.polePosition(player);
-		switch (data.tethers().place(position.blockX(), position.ySixteenths(), position.blockZ(), anchor,
-				player.getUUID(), rules.placing(), sight)) {
+		switch (data.tethers().place(position, anchor, player.getUUID(), rules.placing(), new BlockSight(level))) {
 			case Placement.TooClose tooClose -> refuse(player, Refusal.TOO_CLOSE);
-			case Placement.Placed placed -> changed(level, data, new TetherPayloads.PolePlaced(placed.id(),
-					position.blockX(), position.ySixteenths(), position.blockZ(), anchor, player.getUUID(),
-					placed.linkedTo()));
+			case Placement.Placed placed -> changed(level, data, placed.others(), new TetherPayloads.PolePlaced(placed.id(),
+					position, anchor, player.getUUID(), placed.linkedTo(), placed.others()));
 		}
 	}
 
 	private void remove(ServerPlayer player, int pole) {
 		TetherData data = TetherData.of(player.level());
 		if (mayChange(player, data.tethers(), pole)) {
-			data.tethers().remove(pole);
-			changed(player.level(), data, new TetherPayloads.PoleRemoved(pole));
+			LinkChanges others = data.tethers().remove(pole, rules.placing(), new BlockSight(player.level()));
+			changed(player.level(), data, others, new TetherPayloads.PoleRemoved(pole, others));
 		}
 	}
 
@@ -159,6 +172,13 @@ public final class TetherServer {
 			boolean anchor = !data.tethers().isAnchor(pole);
 			data.tethers().setAnchor(pole, anchor);
 			changed(player.level(), data, new TetherPayloads.AnchorSwitched(pole, anchor));
+		}
+	}
+
+	private void mark(ServerPlayer player, int pole, int mark) {
+		TetherData data = TetherData.of(player.level());
+		if (mayChange(player, data.tethers(), pole) && data.tethers().setMark(pole, mark)) {
+			changed(player.level(), data, new TetherPayloads.PoleMarked(pole, mark));
 		}
 	}
 
@@ -253,6 +273,17 @@ public final class TetherServer {
 		return found.size();
 	}
 
+	/** Decides anew about the links of the poles within a radius, by the rules as they are now. */
+	LinkChanges relink(ServerLevel level, double x, double y, double z, int radius) {
+		TetherData data = TetherData.of(level);
+		LinkChanges changes = data.tethers().relink(x, y, z, radius, rules.placing(), new BlockSight(level));
+		if (!changes.isEmpty()) {
+			data.setDirty();
+			sendTethersToAll(level);
+		}
+		return changes;
+	}
+
 	/** @return whether the player has the mod, which will now send its tethers */
 	boolean askForUpload(ServerPlayer player) {
 		if (!ServerPlayNetworking.canSend(player, TetherPayloads.UploadWanted.TYPE)) {
@@ -264,6 +295,15 @@ public final class TetherServer {
 	}
 
 	// Telling players
+
+	private void changed(ServerLevel level, TetherData data, LinkChanges others, CustomPacketPayload change) {
+		if (TetherPayloads.canTell(others)) {
+			changed(level, data, change);
+		} else {
+			data.setDirty();
+			sendTethersToAll(level);
+		}
+	}
 
 	private void changed(ServerLevel level, TetherData data, CustomPacketPayload change) {
 		data.setDirty();

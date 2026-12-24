@@ -36,7 +36,8 @@ public final class PathDistances {
 				queue.push(0, pole);
 			}
 		}
-		relax(queue, snapshot.linkTable(), snapshot.x, snapshot.y, snapshot.z, distance, hops, pole -> { });
+		relax(queue, snapshot.linkTable(), snapshot.x, snapshot.y, snapshot.z, snapshot.mount, distance,
+				hops, pole -> { });
 		return new PathDistances(snapshot.version, distance, hops);
 	}
 
@@ -46,8 +47,8 @@ public final class PathDistances {
 	 *
 	 * @param onLowered told each slot that was changed, possibly more than once
 	 */
-	static void relax(SlotQueue queue, LinkTable links, int[] x, int[] y, int[] z, double[] distance, int[] hops,
-			IntConsumer onLowered) {
+	static void relax(SlotQueue queue, LinkTable links, int[] x, int[] y, int[] z, byte[] mount, double[] distance,
+			int[] hops, IntConsumer onLowered) {
 		while (!queue.isEmpty()) {
 			long entry = queue.pop();
 			int pole = SlotQueue.slot(entry);
@@ -57,7 +58,7 @@ public final class PathDistances {
 			}
 			for (int edge = links.first(pole); edge != LinkTable.END; edge = links.next(edge)) {
 				int neighbour = links.target(edge);
-				double through = distance[pole] + length(x, y, z, pole, neighbour);
+				double through = distance[pole] + length(x, y, z, mount, pole, neighbour);
 				if (isBetter(through, hops[pole] + 1, distance[neighbour], hops[neighbour])) {
 					distance[neighbour] = through;
 					hops[neighbour] = hops[pole] + 1;
@@ -74,10 +75,30 @@ public final class PathDistances {
 	}
 
 	/** Head to head, in blocks. The same in both directions to the last bit. */
-	static double length(int[] x, int[] y, int[] z, int a, int b) {
-		double dx = (double) x[a] - x[b];
-		double dy = ((double) y[a] - y[b]) / 16;
-		double dz = (double) z[a] - z[b];
-		return Math.sqrt(dx * dx + dy * dy + dz * dz);
+	static double length(int[] x, int[] y, int[] z, byte[] mount, int a, int b) {
+		return Math.sqrt(squaredLength(x, y, z, mount, a, b));
+	}
+
+	static double squaredLength(int[] x, int[] y, int[] z, byte[] mount, int a, int b) {
+		return squaredLength(x[a], y[a], z[a], mount[a], x[b], y[b], z[b], mount[b]);
+	}
+
+	/** The mounts are packed, see {@link PolePosition#packedMount}. */
+	static double length(int ax, int ay, int az, byte aMount, int bx, int by, int bz, byte bMount) {
+		return Math.sqrt(squaredLength(ax, ay, az, aMount, bx, by, bz, bMount));
+	}
+
+	static double squaredLength(int ax, int ay, int az, byte aMount, int bx, int by, int bz, byte bMount) {
+		double dx = (double) ax - bx;
+		double dy = ((double) ay - by) / 16;
+		double dz = (double) az - bz;
+		// Poles mounted alike, as nearly all are, are as far apart at their heads as they are at their bases.
+		if (aMount != bMount) {
+			PolePoints heads = PolePoints.HEADS;
+			dx += heads.x[aMount] - heads.x[bMount];
+			dy += heads.y[aMount] - heads.y[bMount];
+			dz += heads.z[aMount] - heads.z[bMount];
+		}
+		return dx * dx + dy * dy + dz * dz;
 	}
 }

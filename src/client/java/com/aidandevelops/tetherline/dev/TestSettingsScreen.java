@@ -1,5 +1,7 @@
 package com.aidandevelops.tetherline.dev;
 
+import java.util.Optional;
+
 import dev.isxander.yacl3.api.Option;
 import dev.isxander.yacl3.api.YetAnotherConfigLib;
 import dev.isxander.yacl3.gui.YACLScreen;
@@ -24,6 +26,11 @@ final class TestSettingsScreen {
 				option.pendingValue().equals(value) && option.available() == available);
 	}
 
+	/** Goes by the name shown, which for a text that is gone is its key. */
+	static void checkNoOption(Minecraft client, String name) {
+		Script.check("there is no setting " + name, findOption(client, name).isEmpty());
+	}
+
 	static TabNavigationBar tabBar(Minecraft client) {
 		return client.gui.screen().children().stream().filter(TabNavigationBar.class::isInstance)
 				.map(TabNavigationBar.class::cast).findFirst().orElseThrow();
@@ -39,10 +46,15 @@ final class TestSettingsScreen {
 	}
 
 	private static Option<?> option(Minecraft client, String name) {
+		return findOption(client, name).orElseThrow();
+	}
+
+	private static Optional<Option<?>> findOption(Minecraft client, String name) {
 		Component label = Component.translatable("tetherline.config." + name);
 		return settings(client).categories().stream()
-				.flatMap(category -> category.groups().stream()).flatMap(group -> group.options().stream())
-				.filter(candidate -> candidate.name().equals(label)).findFirst().orElseThrow();
+				.flatMap(category -> category.groups().stream())
+				.<Option<?>>flatMap(group -> group.options().stream())
+				.filter(candidate -> candidate.name().equals(label)).findFirst();
 	}
 
 	private static YetAnotherConfigLib settings(Minecraft client) {

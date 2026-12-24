@@ -20,11 +20,11 @@ import org.jspecify.annotations.Nullable;
  * nearest anchor, in blocks and in links. Built for hundreds of thousands of poles: they live in primitive arrays, not
  * objects, and changes and queries cost only what is near them.
  *
- * <p>A pole is known by an id that is never reused. It stands at the centre of a block column, at a height in
- * sixteenths of a block. Links are undirected, and always reported with the lower id first. A pole can have an owner,
- * the player who placed it on a server; in a set that is one player's own, poles have none.
+ * <p>A pole is known by an id that is never reused, and stands at a {@link PolePosition}. Links are undirected, and
+ * always reported with the lower id first. A pole can have an owner, the player who placed it on a server; in a set that
+ * is one player's own, poles have none.
  *
- * <p>Distances are kept current by {@link #place} and by making a pole an anchor. Removing a pole or an anchor can
+ * <p>Distances are kept current when links and anchors are added. Removing a pole, a link or an anchor can
  * raise distances far away; the old values then stay in place and {@link #distancesStale()} is true until a full
  * recomputation is applied.
  *
@@ -34,15 +34,18 @@ public final class TetherSet {
 	public static final int NO_POLE = -1;
 	/** The distance of a pole with no path to an anchor. */
 	public static final double UNREACHABLE = Double.POSITIVE_INFINITY;
-	/**
-	 * Ribbons attach this far above a pole's base, in blocks, on anchors too: the middle of the drawn pole's bright band.
-	 * Lines of sight and link lengths are measured between these points.
-	 */
-	public static final double HEAD_HEIGHT = 0.86;
 
 	private static final byte REMOVED = 0;
 	private static final byte PLAIN = 1;
 	private static final byte ANCHOR = 2;
+	/** How many links a pole can have to poles with lower ids: what the file format can count. */
+	public static final int MAX_LINKS_TO_LOWER = Byte.MAX_VALUE;
+	/** For searches whose result is gone through with {@link #squaredLength}, which rounds in another way. */
+	private static final double ROUNDING = 1e-3;
+	/** Numbers that are the same as floats, the order of a {@link SlotQueue}, are not farther apart than by this factor. */
+	private static final double SAME_FLOAT = 1 + 1e-6;
+	/** For {@link #relink}, in blocks: as far as anyone sees. */
+	public static final int MAX_RELINK_RADIUS = 256;
 	/** Below this many slots, removed ones are not worth clearing out. */
 	private static final int MIN_SLOTS_TO_COMPACT = 256;
 
@@ -59,7 +62,13 @@ public final class TetherSet {
 	private int[] x;
 	private int[] y;
 	private int[] z;
+	/** As {@link PolePosition#packedMount}. */
+	private byte[] mount;
+	/** How many poles are not on a floor. */
+	private int turnedPoles;
 	private byte[] state;
+	/** One of the {@link Marks}. */
+	private byte[] mark;
 	private double[] distance;
 	/** Kept with the distance, always of the same way. */
 	private int[] hops;
@@ -73,6 +82,7 @@ public final class TetherSet {
 
 	/** Reused by every query. */
 	private final SlotQueue near = new SlotQueue();
+	private final LinkRule.Scratch linkScratch = new LinkRule.Scratch();
 
 	/** Called with the ids of a link's two poles. */
 	@FunctionalInterface
@@ -106,6 +116,9 @@ public final class TetherSet {
 		x = snapshot.x.clone();
 		y = snapshot.y.clone();
 		z = snapshot.z.clone();
+		mount = snapshot.mount.clone();
+		mark = snapshot.mark.clone();
+		turnedPoles = 0;
 		state = new byte[slotEnd];
 		distance = new double[slotEnd];
 		hops = new int[slotEnd];
@@ -115,7 +128,14 @@ public final class TetherSet {
 		grid = new PoleGrid();
 		for (int slot = 0; slot < slotEnd; slot++) {
 			state[slot] = snapshot.anchor[slot] ? ANCHOR : PLAIN;
+			countTurned(slot, 1);
 			grid.add(slot, cellOfSlot(slot));
+		}
+	}
+
+	private void countTurned(int slot, int change) {
+		if (mount[slot] != 0) {
+			turnedPoles += change;
 		}
 	}
 
@@ -123,7 +143,7 @@ public final class TetherSet {
 		this.listener = listener;
 	}
 
-	/** Goes up with every change to poles, links or anchors, but not when distances are recomputed. */
+	/** Goes up with every change to poles, links, anchors or marks, but not when distances are recomputed. */
 	public long version() {
 		return version;
 	}
@@ -139,41 +159,112 @@ public final class TetherSet {
 	// Changes
 
 	/** As the other {@code place}, for a pole without an owner. */
-	public Placement place(int blockX, int ySixteenths, int blockZ, boolean anchor, TetherRules rules,
-			SightTest sight) {
-		return place(blockX, ySixteenths, blockZ, anchor, null, rules, sight);
+	public Placement place(PolePosition position, boolean anchor, TetherRules rules, SightTest sight) {
+		return place(position, anchor, null, rules, sight);
 	}
 
 	/**
-	 * Adds a pole and links it to the nearest poles within the link distance and in sight, unless one stands too
-	 * close. Costs a look at the poles in the surrounding cells and at most {@link TetherRules#sightTests} sight
-	 * tests; other poles' distances cost nothing unless the new pole is a shortcut for them.
+	 * Adds a pole, unless one stands too close, with its links, and removes those it takes over, as {@link LinkRule}
+	 * says. It is linked at least to the nearest pole in sight. Links that go away on a shortest path to an anchor leave
+	 * distances stale, as {@link #remove} does.
 	 */
-	public Placement place(int blockX, int ySixteenths, int blockZ, boolean anchor, @Nullable UUID placedBy,
-			TetherRules rules, SightTest sight) {
-		findNear(blockX + 0.5, ySixteenths / 16.0, blockZ + 0.5, rules.minSpacing());
+	public Placement place(PolePosition position, boolean anchor, @Nullable UUID placedBy, TetherRules rules,
+			SightTest sight) {
+		findNear(position.baseX(), position.baseY(), position.baseZ(), rules.minSpacing());
 		if (!near.isEmpty()) {
 			int nearest = SlotQueue.slot(near.pop());
-			if (distanceSquared(blockX + 0.5, ySixteenths / 16.0, blockZ + 0.5, nearest)
+			if (distanceSquared(position.baseX(), position.baseY(), position.baseZ(), nearest, PolePoints.BASES)
 					< rules.minSpacing() * rules.minSpacing()) {
 				return new Placement.TooClose(ids[nearest]);
 			}
 		}
 
-		findNear(blockX + 0.5, ySixteenths / 16.0, blockZ + 0.5, rules.linkDistance());
-		IntArrayList chosen = new IntArrayList(rules.maxLinksPerPole());
-		for (int tests = 0; tests < rules.sightTests() && chosen.size() < rules.maxLinksPerPole() && !near.isEmpty();
-				tests++) {
-			int candidate = SlotQueue.slot(near.pop());
-			if (inSight(blockX, ySixteenths, blockZ, candidate, sight)) {
-				chosen.add(candidate);
+		int id = nextId;
+		int slot = addPole(id, position, anchor, ownerIndex(placedBy));
+		LinkRule rule = new LinkRule(this, links, rules.linkDistance(), sight, linkScratch);
+		rule.poleAdded(slot);
+		IntArrayList linkedTo = new IntArrayList();
+		for (int i = 0; i < rule.added.size(); i += 2) {
+			linkedTo.add(ids[rule.added.getInt(i)]);
+		}
+		LinkChanges others = changes(idsOf(rule.removed), new IntArrayList());
+		change(slot, rule.removed, rule.added);
+		return new Placement.Placed(id, linkedTo, others);
+	}
+
+	// What LinkRule asks for
+
+	/**
+	 * Fills a list with the poles whose head is within a radius of that of a pole, nearest first and of those equally far
+	 * away in the order of positions, without that pole and those where nothing is known about the blocks.
+	 */
+	void findKnownPolesAround(int slot, double radius, SightTest sight, IntArrayList found) {
+		findHeadsNear(positionOfSlot(slot), radius);
+		found.clear();
+		while (!near.isEmpty()) {
+			int other = SlotQueue.slot(near.pop());
+			if (other != slot && isWithin(slot, other, radius) && isKnown(other, sight)) {
+				// The queue goes by a float and then by the slot, so a few may have to change places.
+				double length = squaredLength(slot, other);
+				int place = found.size();
+				while (place > 0 && isBefore(length, other, squaredLength(slot, found.getInt(place - 1)), found.getInt(place - 1))) {
+					place--;
+				}
+				found.add(place, other);
 			}
 		}
+	}
 
-		int id = nextId;
-		insert(id, blockX, ySixteenths, blockZ, anchor, placedBy, chosen);
-		chosen.replaceAll((int neighbour) -> ids[neighbour]);
-		return new Placement.Placed(id, chosen);
+	/** Whether of two poles, whose squared distances from a third are given, the first is nearer or its position comes first. */
+	private boolean isBefore(double length, int slot, double otherLength, int other) {
+		return length < otherLength || length == otherLength && comparePositions(slot, other) < 0;
+	}
+
+	int comparePositions(int slot, int other) {
+		return PolePosition.compare(x[slot], y[slot], z[slot], mount[slot], x[other], y[other], z[other], mount[other]);
+	}
+
+	double squaredLength(int slot, int other) {
+		return PathDistances.squaredLength(x, y, z, mount, slot, other);
+	}
+
+	boolean isWithin(int slot, int other, double linkDistance) {
+		return squaredLength(slot, other) <= linkDistance * linkDistance;
+	}
+
+	/** Asks in the same direction whichever comes first here: along the edges of blocks the answers can differ. */
+	boolean isInSight(int slot, int other, SightTest sight) {
+		int from = comparePositions(slot, other) < 0 ? slot : other;
+		int to = from == slot ? other : slot;
+		return sight.clear(headX(from), headY(from), headZ(from), headX(to), headY(to), headZ(to));
+	}
+
+	private double headX(int slot) {
+		return x[slot] + PolePoints.HEADS.x[mount[slot]];
+	}
+
+	private double headY(int slot) {
+		return y[slot] / 16.0 + PolePoints.HEADS.y[mount[slot]] + PolePosition.HEAD_HEIGHT;
+	}
+
+	private double headZ(int slot) {
+		return z[slot] + PolePoints.HEADS.z[mount[slot]];
+	}
+
+	boolean isKnown(int slot, SightTest sight) {
+		return sight.isKnown(headX(slot), headZ(slot));
+	}
+
+	private IntArrayList idsOf(IntArrayList slots) {
+		IntArrayList found = new IntArrayList(slots.size());
+		for (int i = 0; i < slots.size(); i++) {
+			found.add(ids[slots.getInt(i)]);
+		}
+		return found;
+	}
+
+	private static LinkChanges changes(IntArrayList removed, IntArrayList added) {
+		return removed.isEmpty() && added.isEmpty() ? LinkChanges.NONE : new LinkChanges(removed, added);
 	}
 
 	/** The id the next pole placed will get, and the lowest that {@link #add} takes. */
@@ -181,50 +272,101 @@ public final class TetherSet {
 		return nextId;
 	}
 
+	/** As the other {@code add}, for a pole that changes no links but its own. */
+	public void add(int id, PolePosition position, boolean anchor, @Nullable UUID placedBy, IntList linkedTo) {
+		add(id, position, anchor, placedBy, linkedTo, LinkChanges.NONE);
+	}
+
 	/**
 	 * Adds a pole as someone else decided it, such as a server: none of the rules is looked at.
 	 *
 	 * @param id       not lower than {@link #nextId()}
 	 * @param linkedTo ids of poles that stand, each once
-	 * @throws IllegalArgumentException, with nothing changed, if the id is too low or a link leads nowhere
+	 * @param others   what changes between poles that stand
+	 * @throws IllegalArgumentException, with nothing changed, if the id is too low, a link leads nowhere, or one of the others
+	 *                                   to be removed is not there or one to be added is
 	 */
-	public void add(int id, int blockX, int ySixteenths, int blockZ, boolean anchor, @Nullable UUID placedBy,
-			IntList linkedTo) {
+	public void add(int id, PolePosition position, boolean anchor, @Nullable UUID placedBy, IntList linkedTo,
+			LinkChanges others) {
 		if (id < nextId) {
 			throw new IllegalArgumentException("The id " + id + " may have been used before");
 		}
 		if (new IntOpenHashSet(linkedTo).size() != linkedTo.size()) {
 			throw new IllegalArgumentException("A link is repeated");
 		}
-		IntArrayList neighbours = new IntArrayList(linkedTo.size());
+		IntArrayList added = new IntArrayList();
 		for (int i = 0; i < linkedTo.size(); i++) {
-			neighbours.add(slotOf(linkedTo.getInt(i)));
+			added.add(slotOf(linkedTo.getInt(i)));
+			added.add(slotEnd);
 		}
-		insert(id, blockX, ySixteenths, blockZ, anchor, placedBy, neighbours);
+		IntArrayList removed = slotsOfLinks(others.removed(), true, NO_POLE);
+		added.addAll(slotsOfLinks(others.added(), false, NO_POLE));
+		change(addPole(id, position, anchor, ownerIndex(placedBy)), removed, added);
 	}
 
-	/** @param neighbours the slots to link to */
-	private void insert(int id, int blockX, int ySixteenths, int blockZ, boolean anchor, @Nullable UUID placedBy,
-			IntList neighbours) {
-		int slot = addPole(id, blockX, ySixteenths, blockZ, anchor, ownerIndex(placedBy));
-		for (int i = 0; i < neighbours.size(); i++) {
-			int neighbour = neighbours.getInt(i);
-			links.link(slot, neighbour);
-			double through = distance[neighbour] + lengthOfSlots(slot, neighbour);
-			if (through != UNREACHABLE && PathDistances.isBetter(through, hops[neighbour] + 1, distance[slot], hops[slot])) {
-				distance[slot] = through;
-				hops[slot] = hops[neighbour] + 1;
+	/**
+	 * @param linked whether these pairs of poles must be linked, or must not be
+	 * @param gone   a slot that must not be among them
+	 */
+	private IntArrayList slotsOfLinks(IntList pairs, boolean linked, int gone) {
+		IntArrayList slots = new IntArrayList(pairs.size());
+		for (int i = 0; i < pairs.size(); i += 2) {
+			int lower = slotOf(pairs.getInt(i));
+			int higher = slotOf(pairs.getInt(i + 1));
+			if (lower == gone || higher == gone || links.areLinked(lower, higher) != linked) {
+				throw new IllegalArgumentException("The link from " + pairs.getInt(i) + " to " + pairs.getInt(i + 1)
+						+ " cannot be " + (linked ? "removed" : "added"));
+			}
+			slots.add(lower);
+			slots.add(higher);
+		}
+		return slots;
+	}
+
+	/**
+	 * Carries out a change of links, and tells of it and of a pole that was added with it.
+	 *
+	 * @param newSlot the pole that was added, or {@link #NO_POLE}
+	 * @param removed pairs of slots
+	 * @param added   the same, the lower one first
+	 */
+	private void change(int newSlot, IntArrayList removed, IntArrayList added) {
+		for (int i = 0; i < removed.size(); i += 2) {
+			int a = removed.getInt(i);
+			int b = removed.getInt(i + 1);
+			listener.linkRemoved(ids[a], ids[b]);
+			if (isOnShortestPath(a, b) || isOnShortestPath(b, a)) {
+				distancesStale = true;
+			}
+			links.unlink(a, b);
+		}
+		SlotQueue queue = new SlotQueue();
+		for (int i = 0; i < added.size(); i += 2) {
+			links.link(added.getInt(i), added.getInt(i + 1));
+		}
+		for (int i = 0; i < added.size(); i++) {
+			int slot = added.getInt(i);
+			if (distance[slot] != UNREACHABLE) {
+				queue.push(distance[slot], slot);
 			}
 		}
 		IntOpenHashSet lowered = new IntOpenHashSet();
-		lowerFrom(slot, lowered);
+		lowerFrom(queue, lowered);
 		version++;
 
-		listener.poleAdded(id);
-		for (int i = 0; i < neighbours.size(); i++) {
-			listener.linkAdded(ids[neighbours.getInt(i)], id);
+		if (newSlot != NO_POLE) {
+			lowered.remove(ids[newSlot]);
+			listener.poleAdded(ids[newSlot]);
+		}
+		for (int i = 0; i < added.size(); i += 2) {
+			listener.linkAdded(ids[added.getInt(i)], ids[added.getInt(i + 1)]);
 		}
 		reportDistances(lowered);
+	}
+
+	/** Whether a pole's distance is that by way of a neighbour. Exact, because it is stored as the very sum. */
+	private boolean isOnShortestPath(int neighbour, int slot) {
+		return distance[neighbour] != UNREACHABLE && distance[slot] == distance[neighbour] + lengthOfSlots(neighbour, slot);
 	}
 
 	private int ownerIndex(@Nullable UUID player) {
@@ -239,22 +381,27 @@ public final class TetherSet {
 		return owners.size() - 1;
 	}
 
-	private int addPole(int id, int blockX, int ySixteenths, int blockZ, boolean anchor, int ownerIndex) {
+	private int addPole(int id, PolePosition position, boolean anchor, int ownerIndex) {
 		int slot = slotEnd++;
 		ids = IntArrays.grow(ids, slotEnd, slot);
 		x = IntArrays.grow(x, slotEnd, slot);
 		y = IntArrays.grow(y, slotEnd, slot);
 		z = IntArrays.grow(z, slotEnd, slot);
+		mount = ByteArrays.grow(mount, slotEnd, slot);
 		state = ByteArrays.grow(state, slotEnd, slot);
+		mark = ByteArrays.grow(mark, slotEnd, slot);
 		distance = DoubleArrays.grow(distance, slotEnd, slot);
 		hops = IntArrays.grow(hops, slotEnd, slot);
 		owner = IntArrays.grow(owner, slotEnd, slot);
 		ids[slot] = id;
 		nextId = id + 1;
-		x[slot] = blockX;
-		y[slot] = ySixteenths;
-		z[slot] = blockZ;
+		x[slot] = position.blockX();
+		y[slot] = position.ySixteenths();
+		z[slot] = position.blockZ();
+		mount[slot] = position.packedMount();
+		countTurned(slot, 1);
 		state[slot] = anchor ? ANCHOR : PLAIN;
+		mark[slot] = Marks.NONE;
 		distance[slot] = anchor ? 0 : UNREACHABLE;
 		hops[slot] = 0;
 		owner[slot] = ownerIndex;
@@ -265,21 +412,86 @@ public final class TetherSet {
 	}
 
 	/**
-	 * Removes a pole and its links. Distances become stale only if a neighbour's shortest path went through it, so
-	 * taking away the end of a trail leaves them current.
+	 * Removes a pole and its links, and nothing else. Distances become stale only if a neighbour's shortest path went
+	 * through it, so taking away the end of a trail leaves them current.
 	 *
 	 * @return false if there is no such pole
 	 */
 	public boolean remove(int id) {
+		return remove(id, LinkChanges.NONE);
+	}
+
+	/**
+	 * Removes a pole as someone else decided it, such as a server.
+	 *
+	 * @param others what changes between poles that stay
+	 * @return false, with nothing changed, if there is no such pole
+	 * @throws IllegalArgumentException, with nothing changed, if one of the others to be removed is not there, one to be added is,
+	 *                                   or one ends at the pole that goes
+	 */
+	public boolean remove(int id, LinkChanges others) {
 		int slot = findSlot(id);
 		if (slot == NO_POLE) {
 			return false;
 		}
+		IntArrayList removed = slotsOfLinks(others.removed(), true, slot);
+		IntArrayList added = slotsOfLinks(others.added(), false, slot);
+		takeAway(slot);
+		change(NO_POLE, removed, added);
+		compactIfEmpty();
+		return true;
+	}
+
+	/**
+	 * Removes a pole and its links, and links those around it that it was between, as {@link LinkRule} says.
+	 *
+	 * @return the other links that changed, or null if there is no such pole
+	 */
+	public @Nullable LinkChanges remove(int id, TetherRules rules, SightTest sight) {
+		int slot = findSlot(id);
+		if (slot == NO_POLE) {
+			return null;
+		}
+		takeAway(slot);
+		LinkRule rule = new LinkRule(this, links, rules.linkDistance(), sight, linkScratch);
+		rule.poleRemoved(slot);
+		LinkChanges others = carryOut(rule);
+		compactIfEmpty();
+		return others;
+	}
+
+	private LinkChanges carryOut(LinkRule rule) {
+		LinkChanges changes = changes(idsOf(rule.removed), idsOf(rule.added));
+		change(NO_POLE, rule.removed, rule.added);
+		return changes;
+	}
+
+	/**
+	 * Decides anew about all links with an end whose base is within a radius of a point, for links that were made by other
+	 * rules. Those of poles where nothing is known about the blocks stay as they are.
+	 */
+	public LinkChanges relink(double px, double py, double pz, double radius, TetherRules rules, SightTest sight) {
+		findNear(px, py, pz, radius);
+		IntArrayList poles = new IntArrayList();
+		while (!near.isEmpty()) {
+			int slot = SlotQueue.slot(near.pop());
+			if (isKnown(slot, sight)) {
+				poles.add(slot);
+			}
+		}
+		// Lists of its own, because they can become large and this is rare.
+		LinkRule rule = new LinkRule(this, links, rules.linkDistance(), sight, new LinkRule.Scratch());
+		rule.relink(poles);
+		return carryOut(rule);
+	}
+
+	/** Leaves an empty slot, where the position can still be read. */
+	private void takeAway(int slot) {
+		int id = ids[slot];
 		for (int edge = links.first(slot); edge != LinkTable.END; edge = links.next(edge)) {
 			int neighbour = links.target(edge);
 			listener.linkRemoved(Math.min(id, ids[neighbour]), Math.max(id, ids[neighbour]));
-			// Exact, because a distance is stored as the very sum that is computed here.
-			if (distance[slot] != UNREACHABLE && distance[neighbour] == distance[slot] + lengthOfSlots(slot, neighbour)) {
+			if (isOnShortestPath(slot, neighbour)) {
 				distancesStale = true;
 			}
 		}
@@ -288,12 +500,14 @@ public final class TetherSet {
 		links.removeLinksOf(slot);
 		grid.remove(slot, cellOfSlot(slot));
 		state[slot] = REMOVED;
+		countTurned(slot, -1);
 		poleCount--;
-		version++;
+	}
+
+	private void compactIfEmpty() {
 		if (slotEnd >= MIN_SLOTS_TO_COMPACT && poleCount < slotEnd / 2) {
 			compact();
 		}
-		return true;
 	}
 
 	/** Drops the empty slots. O(poles), but only after as many removals. */
@@ -330,7 +544,9 @@ public final class TetherSet {
 			distance[slot] = 0;
 			hops[slot] = 0;
 			changed.add(id);
-			lowerFrom(slot, changed);
+			SlotQueue queue = new SlotQueue();
+			queue.push(0, slot);
+			lowerFrom(queue, changed);
 		} else if (links.first(slot) == LinkTable.END) {
 			distance[slot] = UNREACHABLE;
 			hops[slot] = 0;
@@ -343,16 +559,31 @@ public final class TetherSet {
 		return true;
 	}
 
+	/**
+	 * Marks a pole, or takes its mark away.
+	 *
+	 * @param newMark one of the {@link Marks}
+	 * @return false if there is no such pole or it already has this mark
+	 */
+	public boolean setMark(int id, int newMark) {
+		if (!Marks.isMark(newMark)) {
+			throw new IllegalArgumentException("Not a mark: " + newMark);
+		}
+		int slot = findSlot(id);
+		if (slot == NO_POLE || mark[slot] == newMark) {
+			return false;
+		}
+		mark[slot] = (byte) newMark;
+		version++;
+		listener.markChanged(id);
+		return true;
+	}
+
 	// Distances
 
-	/** Passes a pole's new, lower distance on to every pole it is a shorter way for, and collects their ids. */
-	private void lowerFrom(int slot, IntOpenHashSet loweredIds) {
-		if (distance[slot] == UNREACHABLE) {
-			return;
-		}
-		SlotQueue queue = new SlotQueue();
-		queue.push(distance[slot], slot);
-		PathDistances.relax(queue, links, x, y, z, distance, hops, lowered -> loweredIds.add(ids[lowered]));
+	/** Passes the distances of the queued poles on to every pole they are a shorter way for, and collects their ids. */
+	private void lowerFrom(SlotQueue queue, IntOpenHashSet loweredIds) {
+		PathDistances.relax(queue, links, x, y, z, mount, distance, hops, lowered -> loweredIds.add(ids[lowered]));
 	}
 
 	private void reportDistances(IntOpenHashSet changedIds) {
@@ -403,33 +634,48 @@ public final class TetherSet {
 	// Queries
 
 	/**
-	 * What a pole placed at this position would connect to. It tests the same poles in the same order as
-	 * {@link #place}, so with the same rules and sight test the result is CONNECTED exactly when placing would make at
-	 * least one link, and the pole reported is the first of {@link Placement.Placed#linkedTo}. The minimum spacing is
-	 * not looked at: standing at a pole is being connected to it, though no other can be placed there.
+	 * What a pole placed at this position would connect to. It tests only the nearest poles, up to {@link
+	 * TetherRules#sightTests}. If the result is CONNECTED, {@link #place} with the same rules and sight test makes at least
+	 * one link, and the pole reported is the first of {@link Placement.Placed#linkedTo}, or as near as that if the tests
+	 * did not reach it; otherwise it makes one only if the first pole in sight comes after those tested. The minimum
+	 * spacing is not looked at: standing at a pole is being connected to it, though no other can be placed there.
 	 */
-	public ConnectionProbe probe(int blockX, int ySixteenths, int blockZ, TetherRules rules, SightTest sight) {
-		findNear(blockX + 0.5, ySixteenths / 16.0, blockZ + 0.5, rules.linkDistance());
-		if (near.isEmpty()) {
-			return ConnectionProbe.NONE;
-		}
+	public ConnectionProbe probe(PolePosition position, TetherRules rules, SightTest sight) {
+		findHeadsNear(position, rules.linkDistance());
 		int nearest = NO_POLE;
-		for (int tests = 0; tests < rules.sightTests() && !near.isEmpty(); tests++) {
+		int seen = NO_POLE;
+		double seenLength = 0;
+		for (int tests = 0; tests < rules.sightTests() && !near.isEmpty(); ) {
 			int candidate = SlotQueue.slot(near.pop());
-			if (inSight(blockX, ySixteenths, blockZ, candidate, sight)) {
-				return probeResult(ConnectionProbe.State.CONNECTED, blockX, ySixteenths, blockZ, candidate);
+			double length = squaredLength(position, candidate);
+			if (seen != NO_POLE && length > seenLength * SAME_FLOAT) {
+				break;
 			}
-			if (nearest == NO_POLE) {
+			if (length > rules.linkDistance() * rules.linkDistance()
+					|| seen != NO_POLE && !isBefore(length, candidate, seenLength, seen)) {
+				continue;
+			}
+			tests++;
+			if (inSight(position, candidate, sight)) {
+				seen = candidate;
+				seenLength = length;
+			} else if (nearest == NO_POLE) {
 				nearest = candidate;
 			}
 		}
-		return probeResult(ConnectionProbe.State.BLOCKED, blockX, ySixteenths, blockZ, nearest);
+		if (seen != NO_POLE) {
+			return probeResult(ConnectionProbe.State.CONNECTED, position, seen);
+		}
+		return nearest == NO_POLE ? ConnectionProbe.NONE : probeResult(ConnectionProbe.State.BLOCKED, position, nearest);
 	}
 
-	private ConnectionProbe probeResult(ConnectionProbe.State result, int blockX, int ySixteenths, int blockZ,
-			int slot) {
-		double distanceSquared = distanceSquared(blockX + 0.5, ySixteenths / 16.0, blockZ + 0.5, slot);
-		return new ConnectionProbe(result, ids[slot], Math.sqrt(distanceSquared));
+	private double squaredLength(PolePosition position, int slot) {
+		return PathDistances.squaredLength(position.blockX(), position.ySixteenths(), position.blockZ(), position.packedMount(),
+				x[slot], y[slot], z[slot], mount[slot]);
+	}
+
+	private ConnectionProbe probeResult(ConnectionProbe.State result, PolePosition position, int slot) {
+		return new ConnectionProbe(result, ids[slot], Math.sqrt(squaredLength(position, slot)));
 	}
 
 	/**
@@ -448,19 +694,33 @@ public final class TetherSet {
 
 	/** Fills {@link #near} with the poles whose base is within a radius of a point, keyed by squared distance. */
 	private void findNear(double px, double py, double pz, double radius) {
+		findNear(px, py, pz, radius, PolePoints.BASES);
+	}
+
+	/** The same with those whose head is within a radius of the head of a pole at this position, or a hair farther. */
+	private void findHeadsNear(PolePosition position, double radius) {
+		int packed = position.packedMount();
+		findNear(position.blockX() + PolePoints.HEADS.x[packed], position.baseY() + PolePoints.HEADS.y[packed],
+				position.blockZ() + PolePoints.HEADS.z[packed], radius + ROUNDING, PolePoints.HEADS);
+	}
+
+	/** @param points which point of the poles is meant, and the given one is measured the same way */
+	private void findNear(double px, double py, double pz, double radius, PolePoints points) {
 		near.clear();
+		// Cells go by the bases. While all poles are on floors, those are as far apart as the points are.
+		double around = radius + (turnedPoles == 0 ? 0.0 : points.reach);
 		// A block of slack on the low side, because a pole's cell is that of its block's corner, not its centre.
-		int minX = cellCoordinate(px - radius - 1);
-		int minY = cellCoordinate(py - radius - 1);
-		int minZ = cellCoordinate(pz - radius - 1);
-		int maxX = cellCoordinate(px + radius);
-		int maxY = cellCoordinate(py + radius);
-		int maxZ = cellCoordinate(pz + radius);
+		int minX = cellCoordinate(px - around - 1);
+		int minY = cellCoordinate(py - around - 1);
+		int minZ = cellCoordinate(pz - around - 1);
+		int maxX = cellCoordinate(px + around);
+		int maxY = cellCoordinate(py + around);
+		int maxZ = cellCoordinate(pz + around);
 		if ((1.0 + maxX - minX) * (1.0 + maxY - minY) * (1.0 + maxZ - minZ) > slotEnd) {
 			// Looking at every pole is less work than looking at every cell.
 			for (int slot = 0; slot < slotEnd; slot++) {
 				if (state[slot] != REMOVED) {
-					addIfNear(px, py, pz, radius, slot);
+					addIfNear(px, py, pz, radius, slot, points);
 				}
 			}
 			return;
@@ -470,7 +730,7 @@ public final class TetherSet {
 				for (int cellZ = minZ; cellZ <= maxZ; cellZ++) {
 					long cell = TetherCell.key(cellX, cellY, cellZ);
 					for (int slot = grid.first(cell); slot != PoleGrid.END; slot = grid.next(slot)) {
-						addIfNear(px, py, pz, radius, slot);
+						addIfNear(px, py, pz, radius, slot, points);
 					}
 				}
 			}
@@ -481,27 +741,32 @@ public final class TetherSet {
 		return (int) Math.floor(coordinate / TetherCell.SIZE);
 	}
 
-	private void addIfNear(double px, double py, double pz, double radius, int slot) {
-		double distanceSquared = distanceSquared(px, py, pz, slot);
+	private void addIfNear(double px, double py, double pz, double radius, int slot, PolePoints points) {
+		double distanceSquared = distanceSquared(px, py, pz, slot, points);
 		if (distanceSquared <= radius * radius) {
 			near.push(distanceSquared, slot);
 		}
 	}
 
-	private double distanceSquared(double px, double py, double pz, int slot) {
-		double dx = x[slot] + 0.5 - px;
-		double dy = y[slot] / 16.0 - py;
-		double dz = z[slot] + 0.5 - pz;
+	private double distanceSquared(double px, double py, double pz, int slot, PolePoints points) {
+		int packed = mount[slot];
+		double dx = x[slot] + points.x[packed] - px;
+		double dy = y[slot] / 16.0 + points.y[packed] - py;
+		double dz = z[slot] + points.z[packed] - pz;
 		return dx * dx + dy * dy + dz * dz;
 	}
 
-	private boolean inSight(int blockX, int ySixteenths, int blockZ, int slot, SightTest sight) {
-		return sight.clear(blockX + 0.5, ySixteenths / 16.0 + HEAD_HEIGHT, blockZ + 0.5,
-				x[slot] + 0.5, y[slot] / 16.0 + HEAD_HEIGHT, z[slot] + 0.5);
+	/** In the same direction as {@link #isInSight}. */
+	private boolean inSight(PolePosition position, int slot, SightTest sight) {
+		if (PolePosition.compare(position.blockX(), position.ySixteenths(), position.blockZ(), position.packedMount(),
+				x[slot], y[slot], z[slot], mount[slot]) < 0) {
+			return sight.clear(position.headX(), position.headY(), position.headZ(), headX(slot), headY(slot), headZ(slot));
+		}
+		return sight.clear(headX(slot), headY(slot), headZ(slot), position.headX(), position.headY(), position.headZ());
 	}
 
 	private double lengthOfSlots(int a, int b) {
-		return PathDistances.length(x, y, z, a, b);
+		return PathDistances.length(x, y, z, mount, a, b);
 	}
 
 	// Reading
@@ -510,21 +775,21 @@ public final class TetherSet {
 		return findSlot(id) != NO_POLE;
 	}
 
-	public int blockX(int id) {
-		return x[slotOf(id)];
+	public PolePosition position(int id) {
+		return positionOfSlot(slotOf(id));
 	}
 
-	/** Height of the base, in sixteenths of a block. */
-	public int ySixteenths(int id) {
-		return y[slotOf(id)];
-	}
-
-	public int blockZ(int id) {
-		return z[slotOf(id)];
+	private PolePosition positionOfSlot(int slot) {
+		return PolePosition.of(x[slot], y[slot], z[slot], mount[slot]);
 	}
 
 	public boolean isAnchor(int id) {
 		return state[slotOf(id)] == ANCHOR;
+	}
+
+	/** One of the {@link Marks}. */
+	public int mark(int id) {
+		return mark[slotOf(id)];
 	}
 
 	/** Who placed a pole, or null if that is not known. */
@@ -626,7 +891,9 @@ public final class TetherSet {
 		int[] snapshotX = new int[poleCount];
 		int[] snapshotY = new int[poleCount];
 		int[] snapshotZ = new int[poleCount];
+		byte[] snapshotMount = new byte[poleCount];
 		boolean[] anchor = new boolean[poleCount];
+		byte[] snapshotMark = new byte[poleCount];
 		int[] snapshotOwner = new int[poleCount];
 		int[] linkStart = new int[poleCount + 1];
 		int[] lowerPoles = new int[links.linkCount()];
@@ -641,7 +908,9 @@ public final class TetherSet {
 			snapshotX[pole] = x[slot];
 			snapshotY[pole] = y[slot];
 			snapshotZ[pole] = z[slot];
+			snapshotMount[pole] = mount[slot];
 			anchor[pole] = state[slot] == ANCHOR;
+			snapshotMark[pole] = mark[slot];
 			snapshotOwner[pole] = owner[slot];
 			for (int edge = links.first(slot); edge != LinkTable.END; edge = links.next(edge)) {
 				if (links.target(edge) < slot) {
@@ -651,7 +920,7 @@ public final class TetherSet {
 			Arrays.sort(lowerPoles, linkStart[pole], link);
 			linkStart[++pole] = link;
 		}
-		return new TetherSnapshot(version, nextId, snapshotIds, snapshotX, snapshotY, snapshotZ, anchor,
-				snapshotOwner, List.copyOf(owners), linkStart, lowerPoles);
+		return new TetherSnapshot(version, nextId, snapshotIds, snapshotX, snapshotY, snapshotZ, snapshotMount, anchor,
+				snapshotMark, snapshotOwner, List.copyOf(owners), linkStart, lowerPoles);
 	}
 }

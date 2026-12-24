@@ -28,6 +28,9 @@ public interface TetherListener {
 	default void anchorChanged(int id, boolean anchor) {
 	}
 
+	default void markChanged(int id) {
+	}
+
 	/**
 	 * The path distance of these poles changed, in blocks or in links, which affects every link that ends at them.
 	 *

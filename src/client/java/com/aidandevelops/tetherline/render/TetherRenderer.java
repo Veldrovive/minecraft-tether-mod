@@ -98,6 +98,11 @@ public final class TetherRenderer {
 		}
 
 		@Override
+		public void markChanged(int id) {
+			markStale(tethers.cellOf(id));
+		}
+
+		@Override
 		public void distancesChanged(IntCollection ids) {
 			if (ids.size() > MAX_CHANGES_TO_LOCATE) {
 				cells.forEach(TetherRenderer.this::markStale);

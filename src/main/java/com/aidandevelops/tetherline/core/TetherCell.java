@@ -2,7 +2,7 @@ package com.aidandevelops.tetherline.core;
 
 /**
  * The cubic cells poles are grouped by, each named by a long that packs its three cell coordinates. A pole belongs
- * to the cell its base is in, a link to the cell of its endpoint with the lower id.
+ * to the cell its block and the height of its base are in, a link to the cell of its endpoint with the lower id.
  *
  * <p>Keys are unique within 67 million blocks of the origin sideways and 16 million up and down.
  */

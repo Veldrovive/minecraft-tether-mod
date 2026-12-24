@@ -13,10 +13,11 @@ import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.core.TetherSet;
 
-/** A line of text under the crosshair that says what the keys do to the pole looked at. Not there without one. */
+/** Text under the crosshair that says what the keys do to the pole looked at. Not there without one. */
 public final class PoleHint implements HudElement {
 	/** From the middle of the screen, in GUI pixels: just clear of the attack indicator, which ends at 25. */
 	private static final int TOP = 28;
+	private static final int LINE_HEIGHT = 10;
 	private static final int COLOR = 0xFFE0E0E0;
 
 	private final TetherlineConfig config = TetherlineConfig.get();
@@ -24,6 +25,8 @@ public final class PoleHint implements HudElement {
 	private final LookedAtPole lookedAt;
 	private final TetherKeys keys;
 	private @Nullable Component text;
+	/** The line below it. */
+	private @Nullable Component markText;
 
 	public PoleHint(TetherWorld world, LookedAtPole lookedAt, TetherKeys keys) {
 		this.world = world;
@@ -37,9 +40,14 @@ public final class PoleHint implements HudElement {
 				Identifier.fromNamespaceAndPath(Tetherline.MOD_ID, "pole_hint"), this);
 	}
 
-	/** What is on the screen now, or null for nothing. */
+	/** The first line that is on the screen now, or null for nothing. */
 	public @Nullable Component text() {
 		return text;
+	}
+
+	/** The line about marking, or null for nothing. */
+	public @Nullable Component markText() {
+		return markText;
 	}
 
 	/** Must run after the keys, so that what they change shows at once. */
@@ -49,6 +57,8 @@ public final class PoleHint implements HudElement {
 				: describe(world.tethers().isAnchor(pole),
 						config.clickRemovesPole ? TetherKeys.nameOf(client.options.keyAttack) : null, keys.tetherKeyName(),
 						keys.anchorKeyName());
+		Component markKey = keys.markKeyName();
+		markText = pole == TetherSet.NO_POLE || !config.showPoleHint || markKey == null ? null : text("mark", markKey);
 	}
 
 	/**
@@ -79,9 +89,14 @@ public final class PoleHint implements HudElement {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
-		if (text != null) {
-			graphics.centeredText(Minecraft.getInstance().font, text, graphics.guiWidth() / 2,
-					graphics.guiHeight() / 2 + TOP, COLOR);
+		int top = graphics.guiHeight() / 2 + TOP;
+		drawLine(graphics, text, top);
+		drawLine(graphics, markText, top + LINE_HEIGHT);
+	}
+
+	private static void drawLine(GuiGraphicsExtractor graphics, @Nullable Component line, int top) {
+		if (line != null) {
+			graphics.centeredText(Minecraft.getInstance().font, line, graphics.guiWidth() / 2, top, COLOR);
 		}
 	}
 }

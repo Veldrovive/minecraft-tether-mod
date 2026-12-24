@@ -2,13 +2,15 @@ package com.aidandevelops.tetherline.client;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 
+import com.aidandevelops.tetherline.core.Marks;
 import com.aidandevelops.tetherline.core.Placement;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.network.Refusal;
 import com.aidandevelops.tetherline.network.TetherPayloads;
 import com.aidandevelops.tetherline.world.BlockSight;
-import com.aidandevelops.tetherline.world.PolePosition;
 
 /**
  * What the keys, the attack click and the inventory button do. A refusal is explained above the hotbar. If the server
@@ -56,14 +58,22 @@ public final class TetherActions {
 		if (world.keptByServer()) {
 			ClientPlayNetworking.send(new TetherPayloads.Remove(pole));
 		} else {
-			world.tethers().remove(pole);
+			world.tethers().remove(pole, world.rules(), new BlockSight(world.level()));
 		}
 		return true;
 	}
 
+	/** @param mark one of the {@link Marks} */
+	void mark(int pole, int mark) {
+		if (world.keptByServer()) {
+			ClientPlayNetworking.send(new TetherPayloads.Mark(pole, mark));
+		} else if (world.tethers() != null) {
+			world.tethers().setMark(pole, mark);
+		}
+	}
+
 	private void place(LocalPlayer player, boolean anchor) {
-		TetherSet tethers = world.tethers();
-		if (tethers == null) {
+		if (world.tethers() == null) {
 			return;
 		}
 		if (world.keptByServer()) {
@@ -71,10 +81,30 @@ public final class TetherActions {
 			return;
 		}
 		BlockSight sight = new BlockSight(player.level());
-		PolePosition position = sight.polePosition(player);
-		Placement placement = tethers.place(position.blockX(), position.ySixteenths(), position.blockZ(), anchor,
-				world.rules(), sight);
-		if (placement instanceof Placement.TooClose) {
+		place(player, sight.polePosition(player), anchor, sight);
+	}
+
+	/** Places a pole on the side of a block the player looks at, whatever pole is there to be looked at. */
+	public void placeOnSurface(LocalPlayer player, boolean anchor) {
+		if (world.tethers() == null) {
+			return;
+		}
+		BlockSight sight = new BlockSight(player.level());
+		PolePosition position = sight.lookedAt(player);
+		if (position == null) {
+			player.sendOverlayMessage(Component.translatable("tetherline.message.look_at_block"));
+		} else if (world.keptByServer()) {
+			ClientPlayNetworking.send(new TetherPayloads.PlaceAt(position, anchor));
+		} else if (sight.hasSurface(position)) {
+			place(player, position, anchor, sight);
+		} else {
+			player.sendOverlayMessage(Refusal.NO_SURFACE.message());
+		}
+	}
+
+	/** In this client's own set. */
+	private void place(LocalPlayer player, PolePosition position, boolean anchor, BlockSight sight) {
+		if (world.tethers().place(position, anchor, world.rules(), sight) instanceof Placement.TooClose) {
 			player.sendOverlayMessage(Refusal.TOO_CLOSE.message());
 		}
 	}

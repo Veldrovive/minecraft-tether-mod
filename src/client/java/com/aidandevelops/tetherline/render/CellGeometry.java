@@ -7,6 +7,8 @@ import net.minecraft.world.phys.AABB;
 import org.lwjgl.system.MemoryUtil;
 
 import com.aidandevelops.tetherline.TetherlineConfig;
+import com.aidandevelops.tetherline.core.Marks;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherCell;
 import com.aidandevelops.tetherline.core.TetherSet;
 
@@ -91,6 +93,9 @@ public final class CellGeometry implements AutoCloseable {
 
 		void countPole(int id) {
 			poleVertices += style.shape(set.isAnchor(id)).vertices();
+			if (set.mark(id) != Marks.NONE) {
+				poleVertices += style.mark.vertices();
+			}
 		}
 
 		void allocate() {
@@ -100,52 +105,52 @@ public final class CellGeometry implements AutoCloseable {
 		}
 
 		void addLink(int lowerId, int higherId) {
-			double fromX = x(lowerId);
-			double fromY = y(lowerId) + TetherSet.HEAD_HEIGHT;
-			double fromZ = z(lowerId);
-			double toX = x(higherId);
-			double toY = y(higherId) + TetherSet.HEAD_HEIGHT;
-			double toZ = z(higherId);
+			PolePosition from = set.position(lowerId);
+			PolePosition to = set.position(higherId);
+			double fromX = from.headX() - originX;
+			double fromY = from.headY() - originY;
+			double fromZ = from.headZ() - originZ;
+			double toX = to.headX() - originX;
+			double toY = to.headY() - originY;
+			double toZ = to.headZ() - originZ;
 			RibbonShape.write(data, fromX, fromY, fromZ, set.distance(lowerId), set.hops(lowerId),
 					toX, toY, toZ, set.distance(higherId), set.hops(higherId), droopPercent,
 					// On the straight line, which is known to be clear: the droop may dip into a block, where it is dark.
-					t -> lightAt(fromX + (toX - fromX) * t, fromY + (toY - fromY) * t, fromZ + (toZ - fromZ) * t));
+					t -> light.at(originX + fromX + (toX - fromX) * t, originY + fromY + (toY - fromY) * t,
+							originZ + fromZ + (toZ - fromZ) * t));
 			double sag = RibbonCurve.sag(set.length(lowerId, higherId), droopPercent);
-			include(fromX, fromY - sag - MAX_WIGGLE, fromY + MAX_WIGGLE, fromZ, maxRibbonRadius);
-			include(toX, toY - sag - MAX_WIGGLE, toY + MAX_WIGGLE, toZ, maxRibbonRadius);
+			includeEnd(fromX, fromY, fromZ, sag);
+			includeEnd(toX, toY, toZ, sag);
+		}
+
+		private void includeEnd(double x, double y, double z, double sag) {
+			include(x - maxRibbonRadius, y - sag - MAX_WIGGLE, z - maxRibbonRadius,
+					x + maxRibbonRadius, y + MAX_WIGGLE, z + maxRibbonRadius);
 		}
 
 		void addPole(int id) {
+			PolePosition pole = set.position(id);
 			boolean anchor = set.isAnchor(id);
-			style.shape(anchor).write(data, x(id), y(id), z(id), anchor ? anchorColor : bandColor,
-					lightAt(x(id), y(id) + TetherSet.HEAD_HEIGHT, z(id)));
-			include(x(id), y(id), y(id) + PoleShape.height(anchor), z(id), PoleShape.MAX_RADIUS);
+			double x = pole.baseX() - originX;
+			double y = pole.baseY() - originY;
+			double z = pole.baseZ() - originZ;
+			int lightAtHead = light.at(pole.headX(), pole.headY(), pole.headZ());
+			style.shape(anchor).write(data, x, y, z, pole.mount(), anchor ? anchorColor : bandColor, lightAtHead);
+			int mark = set.mark(id);
+			if (mark != Marks.NONE) {
+				style.mark.write(data, x, y, z, pole.mount(), MarkColors.rgb(mark), lightAtHead);
+			}
+			AABB box = PoleShape.bounds(pole, anchor, PoleShape.MAX_RADIUS).move(-originX, -originY, -originZ);
+			include(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
 		}
 
-		/** At a position relative to the origin. */
-		private int lightAt(double x, double y, double z) {
-			return light.at(originX + x, originY + y, originZ + z);
-		}
-
-		private double x(int id) {
-			return set.blockX(id) + 0.5 - originX;
-		}
-
-		private double y(int id) {
-			return set.ySixteenths(id) / 16.0 - originY;
-		}
-
-		private double z(int id) {
-			return set.blockZ(id) + 0.5 - originZ;
-		}
-
-		private void include(double x, double bottom, double top, double z, double radius) {
-			minX = Math.min(minX, x - radius);
-			minY = Math.min(minY, bottom);
-			minZ = Math.min(minZ, z - radius);
-			maxX = Math.max(maxX, x + radius);
-			maxY = Math.max(maxY, top);
-			maxZ = Math.max(maxZ, z + radius);
+		private void include(double fromX, double fromY, double fromZ, double toX, double toY, double toZ) {
+			minX = Math.min(minX, fromX);
+			minY = Math.min(minY, fromY);
+			minZ = Math.min(minZ, fromZ);
+			maxX = Math.max(maxX, toX);
+			maxY = Math.max(maxY, toY);
+			maxZ = Math.max(maxZ, toZ);
 		}
 
 		CellGeometry finish() {

@@ -1,6 +1,7 @@
 package com.aidandevelops.tetherline.client;
 
 import it.unimi.dsi.fastutil.ints.IntList;
+import net.minecraft.world.phys.AABB;
 
 import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.render.PoleShape;
@@ -28,9 +29,8 @@ final class PolePicker {
 		double pickedDistance = reach;
 		for (int i = 0; i < near.size(); i++) {
 			int id = near.getInt(i);
-			double bottom = set.ySixteenths(id) / 16.0;
-			double distance = distanceToBox(x, y, z, dx, dy, dz, set.blockX(id) + 0.5, bottom,
-					bottom + PoleShape.height(set.isAnchor(id)), set.blockZ(id) + 0.5);
+			double distance = distanceToBox(x, y, z, dx, dy, dz,
+					PoleShape.bounds(set.position(id), set.isAnchor(id), RADIUS));
 			if (distance <= pickedDistance) {
 				picked = id;
 				pickedDistance = distance;
@@ -40,12 +40,11 @@ final class PolePicker {
 	}
 
 	/** Distance along a ray to a pole's box: infinite if the ray misses it or starts inside. */
-	private static double distanceToBox(double x, double y, double z, double dx, double dy, double dz,
-			double centreX, double bottom, double top, double centreZ) {
-		double enter = Math.max(enter(x, dx, centreX - RADIUS, centreX + RADIUS),
-				Math.max(enter(y, dy, bottom, top), enter(z, dz, centreZ - RADIUS, centreZ + RADIUS)));
-		double leave = Math.min(leave(x, dx, centreX - RADIUS, centreX + RADIUS),
-				Math.min(leave(y, dy, bottom, top), leave(z, dz, centreZ - RADIUS, centreZ + RADIUS)));
+	private static double distanceToBox(double x, double y, double z, double dx, double dy, double dz, AABB box) {
+		double enter = Math.max(enter(x, dx, box.minX, box.maxX),
+				Math.max(enter(y, dy, box.minY, box.maxY), enter(z, dz, box.minZ, box.maxZ)));
+		double leave = Math.min(leave(x, dx, box.minX, box.maxX),
+				Math.min(leave(y, dy, box.minY, box.maxY), leave(z, dz, box.minZ, box.maxZ)));
 		return enter <= leave && enter >= 0.0 ? enter : Double.POSITIVE_INFINITY;
 	}
 

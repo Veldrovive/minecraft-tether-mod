@@ -9,8 +9,9 @@ public sealed interface Placement {
 	 *
 	 * @param id       the new pole
 	 * @param linkedTo the poles it was linked to, nearest first
+	 * @param others   what else changed: links between poles that stood already
 	 */
-	record Placed(int id, IntList linkedTo) implements Placement {
+	record Placed(int id, IntList linkedTo, LinkChanges others) implements Placement {
 	}
 
 	/**

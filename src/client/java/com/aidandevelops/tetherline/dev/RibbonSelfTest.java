@@ -17,6 +17,7 @@ import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.client.TetherActions;
 import com.aidandevelops.tetherline.client.TetherWorld;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.render.TetherRenderer;
@@ -115,7 +116,8 @@ final class RibbonSelfTest implements ClientTickEvents.EndTick {
 
 	private boolean isAtPole(Vec3 end) {
 		int nearest = world.tethers().nearestPoles(end.x, trail.y(), end.z, TetherRules.DEFAULT.linkDistance(), 1).getInt(0);
-		return Math.hypot(end.x - world.tethers().blockX(nearest) - 0.5, end.z - world.tethers().blockZ(nearest) - 0.5) < 0.01;
+		PolePosition pole = world.tethers().position(nearest);
+		return Math.hypot(end.x - pole.headX(), end.z - pole.headZ()) < 0.01;
 	}
 
 	/** Standing still at regular steps, turned halfway away so that the player does not hide the ribbon. */
@@ -181,10 +183,8 @@ final class RibbonSelfTest implements ClientTickEvents.EndTick {
 	/** The branch is only in this client's copy of the set, which will do for looking at. */
 	private void crossBetweenBranches() {
 		script.run(() -> {
-			TetherRules oneLink = new TetherRules(config.linkDistance, 1, TetherRules.DEFAULT.minSpacing(),
-					TetherRules.DEFAULT.sightTests());
-			world.tethers().place((int) Math.floor(trail.x(0)) + BRANCH_X, (int) (trail.y() * 16.0),
-					(int) Math.floor(trail.z(0)) + BRANCH_Z, false, oneLink, (ax, ay, az, bx, by, bz) -> true);
+			world.tethers().place(PolePosition.onFloor((int) Math.floor(trail.x(0)) + BRANCH_X, (int) (trail.y() * 16.0),
+					(int) Math.floor(trail.z(0)) + BRANCH_Z), false, config.rules(), (ax, ay, az, bx, by, bz) -> true);
 			Script.check("the branch leaves the third pole", hasLink(trail.id(2), world.tethers().nextId() - 1));
 		});
 		for (double z = -7.0; z <= 2.0; z += 1.5) {

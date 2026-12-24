@@ -12,6 +12,9 @@ import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tetherline.config.ServerRules;
 import com.aidandevelops.tetherline.config.ServerRules.RemovePermission;
+import com.aidandevelops.tetherline.core.Marks;
+import com.aidandevelops.tetherline.core.Mount;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.network.Refusal;
@@ -23,14 +26,14 @@ class TetherRequestsTest {
 	private final TetherSet tethers = new TetherSet();
 
 	private static ServerRules rules(int tethersPerPlayer, RemovePermission whoMayRemove) {
-		return new ServerRules(16, 4, true, tethersPerPlayer, whoMayRemove);
+		return new ServerRules(16, true, tethersPerPlayer, whoMayRemove);
 	}
 
 	/** Poles in a row, ten blocks apart, so that each links to the one before. */
 	private static TetherSet row(int poles) {
 		TetherSet row = new TetherSet();
 		for (int i = 0; i < poles; i++) {
-			row.place(i * 10, 0, 0, i == 0, TetherRules.DEFAULT, CLEAR);
+			row.place(PolePosition.onFloor(i * 10, 0, 0), i == 0, TetherRules.DEFAULT, CLEAR);
 		}
 		return row;
 	}
@@ -42,7 +45,7 @@ class TetherRequestsTest {
 
 	@Test
 	void aPoleWithinReachCanBeChanged() {
-		tethers.add(0, 0, 0, 0, false, ALEX, IntList.of());
+		tethers.add(0, PolePosition.onFloor(0, 0, 0), false, ALEX, IntList.of());
 		assertNull(check(0, false, 7.9, 1.0, ANYONE));
 		assertEquals(Refusal.OUT_OF_REACH, check(0, false, 8.1, 1.0, ANYONE));
 		// Above and below the pole, measured to its nearer end.
@@ -54,9 +57,70 @@ class TetherRequestsTest {
 		assertEquals(Refusal.GONE, check(-1, true, 1.0, 1.0, ANYONE));
 	}
 
+	/** Measured to the nearest point of a pole, whichever way it points. */
+	@Test
+	void aPoleOnAWallOrACeilingWithinReachCanBeChanged() {
+		// From x = 0 to x = -1.5.
+		tethers.add(0, new PolePosition(0, 16, 0, Mount.WEST, 0), false, ALEX, IntList.of());
+		assertNull(check(0, false, -9.9, 1.0, ANYONE));
+		assertEquals(Refusal.OUT_OF_REACH, check(0, false, -10.1, 1.0, ANYONE));
+		assertNull(check(0, false, 7.4, 1.0, ANYONE));
+		assertEquals(Refusal.OUT_OF_REACH, check(0, false, 7.6, 1.0, ANYONE));
+		// From 20 down to 18.5.
+		tethers.add(1, new PolePosition(0, 320, 0, Mount.CEILING, 0), false, ALEX, IntList.of());
+		assertNull(check(1, false, 0, 10.6, ANYONE));
+		assertEquals(Refusal.OUT_OF_REACH, check(1, false, 0, 10.4, ANYONE));
+	}
+
+	@Test
+	void aPoleCanBePlacedOnASurfaceWithinReach() {
+		PolePosition wall = new PolePosition(5, 32, 0, Mount.WEST, 0);
+		// Its base is at 5, 2, 0.5: the pole itself comes nearer, which does not count.
+		assertNull(TetherRequests.checkPlace(wall, -2.9, 2, 0.5, position -> position == wall));
+		assertEquals(Refusal.OUT_OF_REACH, TetherRequests.checkPlace(wall, -3.1, 2, 0.5, position -> true));
+		assertEquals(Refusal.OUT_OF_REACH, TetherRequests.checkPlace(wall, Double.NaN, 2, 0.5, position -> true));
+		assertEquals(Refusal.NO_SURFACE, TetherRequests.checkPlace(wall, 2, 2, 0.5, position -> false));
+	}
+
+	/** The blocks there may not even be loaded. */
+	@Test
+	void aSurfaceOutOfReachIsNotLookedFor() {
+		assertEquals(Refusal.OUT_OF_REACH, TetherRequests.checkPlace(
+				PolePosition.onFloor(Integer.MAX_VALUE, Integer.MIN_VALUE, 0), 0, 0, 0, position -> {
+					throw new AssertionError();
+				}));
+	}
+
+	@Test
+	void mergedPolesKeepTheirMounts() {
+		TetherSet own = new TetherSet();
+		PolePosition wall = new PolePosition(5, 32, 0, Mount.EAST, 7);
+		PolePosition ceiling = new PolePosition(9, 64, 0, Mount.CEILING, 0);
+		own.place(wall, false, TetherRules.DEFAULT, CLEAR);
+		own.place(ceiling, false, TetherRules.DEFAULT, CLEAR);
+		assertEquals(2, TetherRequests.merge(tethers, own.snapshot(), ALEX, 0, ANYONE));
+		assertEquals(wall, tethers.position(0));
+		assertEquals(ceiling, tethers.position(1));
+		assertEquals(1, tethers.linkCount());
+		assertEquals(0, TetherRequests.merge(tethers, own.snapshot(), ALEX, 0, ANYONE));
+	}
+
+	@Test
+	void mergedPolesBringTheirMarksAndThoseThereKeepTheirs() {
+		TetherSet own = row(3);
+		own.setMark(0, 5);
+		own.setMark(1, 6);
+		tethers.add(0, own.position(0), false, STEVE, IntList.of());
+		tethers.setMark(0, 9);
+		assertEquals(2, TetherRequests.merge(tethers, own.snapshot(), ALEX, 0, ANYONE));
+		assertEquals(9, tethers.mark(0));
+		assertEquals(6, tethers.mark(1));
+		assertEquals(Marks.NONE, tethers.mark(2));
+	}
+
 	@Test
 	void whoMayChangeAPoleIsUpToTheRules() {
-		tethers.add(0, 0, 0, 0, false, ALEX, IntList.of());
+		tethers.add(0, PolePosition.onFloor(0, 0, 0), false, ALEX, IntList.of());
 		assertEquals(Refusal.NOT_YOURS, check(0, false, 1.0, 1.0, PLACER));
 		assertNull(check(0, true, 1.0, 1.0, PLACER));
 		assertNull(TetherRequests.checkChange(tethers, 0, ALEX, false, 0.5, 1.0, 0.5, PLACER));
@@ -64,7 +128,7 @@ class TetherRequestsTest {
 
 	@Test
 	void mergedPolesKeepTheirLinksAndGetAnOwner() {
-		tethers.place(500, 0, 0, false, STEVE, TetherRules.DEFAULT, CLEAR);
+		tethers.place(PolePosition.onFloor(500, 0, 0), false, STEVE, TetherRules.DEFAULT, CLEAR);
 		assertEquals(5, TetherRequests.merge(tethers, row(5).snapshot(), ALEX, 0, ANYONE));
 		assertEquals(6, tethers.poleCount());
 		assertEquals(4, tethers.linkCount());
@@ -83,7 +147,7 @@ class TetherRequestsTest {
 
 	@Test
 	void aPoleThatIsThereAlreadyIsLinkedTo() {
-		tethers.place(10, 0, 0, true, STEVE, TetherRules.DEFAULT, CLEAR);
+		tethers.place(PolePosition.onFloor(10, 0, 0), true, STEVE, TetherRules.DEFAULT, CLEAR);
 		assertEquals(2, TetherRequests.merge(tethers, row(3).snapshot(), ALEX, 0, ANYONE));
 		assertEquals(2, tethers.linkCount());
 		assertEquals(STEVE, tethers.owner(0));
@@ -99,20 +163,19 @@ class TetherRequestsTest {
 
 	@Test
 	void linksBeyondTheRulesAreLeftOut() {
-		TetherRules far = TetherRules.of(48, 8);
+		TetherRules far = TetherRules.of(48);
 		TetherSet wide = new TetherSet();
-		wide.place(0, 0, 0, true, far, CLEAR);
-		wide.place(40, 0, 0, false, far, CLEAR);
+		wide.place(PolePosition.onFloor(0, 0, 0), true, far, CLEAR);
+		wide.place(PolePosition.onFloor(40, 0, 0), false, far, CLEAR);
 		assertEquals(1, wide.linkCount());
 		assertEquals(2, TetherRequests.merge(tethers, wide.snapshot(), ALEX, 0, ANYONE));
 		assertEquals(0, tethers.linkCount());
 
 		TetherSet dense = new TetherSet();
 		for (int i = 0; i < 9; i++) {
-			dense.place(1000 + i % 3 * 3, 0, i / 3 * 3, false, far, CLEAR);
+			dense.place(PolePosition.onFloor(1000 + i % 3 * 3, 0, i / 3 * 3), false, far, CLEAR);
 		}
 		TetherRequests.merge(tethers, dense.snapshot(), ALEX, 0, ANYONE);
-		// The first poles have fewer than four before them to link to, the other five have four.
-		assertEquals(0 + 1 + 2 + 3 + 5 * 4, tethers.linkCount());
+		assertEquals(12, tethers.linkCount());
 	}
 }

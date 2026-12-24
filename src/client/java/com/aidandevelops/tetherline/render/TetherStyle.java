@@ -10,7 +10,7 @@ import static com.aidandevelops.tetherline.render.PoleShape.post;
 import java.util.function.ToIntFunction;
 
 import com.aidandevelops.tetherline.TetherlineConfig;
-import com.aidandevelops.tetherline.core.TetherSet;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.render.PoleShape.Box;
 
 /**
@@ -20,12 +20,13 @@ import com.aidandevelops.tetherline.render.PoleShape.Box;
  */
 public enum TetherStyle {
 	/** A dark post with a bright band, and a line that gives off light of its own. */
-	GLOW(false, 1.0F, config -> config.tetherColor, Glow.POLE, Glow.ANCHOR),
+	GLOW(false, 1.0F, config -> config.tetherColor, Glow.POLE, Glow.ANCHOR, Glow.POST_RADIUS),
 	/** A wooden stake with a hemp rope wound around it. An anchor is taller and has a cloth tied to it. */
-	ROPE(true, 1.25F, config -> Rope.HEMP, Rope.stake(POLE_HEIGHT), Rope.stake(ANCHOR_HEIGHT).with(Rope.CLOTH)),
+	ROPE(true, 1.25F, config -> Rope.HEMP, Rope.stake(POLE_HEIGHT), Rope.stake(ANCHOR_HEIGHT).with(Rope.CLOTH),
+			Rope.RADIUS),
 	/** An iron rod with a collar for the chain. That of an anchor is coloured, as is the ring on top. */
 	CHAIN(true, 1.5F, config -> Chain.LIGHT_IRON, Chain.rod(POLE_HEIGHT, Chain.DARK_IRON).with(Chain.TIP),
-			Chain.rod(Chain.RING_BOTTOM, ACCENT).with(Chain.RING));
+			Chain.rod(Chain.RING_BOTTOM, ACCENT).with(Chain.RING), Chain.ROD_RADIUS);
 
 	/** Whether the light of the world falls on poles and lines as on blocks. If not, they are as bright in the dark. */
 	final boolean lit;
@@ -34,14 +35,18 @@ public enum TetherStyle {
 	private final ToIntFunction<TetherlineConfig> lineColor;
 	private final PoleShape pole;
 	private final PoleShape anchor;
+	/** Added to the shape of a pole that is marked, in the colour of the mark. */
+	final PoleShape mark;
 
 	TetherStyle(boolean lit, float lineWidth, ToIntFunction<TetherlineConfig> lineColor, PoleShape pole,
-			PoleShape anchor) {
+			PoleShape anchor, double postRadius) {
 		this.lit = lit;
 		this.lineWidth = lineWidth;
 		this.lineColor = lineColor;
 		this.pole = pole;
 		this.anchor = anchor;
+		// Where the pole's own colours shine, so does the mark.
+		mark = PoleShape.mark(postRadius, !lit);
 	}
 
 	/** The one colour that stands for the line where it is drawn without its surface, as on the spool. */
@@ -54,13 +59,14 @@ public enum TetherStyle {
 	}
 
 	private static final class Glow {
-		private static final double BAND_BOTTOM = TetherSet.HEAD_HEIGHT - 0.07;
-		private static final double BAND_TOP = TetherSet.HEAD_HEIGHT + 0.07;
+		static final double POST_RADIUS = 0.06;
+		private static final double BAND_BOTTOM = PolePosition.HEAD_HEIGHT - 0.07;
+		private static final double BAND_TOP = PolePosition.HEAD_HEIGHT + 0.07;
 		private static final double POST_TOP = BAND_BOTTOM - 0.05;
 		private static final double MAST_TOP = ANCHOR_HEIGHT - 0.12;
 
 		static final PoleShape POLE = new PoleShape(
-				post(0.0, POST_TOP, 0.06, TetherLook.POST_COLOR),
+				post(0.0, POST_TOP, POST_RADIUS, TetherLook.POST_COLOR),
 				post(POST_TOP, BAND_BOTTOM, PoleShape.MAX_RADIUS, TetherLook.HEAD_COLOR),
 				glowingPost(BAND_BOTTOM, BAND_TOP, 0.14, ACCENT),
 				post(BAND_TOP, POLE_HEIGHT, 0.16, TetherLook.HEAD_COLOR));
@@ -79,7 +85,7 @@ public enum TetherStyle {
 		static final int HEMP = 0xB69674;
 		private static final int DARK_HEMP = 0x7D633D;
 
-		private static final double RADIUS = 0.08;
+		static final double RADIUS = 0.08;
 		private static final double TURN_HEIGHT = 0.04;
 
 		static final Box[] CLOTH = {
@@ -105,7 +111,7 @@ public enum TetherStyle {
 
 		/** One turn of the rope around the stake, counted from where the lines are tied. */
 		private static Box turn(double number, double radius, int color) {
-			double bottom = TetherSet.HEAD_HEIGHT + number * TURN_HEIGHT;
+			double bottom = PolePosition.HEAD_HEIGHT + number * TURN_HEIGHT;
 			return post(bottom, bottom + TURN_HEIGHT, radius, color);
 		}
 	}
@@ -115,6 +121,7 @@ public enum TetherStyle {
 		private static final int IRON = 0x7A8190;
 		static final int LIGHT_IRON = 0xA0A7B5;
 
+		static final double ROD_RADIUS = 0.045;
 		private static final double FOOT_TOP = 0.04;
 		static final double RING_BOTTOM = ANCHOR_HEIGHT - 0.3;
 		private static final double RING_RADIUS = 0.15;
@@ -132,8 +139,8 @@ public enum TetherStyle {
 		static PoleShape rod(double top, int collarColor) {
 			return new PoleShape(
 					post(0.0, FOOT_TOP, 0.11, DARK_IRON),
-					post(FOOT_TOP, top, 0.045, IRON),
-					post(TetherSet.HEAD_HEIGHT - 0.06, TetherSet.HEAD_HEIGHT + 0.06, 0.09, collarColor));
+					post(FOOT_TOP, top, ROD_RADIUS, IRON),
+					post(PolePosition.HEAD_HEIGHT - 0.06, PolePosition.HEAD_HEIGHT + 0.06, 0.09, collarColor));
 		}
 
 		private static Box ringPart(double left, double bottom, double right, double top) {

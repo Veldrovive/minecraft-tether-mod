@@ -6,6 +6,7 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.SightTest;
 import com.aidandevelops.tetherline.core.TetherSet;
 
@@ -52,12 +53,14 @@ final class LineAttachment {
 		Line(TetherSet set, int lowerId, int higherId) {
 			this.lowerId = lowerId;
 			this.higherId = higherId;
-			fromX = headX(set, lowerId);
-			fromY = headY(set, lowerId);
-			fromZ = headZ(set, lowerId);
-			toX = headX(set, higherId);
-			toY = headY(set, higherId);
-			toZ = headZ(set, higherId);
+			PolePosition lower = set.position(lowerId);
+			fromX = lower.headX();
+			fromY = lower.headY();
+			fromZ = lower.headZ();
+			PolePosition higher = set.position(higherId);
+			toX = higher.headX();
+			toY = higher.headY();
+			toZ = higher.headZ();
 			length = set.length(lowerId, higherId);
 			fromDistance = set.distance(lowerId);
 			toDistance = set.distance(higherId);
@@ -173,9 +176,10 @@ final class LineAttachment {
 	 */
 	void connect(TetherSet set, int poleId, double playerX, double playerY, double playerZ, SightTest sight, int rays) {
 		pole = poleId;
-		poleX = headX(set, poleId);
-		poleY = headY(set, poleId);
-		poleZ = headZ(set, poleId);
+		PolePosition position = set.position(poleId);
+		poleX = position.headX();
+		poleY = position.headY();
+		poleZ = position.headZ();
 		poleDistance = set.distance(poleId);
 		poleHops = set.hops(poleId);
 
@@ -300,17 +304,5 @@ final class LineAttachment {
 		Line nearest = nearestLine(playerX, playerY, playerZ);
 		// On the straight line, as for the line itself.
 		return nearest == null ? light.at(poleX, poleY, poleZ) : light.at(nearest.x(), nearest.straightY(), nearest.z());
-	}
-
-	private static double headX(TetherSet set, int id) {
-		return set.blockX(id) + 0.5;
-	}
-
-	private static double headY(TetherSet set, int id) {
-		return set.ySixteenths(id) / 16.0 + TetherSet.HEAD_HEIGHT;
-	}
-
-	private static double headZ(TetherSet set, int id) {
-		return set.blockZ(id) + 0.5;
 	}
 }

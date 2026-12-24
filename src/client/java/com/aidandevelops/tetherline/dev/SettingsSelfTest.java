@@ -230,12 +230,12 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 			TestSettingsScreen.open(client);
 		}).waitTicks(TICKS_TO_ARRIVE).run(() -> {
 			TestSettingsScreen.checkOption(client, "link_distance", 16, true);
-			TestSettingsScreen.checkOption(client, "links_per_pole", 4, true);
 			TestSettingsScreen.checkOption(client, "poles_cast_light", true, true);
+			TestSettingsScreen.checkNoOption(client, "links_per_pole");
+			TestSettingsScreen.checkNoOption(client, "smallest_loop");
 			TestSettingsScreen.change(client, "link_distance", 32);
-			TestSettingsScreen.change(client, "links_per_pole", 1);
 		}).waitTicks(TICKS_TO_SHOW).run(() -> Script.check("the world goes by them at once",
-				new ServerRules(32, 1, true, 0, RemovePermission.ANYONE).equals(world.serverRules())))
+				new ServerRules(32, true, 0, RemovePermission.ANYONE).equals(world.serverRules())))
 				.screenshot("settings-13-own-world").run(() -> client.gui.screen().onClose()).waitTicks(TICKS_TO_SHOW).run(() -> {
 					check("20 blocks are within reach", ConnectionProbe.State.CONNECTED);
 					Script.check("the spool goes by the new distance",
@@ -249,10 +249,9 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 					TestWorld.command(client, "tetherline reload");
 				}).waitTicks(TICKS_TO_SHOW).run(() -> Script.check("the command to reload changes nothing",
 						world.serverRules().equals(config.hostRules())));
-		change("the default distance and links", settings -> {
+		change("the default distance", settings -> {
 			TetherlineConfig defaults = new TetherlineConfig();
 			settings.linkDistance = defaults.linkDistance;
-			settings.linksPerPole = defaults.linksPerPole;
 		});
 		script.run(() -> check("20 blocks are out of reach again", ConnectionProbe.State.NONE));
 	}

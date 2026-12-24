@@ -12,6 +12,7 @@ import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.world.item.DyeColor;
 import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.config.JsonFile;
@@ -83,7 +84,6 @@ public final class TetherlineConfig {
 
 	/** In blocks, as are all lengths here. */
 	public int linkDistance = (int) TetherRules.DEFAULT.linkDistance();
-	public int linksPerPole = TetherRules.DEFAULT.maxLinksPerPole();
 	public int drawDistance = TetherLook.DEFAULT_DRAW_DISTANCE;
 	public boolean clickRemovesPole = true;
 
@@ -129,6 +129,9 @@ public final class TetherlineConfig {
 	public int poleBrightness = 8;
 	public int anchorBrightness = 12;
 
+	/** The colour a pole was last marked with, or null if none ever was. Not a setting: it is kept here to be remembered. */
+	public @Nullable DyeColor lastMarkColor;
+
 	private final transient List<Runnable> listeners = new ArrayList<>();
 
 	/** The settings in use. A {@code new TetherlineConfig()} has the defaults. */
@@ -145,12 +148,12 @@ public final class TetherlineConfig {
 
 	/** What the settings mean for placing and connecting. */
 	public TetherRules rules() {
-		return TetherRules.of(linkDistance, linksPerPole);
+		return TetherRules.of(linkDistance);
 	}
 
 	/** The rules of this player's own world, for whoever joins it as well. Whether poles cast light is up to each player. */
 	public ServerRules hostRules() {
-		return new ServerRules(linkDistance, linksPerPole, true, 0, RemovePermission.ANYONE);
+		return new ServerRules(linkDistance, true, 0, RemovePermission.ANYONE);
 	}
 
 	/** Has something run after every change, to bring up to date what is derived from the settings and kept. */
@@ -165,6 +168,14 @@ public final class TetherlineConfig {
 		listeners.forEach(Runnable::run);
 	}
 
+	/** Writes it to the file at once. No setting has changed, so nobody has to hear of it. */
+	public void rememberMarkColor(DyeColor color) {
+		if (color != lastMarkColor) {
+			lastMarkColor = color;
+			JsonFile.write(file(), this);
+		}
+	}
+
 	/** Always gives usable settings, whatever is in the file and also if there is none. */
 	static TetherlineConfig read(Path file) {
 		TetherlineConfig config = JsonFile.read(file, TetherlineConfig.class);
@@ -176,13 +187,12 @@ public final class TetherlineConfig {
 	}
 
 	/**
-	 * Brings every value into its range, because the file can be edited by hand. Gson makes null of a style, a corner or
-	 * an animation it does not know.
+	 * Brings every value into its range, because the file can be edited by hand. Gson makes null of a style, a corner,
+	 * an animation or a dye it does not know.
 	 */
 	private void clamp() {
 		TetherlineConfig defaults = new TetherlineConfig();
 		linkDistance = ServerRules.LINK_DISTANCE.clamp(linkDistance);
-		linksPerPole = ServerRules.LINKS_PER_POLE.clamp(linksPerPole);
 		drawDistance = DRAW_DISTANCE.clamp(drawDistance);
 		style = Objects.requireNonNullElse(style, defaults.style);
 		tetherColor &= 0xFFFFFF;

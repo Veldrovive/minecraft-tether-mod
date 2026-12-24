@@ -19,6 +19,7 @@ import com.aidandevelops.tetherline.TetherlineClient;
 import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.client.TetherActions;
 import com.aidandevelops.tetherline.client.TetherWorld;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.core.TetherSnapshot;
@@ -128,16 +129,15 @@ final class ServerSelfTest implements ClientTickEvents.EndTick {
 
 	/** What the server decides is shown as it is and cannot be changed, and the rest can. */
 	private void seeLockedSettings() {
-		TestServer.waitForSomeone(script, "set linkDistance to 32, linksPerPole to 1, polesCastLight to false and reload",
-				() -> world.serverRules().linkDistance() == 32 && world.serverRules().linksPerPole() == 1
+		TestServer.waitForSomeone(script, "set linkDistance to 32, polesCastLight to false and reload",
+				() -> world.serverRules().linkDistance() == 32
 						&& !world.serverRules().polesCastLight());
 		script.run(() -> TestSettingsScreen.open(client)).waitTicks(TICKS_TO_ARRIVE).run(() -> {
 			TetherlineConfig own = TetherlineConfig.get();
 			TestSettingsScreen.checkOption(client, "link_distance", 32, false);
-			TestSettingsScreen.checkOption(client, "links_per_pole", 1, false);
 			TestSettingsScreen.checkOption(client, "poles_cast_light", false, false);
 			TestSettingsScreen.checkOption(client, "draw_distance", own.drawDistance, true);
-			Script.check("the player's own settings are kept", own.linkDistance == 16 && own.linksPerPole == 4
+			Script.check("the player's own settings are kept", own.linkDistance == 16
 					&& own.polesCastLight);
 		}).screenshot("server-02-locked").run(() -> client.gui.screen().onClose())
 				.waitFor("where the server does not allow light no pole is lit",
@@ -190,7 +190,7 @@ final class ServerSelfTest implements ClientTickEvents.EndTick {
 		int rowsPerUpload = TetherPayloads.MAX_UPLOADED_POLES / LARGE_ROW_LENGTH;
 		for (int row = 0; row < rowsPerUpload; row++) {
 			for (int i = 0; i < LARGE_ROW_LENGTH; i++) {
-				rows.place(100_000 + i * 10, 0, (upload * rowsPerUpload + row) * LARGE_ROW_SPACING, i == 0,
+				rows.place(PolePosition.onFloor(100_000 + i * 10, 0, (upload * rowsPerUpload + row) * LARGE_ROW_SPACING), i == 0,
 						TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> true);
 			}
 		}

@@ -2,16 +2,25 @@ package com.aidandevelops.tetherline.io;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.List;
+import java.util.Random;
 import java.util.UUID;
 import java.util.function.Consumer;
 
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtIo;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import com.aidandevelops.tetherline.core.Marks;
+import com.aidandevelops.tetherline.core.PolePosition;
+import com.aidandevelops.tetherline.core.SightTest;
 import com.aidandevelops.tetherline.core.TestSets;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
@@ -24,10 +33,9 @@ public class TetherNbtTest {
 		assertEquals(expected.linkCount(), actual.linkCount());
 		for (int pole = 0; pole < expected.poleCount(); pole++) {
 			assertEquals(expected.id(pole), actual.id(pole));
-			assertEquals(expected.blockX(pole), actual.blockX(pole));
-			assertEquals(expected.ySixteenths(pole), actual.ySixteenths(pole));
-			assertEquals(expected.blockZ(pole), actual.blockZ(pole));
+			assertEquals(expected.position(pole), actual.position(pole));
 			assertEquals(expected.isAnchor(pole), actual.isAnchor(pole));
+			assertEquals(expected.mark(pole), actual.mark(pole));
 			assertEquals(ownerOf(expected, pole), ownerOf(actual, pole));
 			assertEquals(expected.linkStart(pole), actual.linkStart(pole));
 		}
@@ -65,7 +73,7 @@ public class TetherNbtTest {
 		TetherSet set = new TetherSet();
 		UUID[] placers = {TestSets.ALEX, TestSets.ALEX, null, TestSets.STEVE, TestSets.ALEX};
 		for (int i = 0; i < placers.length; i++) {
-			set.place(i * 9, 0, 0, false, placers[i], TetherRules.DEFAULT, TestSets.CLEAR);
+			set.place(PolePosition.onFloor(i * 9, 0, 0), false, placers[i], TetherRules.DEFAULT, TestSets.CLEAR);
 		}
 		TetherSet restored = new TetherSet(TetherNbt.decode(TetherNbt.encode(set.snapshot())));
 		for (int id = 0; id < placers.length; id++) {
@@ -75,13 +83,95 @@ public class TetherNbtTest {
 	}
 
 	@Test
+	void mountsSurvive() throws IOException {
+		Random random = new Random(12);
+		TetherSet set = new TetherSet();
+		for (int i = 0; i < 2000; i++) {
+			set.place(TestSets.anyPosition(random, 100), i % 30 == 0, TetherRules.DEFAULT, TestSets.CLEAR);
+		}
+		assertSame(set.snapshot(), TetherNbt.decode(TetherNbt.encode(set.snapshot())));
+	}
+
+	@Test
+	void marksSurvive() throws IOException {
+		TetherSet set = new TetherSet(sample(2000));
+		TetherSnapshot without = set.snapshot();
+		for (int id = 0; id < 2000; id += 3) {
+			if (set.contains(id)) {
+				set.setMark(id, id % (Marks.COLORS + 1));
+			}
+		}
+		TetherSnapshot marked = set.snapshot();
+		TetherSnapshot read = TetherNbt.decode(TetherNbt.encode(marked));
+		assertSame(marked, read);
+		assertEquals(3, new TetherSet(read).mark(3));
+		// A byte a pole, and nothing more than the empty array when there are none.
+		assertEquals(marked.poleCount(), sizes(TetherNbt.encode(marked))[0] - sizes(TetherNbt.encode(without))[0]);
+	}
+
+	/** What the mod wrote before poles had mounts: three poles in a row, 0, 1 and 3, the first an anchor. */
+	private static CompoundTag formatTwo() {
+		CompoundTag tag = new CompoundTag();
+		tag.putInt("format", 2);
+		tag.putInt("nextId", 5);
+		tag.putIntArray("idRuns", new int[] {0, 2, 3, 1});
+		tag.putIntArray("x", new int[] {-7, 10, 10});
+		tag.putIntArray("y", new int[] {1032, -8, 0});
+		tag.putIntArray("z", new int[] {4, 0, -1});
+		tag.putIntArray("anchors", new int[] {0});
+		tag.putIntArray("owners", UUIDUtil.uuidToIntArray(TestSets.ALEX));
+		tag.putIntArray("ownerRuns", new int[] {0, 2, -1, 1});
+		tag.putByteArray("linkCounts", new byte[] {0, 1, 1});
+		tag.putIntArray("links", new int[] {1, 1});
+		return tag;
+	}
+
+	private static void assertIsTheRow(TetherSnapshot row, @Nullable UUID owner) {
+		TetherSet set = new TetherSet(row);
+		assertEquals(3, set.poleCount());
+		assertEquals(2, set.linkCount());
+		assertEquals(5, set.nextId());
+		assertEquals(PolePosition.onFloor(-7, 1032, 4), set.position(0));
+		assertEquals(PolePosition.onFloor(3, 1024, 4), set.position(1));
+		assertEquals(PolePosition.onFloor(13, 1024, 3), set.position(3));
+		assertTrue(set.isAnchor(0));
+		assertEquals(Marks.NONE, set.mark(0));
+		assertEquals(owner, set.owner(1));
+	}
+
+	@Test
+	void readsTheFormatWithoutMounts() throws IOException {
+		assertIsTheRow(TetherNbt.decode(formatTwo()), TestSets.ALEX);
+	}
+
+	@Test
 	void readsTheFormatWithoutOwners() throws IOException {
-		TetherSnapshot snapshot = sample(50);
-		CompoundTag tag = TetherNbt.encode(snapshot);
+		CompoundTag tag = formatTwo();
 		tag.putInt("format", 1);
 		tag.remove("owners");
 		tag.remove("ownerRuns");
-		assertSame(snapshot, TetherNbt.decode(tag));
+		assertIsTheRow(TetherNbt.decode(tag), null);
+	}
+
+	@Test
+	void aSetOnFloorsWithoutMarksCostsAFewBytesMoreThanInTheFormatBefore() throws IOException {
+		CompoundTag tag = TetherNbt.encode(sample(5000));
+		int[] now = sizes(tag);
+		tag.putInt("format", 2);
+		tag.remove("mounts");
+		tag.remove("marks");
+		int[] before = sizes(tag);
+		assertTrue(now[0] - before[0] <= 32, now[0] - before[0] + " bytes more");
+		assertTrue(now[1] - before[1] <= 32, now[1] - before[1] + " bytes more, compressed");
+	}
+
+	/** As they are, and compressed. */
+	private static int[] sizes(CompoundTag tag) throws IOException {
+		ByteArrayOutputStream plain = new ByteArrayOutputStream();
+		NbtIo.write(tag, new DataOutputStream(plain));
+		ByteArrayOutputStream compressed = new ByteArrayOutputStream();
+		NbtIo.writeCompressed(tag, compressed);
+		return new int[] {plain.size(), compressed.size()};
 	}
 
 	@Test
@@ -96,9 +186,47 @@ public class TetherNbtTest {
 		TetherSet set = new TetherSet();
 		int[] corners = {Integer.MIN_VALUE, Integer.MAX_VALUE, 0, -30_000_000, 30_000_000};
 		for (int corner : corners) {
-			set.place(corner, corner, corner, false, TetherRules.DEFAULT, TestSets.CLEAR);
+			set.place(PolePosition.onFloor(corner, corner, corner), false, TetherRules.DEFAULT, TestSets.CLEAR);
 		}
 		assertEquals(corners.length, set.poleCount());
+		assertSame(set.snapshot(), TetherNbt.decode(TetherNbt.encode(set.snapshot())));
+	}
+
+	/** Where links were chosen again, they lead from any pole to any other, not only from new ones to older ones. */
+	@Test
+	void linksThatWereChosenAgainSurvive() throws IOException {
+		TetherSet set = new TetherSet();
+		int hub = TestSets.place(set, 0, 0, 0, false, TetherRules.DEFAULT).id();
+		int[][] around = {{12, 0}, {-12, 0}, {0, 12}, {0, -12}};
+		for (int[] at : around) {
+			TestSets.place(set, at[0], 0, at[1], false, TetherRules.DEFAULT);
+		}
+		int[] later = {0};
+		set.forEachNeighbour(hub, id -> later[0] += id > hub ? 1 : 0);
+		assertEquals(4, later[0]);
+		TestSets.place(set, 6, 0, 0, false, TetherRules.DEFAULT);
+		set.remove(2, TetherRules.DEFAULT, TestSets.CLEAR);
+		assertSame(set.snapshot(), TetherNbt.decode(TetherNbt.encode(set.snapshot())));
+
+		TetherSet world = TestSets.world(2000, 5);
+		for (int id = 0; id < 2000; id += 7) {
+			world.remove(id, TetherRules.DEFAULT, TestSets.CLEAR);
+		}
+		world.relink(0, 0, 0, 1e6, TetherRules.of(10), TestSets.CLEAR);
+		assertSame(world.snapshot(), TetherNbt.decode(TetherNbt.encode(world.snapshot())));
+	}
+
+	/** One more would be written as a negative number. */
+	@Test
+	void theMostLinksThatAPoleGetsSurvive() throws IOException {
+		SightTest onlyToHub = (ax, ay, az, bx, by, bz) -> ay > 5 || by > 5;
+		TetherSet set = new TetherSet();
+		for (int i = 0; i < 225; i++) {
+			set.place(PolePosition.onFloor(i % 15, 0, i / 15), false, TetherRules.DEFAULT, onlyToHub);
+		}
+		set.place(PolePosition.onFloor(7, 5 * 16, 7), false, TetherRules.DEFAULT, onlyToHub);
+		set.relink(7, 5, 7, 1, TetherRules.DEFAULT, onlyToHub);
+		assertEquals(TetherSet.MAX_LINKS_TO_LOWER, set.linkCount());
 		assertSame(set.snapshot(), TetherNbt.decode(TetherNbt.encode(set.snapshot())));
 	}
 
@@ -107,17 +235,28 @@ public class TetherNbtTest {
 		TetherSet original = TestSets.world(2000, 12);
 		TetherSet restored = new TetherSet(TetherNbt.decode(TetherNbt.encode(original.snapshot())));
 		restored.recomputeDistances();
+		original.recomputeDistances();
 		for (int id = 0; id < 2000; id++) {
 			assertEquals(original.distance(id), restored.distance(id));
 		}
-		assertEquals(original.place(0, 0, 0, false, TetherRules.DEFAULT, TestSets.CLEAR),
-				restored.place(0, 0, 0, false, TetherRules.DEFAULT, TestSets.CLEAR));
+		assertEquals(original.place(PolePosition.onFloor(0, 0, 0), false, TetherRules.DEFAULT, TestSets.CLEAR),
+				restored.place(PolePosition.onFloor(0, 0, 0), false, TetherRules.DEFAULT, TestSets.CLEAR));
 	}
 
 	@Test
 	void rejectsWhatIsNotAValidSet() {
 		assertThrows(IOException.class, () -> TetherNbt.decode(new CompoundTag()));
-		assertInvalid(tag -> tag.putInt("format", 3));
+		assertInvalid(tag -> tag.putInt("format", 4));
+		assertInvalid(tag -> tag.putInt("format", 0));
+		assertInvalid(tag -> tag.remove("mounts"));
+		assertInvalid(tag -> tag.putByteArray("mounts", new byte[3]));
+		assertInvalid(tag -> tag.putByteArray("mounts", bytesWith(6)));
+		assertInvalid(tag -> tag.putByteArray("mounts", bytesWith(8)));
+		assertInvalid(tag -> tag.putByteArray("mounts", bytesWith(-128)));
+		assertInvalid(tag -> tag.remove("marks"));
+		assertInvalid(tag -> tag.putByteArray("marks", new byte[3]));
+		assertInvalid(tag -> tag.putByteArray("marks", bytesWith(17)));
+		assertInvalid(tag -> tag.putByteArray("marks", bytesWith(-1)));
 		assertInvalid(tag -> tag.remove("links"));
 		assertInvalid(tag -> tag.remove("ownerRuns"));
 		assertInvalid(tag -> tag.putIntArray("owners", new int[3]));
@@ -132,6 +271,13 @@ public class TetherNbtTest {
 		assertInvalid(tag -> tag.getIntArray("links").orElseThrow()[0] = 100);
 		assertInvalid(tag -> tag.getByteArray("linkCounts").orElseThrow()[3] = -1);
 		assertInvalid(tag -> tag.getByteArray("linkCounts").orElseThrow()[3]++);
+	}
+
+	/** One a pole. */
+	private static byte[] bytesWith(int wrong) {
+		byte[] bytes = new byte[sample(50).poleCount()];
+		bytes[7] = (byte) wrong;
+		return bytes;
 	}
 
 	private static void assertInvalid(Consumer<CompoundTag> damage) {

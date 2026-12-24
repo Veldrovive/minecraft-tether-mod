@@ -20,9 +20,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.world.phys.Vec3;
 
+import com.aidandevelops.tetherline.core.LinkChanges;
+import com.aidandevelops.tetherline.core.TetherSet;
+
 /**
- * {@code /tetherline} on a server. Operators, the console and the player whose own world it is can clear, count and
- * reload; every player can upload. Each answer is one line, because a remote console runs several together.
+ * {@code /tetherline} on a server. Operators, the console and the player whose own world it is can clear, count, relink
+ * and reload; every player can upload. Each answer is one line, because a remote console runs several together.
  */
 final class ServerTetherCommand {
 	private static final String RADIUS = "radius";
@@ -55,6 +58,10 @@ final class ServerTetherCommand {
 				.then(Commands.literal("reload").requires(OPERATORS)
 						.executes(context -> server == Commands.CommandSelection.DEDICATED
 								? reload(context.getSource()) : explainRules(context.getSource())))
+				.then(Commands.literal("relink").requires(OPERATORS)
+						.then(Commands.argument(RADIUS, IntegerArgument.integer(1, TetherSet.MAX_RELINK_RADIUS))
+								.executes(context -> relink(context.getSource(),
+										IntegerArgument.getInteger(context, RADIUS)))))
 				.then(Commands.literal("upload")
 						.executes(context -> upload(context.getSource()))));
 	}
@@ -90,6 +97,13 @@ final class ServerTetherCommand {
 		source.sendSuccess(() -> text("count",
 				ComponentUtils.formatList(counts, Component.literal(", "))), false);
 		return total;
+	}
+
+	private int relink(CommandSourceStack source, int radius) {
+		Vec3 position = source.getPosition();
+		LinkChanges changes = tethers.relink(source.getLevel(), position.x, position.y, position.z, radius);
+		source.sendSuccess(() -> text("relink", changes.removedCount(), changes.addedCount()), true);
+		return changes.removedCount() + changes.addedCount();
 	}
 
 	private int reload(CommandSourceStack source) {

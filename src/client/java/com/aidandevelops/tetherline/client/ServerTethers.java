@@ -28,12 +28,14 @@ public final class ServerTethers {
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.WholeSet.TYPE,
 				(set, context) -> world.showServerSet(client, set.tethers()));
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.PolePlaced.TYPE,
-				(pole, context) -> change(tethers -> tethers.add(pole.id(), pole.blockX(), pole.ySixteenths(),
-						pole.blockZ(), pole.anchor(), pole.owner(), pole.linkedTo())));
+				(pole, context) -> change(tethers -> tethers.add(pole.id(), pole.position(), pole.anchor(), pole.owner(),
+						pole.linkedTo(), pole.others())));
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.PoleRemoved.TYPE,
-				(pole, context) -> change(tethers -> tethers.remove(pole.id())));
+				(pole, context) -> change(tethers -> tethers.remove(pole.id(), pole.others())));
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.AnchorSwitched.TYPE,
 				(pole, context) -> change(tethers -> tethers.setAnchor(pole.id(), pole.anchor())));
+		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.PoleMarked.TYPE,
+				(pole, context) -> change(tethers -> tethers.setMark(pole.id(), pole.mark())));
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.Refused.TYPE,
 				(refused, context) -> context.player().sendOverlayMessage(refused.reason().message()));
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.UploadWanted.TYPE,

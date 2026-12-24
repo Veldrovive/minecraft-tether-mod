@@ -9,13 +9,15 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tetherline.core.ConnectionProbe;
+import com.aidandevelops.tetherline.core.Mount;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.SightTest;
 import com.aidandevelops.tetherline.core.TestSets;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 
 class LineAttachmentTest {
-	private static final double HEAD = TetherSet.HEAD_HEIGHT;
+	private static final double HEAD = PolePosition.HEAD_HEIGHT;
 	private static final double WAIST = 1.0;
 	private static final int RAYS = 8;
 	private static final int DROOP = 5;
@@ -32,7 +34,7 @@ class LineAttachmentTest {
 
 	/** Poles stand at the middle of a block; coordinates in the tests are those of the middle, less a half. */
 	private void add(int id, int x, int z, boolean anchor, int... linkedTo) {
-		set.add(id, x, 0, z, anchor, null, IntArrayList.of(linkedTo));
+		set.add(id, PolePosition.onFloor(x, 0, z), anchor, null, IntArrayList.of(linkedTo));
 	}
 
 	private void connect(int pole, double x, double z, SightTest sight) {
@@ -72,6 +74,25 @@ class LineAttachmentTest {
 		assertEnd(0, 0);
 		follow(20, 1);
 		assertEnd(12, 0);
+	}
+
+	/** From a pole on a wall, with its head at 9.14, 1, 0.5, to one on a ceiling, with its head at 0.5, 4.14, 0.5. */
+	@Test
+	void theLineRunsBetweenTheHeadsOfTurnedPoles() {
+		set.add(0, new PolePosition(10, 16, 0, Mount.WEST, 0), true, null, IntArrayList.of());
+		set.add(1, new PolePosition(0, 80, 0, Mount.CEILING, 0), false, null, IntArrayList.of(0));
+		for (double place : new double[] {0, 0.25, 0.5, 1}) {
+			double x = 9.14 - 8.64 * place;
+			double y = 1 + 3.14 * place;
+			attachment.disconnect();
+			// Beside the line, at a right angle to it.
+			attachment.connect(set, 0, x, y, 2.5, TestSets.CLEAR, RAYS);
+			attachment.follow(x, y, 2.5, 0, 0.0, WAVE_LENGTH, 0.0, now);
+			assertEquals(x, attachment.x, 1e-9);
+			assertEquals(y, attachment.y, 1e-9);
+			assertEquals(0.5, attachment.z, 1e-9);
+			assertEquals(place * Math.hypot(8.64, 3.14), attachment.pathDistance, 1e-9);
+		}
 	}
 
 	@Test
@@ -139,7 +160,7 @@ class LineAttachmentTest {
 	private double farthestMoveOnAWalk(int[][] trail, double z) {
 		TetherSet walked = new TetherSet();
 		for (int i = 0; i < trail.length; i++) {
-			walked.add(i, trail[i][0], 0, trail[i][1], i == 0, null, i == 0 ? IntArrayList.of() : IntArrayList.of(i - 1));
+			walked.add(i, PolePosition.onFloor(trail[i][0], 0, trail[i][1]), i == 0, null, i == 0 ? IntArrayList.of() : IntArrayList.of(i - 1));
 		}
 		attachment.disconnect();
 		int switches = 0;
@@ -153,7 +174,7 @@ class LineAttachmentTest {
 		for (int frame = 0; frame * STEP <= 46; frame++) {
 			double x = frame * STEP;
 			if (frame % 25 == 0) {
-				ConnectionProbe probe = walked.probe((int) Math.floor(x + 0.5), 0, (int) Math.floor(z + 0.5),
+				ConnectionProbe probe = walked.probe(PolePosition.onFloor((int) Math.floor(x + 0.5), 0, (int) Math.floor(z + 0.5)),
 						TetherRules.DEFAULT, TestSets.CLEAR);
 				switches += probe.poleId() == pole ? 0 : 1;
 				pole = probe.poleId();

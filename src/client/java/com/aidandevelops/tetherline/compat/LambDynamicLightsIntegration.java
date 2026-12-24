@@ -13,7 +13,6 @@ import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.TetherlineClient;
 import com.aidandevelops.tetherline.client.PoleLight;
 import com.aidandevelops.tetherline.client.PoleLighting;
-import com.aidandevelops.tetherline.core.TetherSet;
 
 /**
  * LambDynamicLights' entrypoint. Only LambDynamicLights loads this class, the only one that refers to it, so the mod
@@ -61,9 +60,9 @@ public final class LambDynamicLightsIntegration implements DynamicLightsInitiali
 		private boolean seen;
 
 		Behavior(PoleLight light) {
-			x = light.blockX() + 0.5;
-			y = light.ySixteenths() / 16.0 + TetherSet.HEAD_HEIGHT;
-			z = light.blockZ() + 0.5;
+			x = light.position().headX();
+			y = light.position().headY();
+			z = light.position().headZ();
 			brightness = light.brightness();
 			// The source alone, not the space it lights: LambDynamicLights adds the reach of the brightest light.
 			BlockPos block = BlockPos.containing(x, y, z);

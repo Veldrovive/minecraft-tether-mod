@@ -16,6 +16,9 @@ import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.config.ServerRules;
+import com.aidandevelops.tetherline.core.LinkChanges;
+import com.aidandevelops.tetherline.core.Marks;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherSnapshot;
 import com.aidandevelops.tetherline.io.TetherNbt;
 
@@ -31,7 +34,7 @@ import com.aidandevelops.tetherline.io.TetherNbt;
  * nothing may be changed that has been put into one.
  */
 public final class TetherPayloads {
-	public static final int VERSION = 1;
+	public static final int VERSION = 2;
 	/**
 	 * How many bytes a dimension's tethers may take: about 3 million poles. Whatever does not fit in one packet of the
 	 * game, 1 MiB to a client, Fabric's networking takes apart and puts together again.
@@ -43,6 +46,8 @@ public final class TetherPayloads {
 	static final int MAX_UPLOAD_BYTES = 512 << 10;
 	/** No rules let a pole have more links than a byte can count. */
 	private static final int MAX_LINKS = 255;
+	/** Two for each link: far more than change with one pole anywhere but among thousands within reach of each other. */
+	private static final int MAX_CHANGED_IDS = 4096;
 
 	private TetherPayloads() {
 	}
@@ -58,16 +63,21 @@ public final class TetherPayloads {
 				CustomPacketPayload.codec(PoleRemoved::write, PoleRemoved::read));
 		PayloadTypeRegistry.clientboundPlay().register(AnchorSwitched.TYPE,
 				CustomPacketPayload.codec(AnchorSwitched::write, AnchorSwitched::read));
+		PayloadTypeRegistry.clientboundPlay().register(PoleMarked.TYPE,
+				CustomPacketPayload.codec(PoleMarked::write, PoleMarked::read));
 		PayloadTypeRegistry.clientboundPlay().register(Refused.TYPE,
 				CustomPacketPayload.codec(Refused::write, Refused::read));
 		PayloadTypeRegistry.clientboundPlay().register(UploadWanted.TYPE,
 				CustomPacketPayload.codec((payload, out) -> { }, in -> new UploadWanted()));
 
 		PayloadTypeRegistry.serverboundPlay().register(Place.TYPE, CustomPacketPayload.codec(Place::write, Place::read));
+		PayloadTypeRegistry.serverboundPlay().register(PlaceAt.TYPE,
+				CustomPacketPayload.codec(PlaceAt::write, PlaceAt::read));
 		PayloadTypeRegistry.serverboundPlay().register(Remove.TYPE,
 				CustomPacketPayload.codec(Remove::write, Remove::read));
 		PayloadTypeRegistry.serverboundPlay().register(SwitchAnchor.TYPE,
 				CustomPacketPayload.codec(SwitchAnchor::write, SwitchAnchor::read));
+		PayloadTypeRegistry.serverboundPlay().register(Mark.TYPE, CustomPacketPayload.codec(Mark::write, Mark::read));
 		PayloadTypeRegistry.serverboundPlay().registerLarge(Upload.TYPE,
 				CustomPacketPayload.codec(Upload::write, Upload::read), MAX_UPLOAD_BYTES);
 	}
@@ -93,7 +103,6 @@ public final class TetherPayloads {
 		void write(FriendlyByteBuf out) {
 			out.writeVarInt(version);
 			out.writeVarInt(rules.linkDistance());
-			out.writeVarInt(rules.linksPerPole());
 			out.writeBoolean(rules.polesCastLight());
 			out.writeVarInt(rules.tethersPerPlayer());
 			out.writeEnum(rules.whoMayRemove());
@@ -105,7 +114,7 @@ public final class TetherPayloads {
 				in.skipBytes(in.readableBytes());
 				return new Hello(version, null);
 			}
-			return new Hello(version, new ServerRules(in.readVarInt(), in.readVarInt(), in.readBoolean(), in.readVarInt(),
+			return new Hello(version, new ServerRules(in.readVarInt(), in.readBoolean(), in.readVarInt(),
 					in.readEnum(ServerRules.RemovePermission.class)));
 		}
 
@@ -137,24 +146,29 @@ public final class TetherPayloads {
 		}
 	}
 
-	/** @param linkedTo ids of poles that stand */
-	public record PolePlaced(int id, int blockX, int ySixteenths, int blockZ, boolean anchor, @Nullable UUID owner,
-			IntList linkedTo) implements CustomPacketPayload {
+	/**
+	 * The pole has no mark yet.
+	 *
+	 * @param linkedTo ids of poles that stand
+	 * @param others   links between those, changed by it: in the same payload, so that nobody ever has only half of the change
+	 */
+	public record PolePlaced(int id, PolePosition position, boolean anchor, @Nullable UUID owner, IntList linkedTo,
+			LinkChanges others) implements CustomPacketPayload {
 		public static final Type<PolePlaced> TYPE = versioned("pole_placed");
 
 		void write(FriendlyByteBuf out) {
 			out.writeVarInt(id);
-			out.writeInt(blockX);
-			out.writeInt(ySixteenths);
-			out.writeInt(blockZ);
+			writePosition(out, position);
 			out.writeBoolean(anchor);
 			out.writeNullable(owner, (buffer, player) -> buffer.writeUUID(player));
 			out.writeVarIntArray(linkedTo.toIntArray());
+			writeChanges(out, others);
 		}
 
 		static PolePlaced read(FriendlyByteBuf in) {
-			return new PolePlaced(in.readVarInt(), in.readInt(), in.readInt(), in.readInt(), in.readBoolean(),
-					in.readNullable(buffer -> buffer.readUUID()), IntArrayList.wrap(in.readVarIntArray(MAX_LINKS)));
+			return new PolePlaced(in.readVarInt(), readPosition(in), in.readBoolean(),
+					in.readNullable(buffer -> buffer.readUUID()), IntArrayList.wrap(in.readVarIntArray(MAX_LINKS)),
+					readChanges(in));
 		}
 
 		@Override
@@ -163,15 +177,17 @@ public final class TetherPayloads {
 		}
 	}
 
-	public record PoleRemoved(int id) implements CustomPacketPayload {
+	/** @param others links between poles that stay, changed by it */
+	public record PoleRemoved(int id, LinkChanges others) implements CustomPacketPayload {
 		public static final Type<PoleRemoved> TYPE = versioned("pole_removed");
 
 		void write(FriendlyByteBuf out) {
 			out.writeVarInt(id);
+			writeChanges(out, others);
 		}
 
 		static PoleRemoved read(FriendlyByteBuf in) {
-			return new PoleRemoved(in.readVarInt());
+			return new PoleRemoved(in.readVarInt(), readChanges(in));
 		}
 
 		@Override
@@ -195,6 +211,25 @@ public final class TetherPayloads {
 
 		@Override
 		public Type<AnchorSwitched> type() {
+			return TYPE;
+		}
+	}
+
+	/** @param mark what the pole has now, one of the {@link Marks} */
+	public record PoleMarked(int id, int mark) implements CustomPacketPayload {
+		public static final Type<PoleMarked> TYPE = versioned("pole_marked");
+
+		void write(FriendlyByteBuf out) {
+			out.writeVarInt(id);
+			out.writeByte(mark);
+		}
+
+		static PoleMarked read(FriendlyByteBuf in) {
+			return new PoleMarked(in.readVarInt(), readMark(in));
+		}
+
+		@Override
+		public Type<PoleMarked> type() {
 			return TYPE;
 		}
 	}
@@ -247,6 +282,25 @@ public final class TetherPayloads {
 		}
 	}
 
+	/** A pole on a surface the player looks at. The server checks that it is there and within reach. */
+	public record PlaceAt(PolePosition position, boolean anchor) implements CustomPacketPayload {
+		public static final Type<PlaceAt> TYPE = versioned("place_at");
+
+		void write(FriendlyByteBuf out) {
+			writePosition(out, position);
+			out.writeBoolean(anchor);
+		}
+
+		static PlaceAt read(FriendlyByteBuf in) {
+			return new PlaceAt(readPosition(in), in.readBoolean());
+		}
+
+		@Override
+		public Type<PlaceAt> type() {
+			return TYPE;
+		}
+	}
+
 	public record Remove(int id) implements CustomPacketPayload {
 		public static final Type<Remove> TYPE = versioned("remove");
 
@@ -282,6 +336,25 @@ public final class TetherPayloads {
 		}
 	}
 
+	/** @param mark what the pole is to have, one of the {@link Marks} */
+	public record Mark(int id, int mark) implements CustomPacketPayload {
+		public static final Type<Mark> TYPE = versioned("mark");
+
+		void write(FriendlyByteBuf out) {
+			out.writeVarInt(id);
+			out.writeByte(mark);
+		}
+
+		static Mark read(FriendlyByteBuf in) {
+			return new Mark(in.readVarInt(), readMark(in));
+		}
+
+		@Override
+		public Type<Mark> type() {
+			return TYPE;
+		}
+	}
+
 	/**
 	 * The tethers this player has in a file of their own for this dimension.
 	 *
@@ -303,6 +376,48 @@ public final class TetherPayloads {
 		public Type<Upload> type() {
 			return TYPE;
 		}
+	}
+
+	private static void writePosition(FriendlyByteBuf out, PolePosition position) {
+		out.writeInt(position.blockX());
+		out.writeInt(position.ySixteenths());
+		out.writeInt(position.blockZ());
+		out.writeByte(position.packedMount());
+	}
+
+	private static PolePosition readPosition(FriendlyByteBuf in) {
+		try {
+			return PolePosition.of(in.readInt(), in.readInt(), in.readInt(), in.readByte());
+		} catch (IllegalArgumentException e) {
+			throw new DecoderException(e);
+		}
+	}
+
+	/** Whether a pole's coming or going can be told with these other changes, or only by sending the whole set. */
+	public static boolean canTell(LinkChanges others) {
+		return Math.max(others.removed().size(), others.added().size()) <= MAX_CHANGED_IDS;
+	}
+
+	private static void writeChanges(FriendlyByteBuf out, LinkChanges changes) {
+		out.writeVarIntArray(changes.removed().toIntArray());
+		out.writeVarIntArray(changes.added().toIntArray());
+	}
+
+	private static LinkChanges readChanges(FriendlyByteBuf in) {
+		try {
+			return new LinkChanges(IntArrayList.wrap(in.readVarIntArray(MAX_CHANGED_IDS)),
+					IntArrayList.wrap(in.readVarIntArray(MAX_CHANGED_IDS)));
+		} catch (IllegalArgumentException e) {
+			throw new DecoderException(e);
+		}
+	}
+
+	private static int readMark(FriendlyByteBuf in) {
+		int mark = in.readByte();
+		if (!Marks.isMark(mark)) {
+			throw new DecoderException("Not a mark: " + mark);
+		}
+		return mark;
 	}
 
 	private static CompoundTag readCompound(FriendlyByteBuf in) {

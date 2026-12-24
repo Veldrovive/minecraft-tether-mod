@@ -9,6 +9,7 @@ import com.aidandevelops.tetherline.client.TetherActions;
 import com.aidandevelops.tetherline.client.TetherWorld;
 import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.network.TetherPayloads;
+import com.aidandevelops.tetherline.world.BlockSight;
 
 /**
  * A level field made in a throwaway save, with a trail of poles that the player lays on it through the code the keys
@@ -53,12 +54,17 @@ final class TestTrail {
 		this.actions = actions;
 	}
 
-	/** Levels the field where the player is and lays the trail, the first pole an anchor. */
-	void lay(Script script) {
+	/** Levels the field where the player is. */
+	void make(Script script) {
 		script.run(() -> {
 			TestWorld.fixConditions(client);
 			TestWorld.command(client, "gamemode creative @s");
 		}).waitTicks(TICKS_FOR_CHUNKS).run(this::levelField).waitTicks(TICKS_TO_ARRIVE);
+	}
+
+	/** Levels the field and lays the trail, the first pole an anchor. */
+	void lay(Script script) {
+		make(script);
 		for (int i = 0; i < POLE_COUNT; i++) {
 			int pole = i;
 			script.run(() -> {
@@ -112,7 +118,7 @@ final class TestTrail {
 		if (world.keptByServer()) {
 			ClientPlayNetworking.send(new TetherPayloads.Remove(pole));
 		} else {
-			world.tethers().remove(pole);
+			world.tethers().remove(pole, world.rules(), new BlockSight(world.level()));
 		}
 	}
 

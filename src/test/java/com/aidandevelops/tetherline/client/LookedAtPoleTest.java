@@ -11,6 +11,7 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tetherline.core.Placement;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 
@@ -21,7 +22,7 @@ class LookedAtPoleTest {
 	private static final HitResult NOTHING = BlockHitResult.miss(at(6), Direction.WEST, BlockPos.ZERO);
 
 	private final TetherSet set = new TetherSet();
-	private final int pole = ((Placement.Placed) set.place(3, 0, 0, false, TetherRules.DEFAULT,
+	private final int pole = ((Placement.Placed) set.place(PolePosition.onFloor(3, 0, 0), false, TetherRules.DEFAULT,
 			(ax, ay, az, bx, by, bz) -> true)).id();
 
 	private static Vec3 at(double distance) {
