@@ -59,7 +59,7 @@ public final class SpoolGauge {
 	}
 
 	/** Whether the thread is red: near the end of the line, and always when there is no connection. */
-	public boolean isWarning() {
+	boolean isWarning() {
 		return state != State.CONNECTED || lineLeft <= LOW_LINE;
 	}
 }

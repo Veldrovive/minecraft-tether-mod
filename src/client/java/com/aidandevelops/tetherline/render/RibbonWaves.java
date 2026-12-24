@@ -7,9 +7,9 @@ import com.aidandevelops.tetherline.core.TetherSet;
  * ribbon, in blocks for the dimming and in links for the wiggle. Their clock is {@link WaveClock}. Where
  * a wave is on the ribbon is worked out from them in {@code waves.glsl} and {@code ribbon.vsh}.
  */
-public final class RibbonWaves {
+final class RibbonWaves {
 	/** In place of a path distance: no anchor can be reached, so no waves. The shader takes any negative value so. */
-	public static final double STEADY = -1.0;
+	static final double STEADY = -1.0;
 
 	/** How far to each side of a fold the hop distance is rounded off, as a fraction of the link: the line has no corner there. */
 	private static final double FOLD_ROUNDING = 0.25;
@@ -28,7 +28,7 @@ public final class RibbonWaves {
 	 * @param nanos the time since the phase before
 	 * @return from 0 up to but not including 1
 	 */
-	public static double advance(double phase, long nanos, double speed, double spacing) {
+	static double advance(double phase, long nanos, double speed, double spacing) {
 		double moved = phase + nanos / NANOS_PER_SECOND * speed / spacing;
 		return moved - Math.floor(moved);
 	}
@@ -42,7 +42,7 @@ public final class RibbonWaves {
 	 * @param along blocks from the first end
 	 * @return never infinite; {@link #STEADY} if neither end reaches an anchor
 	 */
-	public static double pathDistance(double fromDistance, double toDistance, double length, double along) {
+	static double pathDistance(double fromDistance, double toDistance, double length, double along) {
 		double distance = Math.min(fromDistance + along, toDistance + length - along);
 		return distance == TetherSet.UNREACHABLE ? STEADY : distance;
 	}
@@ -52,7 +52,7 @@ public final class RibbonWaves {
 	 *
 	 * @return 1 if the distance only grows, 0 if it only shrinks or no anchor can be reached
 	 */
-	public static double fold(double fromDistance, double toDistance, double length) {
+	static double fold(double fromDistance, double toDistance, double length) {
 		if (fromDistance == TetherSet.UNREACHABLE) {
 			return 0.0;
 		}
@@ -70,7 +70,7 @@ public final class RibbonWaves {
 	 * @param fold as {@link #fold}
 	 * @param place from 0 at the first end to 1 at the other
 	 */
-	public static double hopDistance(double fromHops, double toHops, double fold, double place) {
+	static double hopDistance(double fromHops, double toHops, double fold, double place) {
 		double peak = Math.max(fromHops + fold, toHops + 1 - fold);
 		double fromFold = Math.abs(place - fold);
 		double rounding = foldRounding(fold);
@@ -79,7 +79,7 @@ public final class RibbonWaves {
 	}
 
 	/** How fast the hop distance grows with the place: 1, or -1 where it shrinks, and in between where it is rounded. */
-	public static double hopDirection(double fold, double place) {
+	static double hopDirection(double fold, double place) {
 		double pastFold = place - fold;
 		double rounding = foldRounding(fold);
 		return Math.abs(pastFold) < rounding ? -pastFold / rounding : pastFold < 0.0 ? 1.0 : -1.0;
@@ -94,7 +94,7 @@ public final class RibbonWaves {
 	 * @param waveLength in links
 	 * @param phase as from {@link #advance}
 	 */
-	public static double lift(double place, double length, double hopDistance, double height, double waveLength,
+	static double lift(double place, double length, double hopDistance, double height, double waveLength,
 			double phase) {
 		return height * Math.min(length / FULL_HEIGHT_LENGTH, 1.0) * Math.sin(Math.PI * place)
 				* Math.sin(2.0 * Math.PI * (hopDistance / waveLength + phase));

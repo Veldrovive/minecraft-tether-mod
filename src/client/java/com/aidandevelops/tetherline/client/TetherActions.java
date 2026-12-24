@@ -45,7 +45,7 @@ public final class TetherActions {
 		}
 	}
 
-	public void placeAnchor(LocalPlayer player) {
+	void placeAnchor(LocalPlayer player) {
 		place(player, true);
 	}
 
@@ -85,7 +85,7 @@ public final class TetherActions {
 	}
 
 	/** Places a pole on the side of a block the player looks at, whatever pole is there to be looked at. */
-	public void placeOnSurface(LocalPlayer player, boolean anchor) {
+	void placeOnSurface(LocalPlayer player, boolean anchor) {
 		if (world.tethers() == null) {
 			return;
 		}
