@@ -1,8 +1,13 @@
 package com.aidandevelops.tetherline.io;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 
 import com.aidandevelops.tetherline.core.TetherSnapshot;
@@ -11,9 +16,12 @@ import com.aidandevelops.tetherline.core.TetherSnapshot;
  * The tether set as NBT, for files and the wire: a few arrays instead of a compound per pole, 13 bytes a pole and 4 a
  * link before compression. Positions are stored as steps from the previous pole and links as how many poles back
  * they reach, which makes a trail nearly the same few numbers over and over and compresses well.
+ *
+ * <p>Format 1, written before there was a server side, has no owners and is still read.
  */
 public final class TetherNbt {
-	private static final int FORMAT = 1;
+	private static final int FORMAT = 2;
+	private static final int FORMAT_WITHOUT_OWNERS = 1;
 
 	private static final String FORMAT_KEY = "format";
 	private static final String NEXT_ID = "nextId";
@@ -25,6 +33,11 @@ public final class TetherNbt {
 	private static final String Z_STEPS = "z";
 	/** Pole numbers (not ids) of the anchors, which are few. */
 	private static final String ANCHORS = "anchors";
+	/** The players the poles belong to, as four numbers each. */
+	private static final String OWNERS = "owners";
+	/** Pairs of an index into the owners, or -1 for none, and a count of poles: neighbours in the list share an owner. */
+	private static final String OWNER_RUNS = "ownerRuns";
+	private static final int INTS_PER_OWNER = 4;
 	/** For each pole, the number of its links to poles before it. */
 	private static final String LINK_COUNTS = "linkCounts";
 	private static final String LINKS_BACK = "links";
@@ -41,7 +54,9 @@ public final class TetherNbt {
 		int[] linksBack = new int[snapshot.linkCount()];
 		IntArrayList anchors = new IntArrayList();
 		IntArrayList idRuns = new IntArrayList();
+		IntArrayList ownerRuns = new IntArrayList();
 		int runStart = 0;
+		int ownerRunStart = 0;
 		for (int pole = 0; pole < poles; pole++) {
 			boolean first = pole == 0;
 			x[pole] = snapshot.blockX(pole) - (first ? 0 : snapshot.blockX(pole - 1));
@@ -60,6 +75,16 @@ public final class TetherNbt {
 				idRuns.add(pole + 1 - runStart);
 				runStart = pole + 1;
 			}
+			if (pole + 1 == poles || snapshot.owner(pole + 1) != snapshot.owner(pole)) {
+				ownerRuns.add(snapshot.owner(pole));
+				ownerRuns.add(pole + 1 - ownerRunStart);
+				ownerRunStart = pole + 1;
+			}
+		}
+
+		IntArrayList owners = new IntArrayList();
+		for (UUID owner : snapshot.owners()) {
+			owners.addElements(owners.size(), UUIDUtil.uuidToIntArray(owner));
 		}
 
 		CompoundTag tag = new CompoundTag();
@@ -70,6 +95,8 @@ public final class TetherNbt {
 		tag.putIntArray(Y_STEPS, y);
 		tag.putIntArray(Z_STEPS, z);
 		tag.putIntArray(ANCHORS, anchors.toIntArray());
+		tag.putIntArray(OWNERS, owners.toIntArray());
+		tag.putIntArray(OWNER_RUNS, ownerRuns.toIntArray());
 		tag.putByteArray(LINK_COUNTS, linkCounts);
 		tag.putIntArray(LINKS_BACK, linksBack);
 		return tag;
@@ -78,7 +105,7 @@ public final class TetherNbt {
 	/** @throws IOException if the tag is not a valid tether set of a known format */
 	public static TetherSnapshot decode(CompoundTag tag) throws IOException {
 		int format = tag.getIntOr(FORMAT_KEY, 0);
-		require(format == FORMAT, "unknown format " + format);
+		require(format == FORMAT || format == FORMAT_WITHOUT_OWNERS, "unknown format " + format);
 		int[] x = runningSum(intArray(tag, X_STEPS));
 		int[] y = runningSum(intArray(tag, Y_STEPS));
 		int[] z = runningSum(intArray(tag, Z_STEPS));
@@ -88,6 +115,15 @@ public final class TetherNbt {
 		for (int pole : intArray(tag, ANCHORS)) {
 			require(pole >= 0 && pole < poles, "an anchor is not a pole");
 			anchor[pole] = true;
+		}
+
+		int[] owner = new int[poles];
+		List<UUID> owners = List.of();
+		if (format == FORMAT_WITHOUT_OWNERS) {
+			Arrays.fill(owner, TetherSnapshot.NO_OWNER);
+		} else {
+			owners = owners(intArray(tag, OWNERS));
+			fillRuns(owner, intArray(tag, OWNER_RUNS), 0);
 		}
 
 		byte[] linkCounts = tag.getByteArray(LINK_COUNTS).orElseThrow(() -> new IOException("Missing " + LINK_COUNTS));
@@ -104,27 +140,41 @@ public final class TetherNbt {
 			linkStart[pole + 1] = linkEnd;
 		}
 
+		int[] ids = new int[poles];
+		fillRuns(ids, intArray(tag, ID_RUNS), 1);
 		try {
-			return TetherSnapshot.of(tag.getIntOr(NEXT_ID, 0), ids(intArray(tag, ID_RUNS), poles), x, y, z, anchor,
-					linkStart, lowerPoles);
+			return TetherSnapshot.of(tag.getIntOr(NEXT_ID, 0), ids, x, y, z, anchor, owner, owners, linkStart,
+					lowerPoles);
 		} catch (IllegalArgumentException e) {
 			throw new IOException(e.getMessage(), e);
 		}
 	}
 
-	private static int[] ids(int[] runs, int poles) throws IOException {
-		require(runs.length % 2 == 0, "an id run is cut short");
-		int[] ids = new int[poles];
+	/**
+	 * Writes out pairs of a first value and a count, one value a pole.
+	 *
+	 * @param step from one value of a run to the next
+	 */
+	private static void fillRuns(int[] values, int[] runs, int step) throws IOException {
+		require(runs.length % 2 == 0, "a run is cut short");
 		int pole = 0;
 		for (int run = 0; run < runs.length; run += 2) {
 			int count = runs[run + 1];
-			require(count > 0 && count <= poles - pole, "id runs do not match the poles");
+			require(count > 0 && count <= values.length - pole, "runs do not match the poles");
 			for (int i = 0; i < count; i++) {
-				ids[pole++] = runs[run] + i;
+				values[pole++] = runs[run] + i * step;
 			}
 		}
-		require(pole == poles, "id runs do not match the poles");
-		return ids;
+		require(pole == values.length, "runs do not match the poles");
+	}
+
+	private static List<UUID> owners(int[] numbers) throws IOException {
+		require(numbers.length % INTS_PER_OWNER == 0, "an owner is cut short");
+		List<UUID> owners = new ArrayList<>();
+		for (int start = 0; start < numbers.length; start += INTS_PER_OWNER) {
+			owners.add(UUIDUtil.uuidFromIntArray(Arrays.copyOfRange(numbers, start, start + INTS_PER_OWNER)));
+		}
+		return owners;
 	}
 
 	/** Turns steps into positions, in place. */

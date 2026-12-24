@@ -1,5 +1,8 @@
 package com.aidandevelops.tetherline.core;
 
+import java.util.List;
+import java.util.UUID;
+
 import it.unimi.dsi.fastutil.booleans.BooleanArrays;
 import it.unimi.dsi.fastutil.ints.IntArrays;
 
@@ -9,8 +12,11 @@ import it.unimi.dsi.fastutil.ints.IntArrays;
  * with its higher pole, as the number of the lower one.
  */
 public final class TetherSnapshot {
+	/** Instead of the index of an owner, for a pole that has none. */
+	public static final int NO_OWNER = -1;
 	public static final TetherSnapshot EMPTY = new TetherSnapshot(0, 0, IntArrays.EMPTY_ARRAY, IntArrays.EMPTY_ARRAY,
-			IntArrays.EMPTY_ARRAY, IntArrays.EMPTY_ARRAY, BooleanArrays.EMPTY_ARRAY, new int[1], IntArrays.EMPTY_ARRAY);
+			IntArrays.EMPTY_ARRAY, IntArrays.EMPTY_ARRAY, BooleanArrays.EMPTY_ARRAY, IntArrays.EMPTY_ARRAY, List.of(),
+			new int[1], IntArrays.EMPTY_ARRAY);
 
 	/** The {@link TetherSet#version()} this was taken at. */
 	final long version;
@@ -21,13 +27,16 @@ public final class TetherSnapshot {
 	final int[] y;
 	final int[] z;
 	final boolean[] anchor;
+	/** Indices into {@code owners}, or {@link #NO_OWNER}. */
+	final int[] owner;
+	final List<UUID> owners;
 	/** The links listed with pole {@code i} are {@code lowerPoles[linkStart[i]]} up to {@code linkStart[i + 1]}. */
 	final int[] linkStart;
 	/** Ascending within each pole's part. */
 	final int[] lowerPoles;
 
-	TetherSnapshot(long version, int nextId, int[] ids, int[] x, int[] y, int[] z, boolean[] anchor, int[] linkStart,
-			int[] lowerPoles) {
+	TetherSnapshot(long version, int nextId, int[] ids, int[] x, int[] y, int[] z, boolean[] anchor, int[] owner,
+			List<UUID> owners, int[] linkStart, int[] lowerPoles) {
 		this.version = version;
 		this.nextId = nextId;
 		this.ids = ids;
@@ -35,6 +44,8 @@ public final class TetherSnapshot {
 		this.y = y;
 		this.z = z;
 		this.anchor = anchor;
+		this.owner = owner;
+		this.owners = owners;
 		this.linkStart = linkStart;
 		this.lowerPoles = lowerPoles;
 	}
@@ -43,20 +54,23 @@ public final class TetherSnapshot {
 	 * Builds a snapshot from data that came from outside, such as a file. The arrays are kept, not copied; their
 	 * layout is that of the accessors below.
 	 *
+	 * @param owner      for each pole, an index into {@code owners} or {@link #NO_OWNER}
+	 * @param owners     players, each once
 	 * @param linkStart  for each pole, where its links start in {@code lowerPoles}; one more element for the end
 	 * @param lowerPoles pole numbers, ascending within each pole's links
 	 * @throws IllegalArgumentException if the arrays do not describe a valid set
 	 */
 	public static TetherSnapshot of(int nextId, int[] ids, int[] x, int[] y, int[] z, boolean[] anchor,
-			int[] linkStart, int[] lowerPoles) {
+			int[] owner, List<UUID> owners, int[] linkStart, int[] lowerPoles) {
 		int poles = ids.length;
 		check(x.length == poles && y.length == poles && z.length == poles && anchor.length == poles
-				&& linkStart.length == poles + 1, "array lengths differ");
+				&& owner.length == poles && linkStart.length == poles + 1, "array lengths differ");
 		check(linkStart[0] == 0 && linkStart[poles] == lowerPoles.length, "link ranges do not cover the links");
 		int previousId = -1;
 		for (int pole = 0; pole < poles; pole++) {
 			check(ids[pole] > previousId, "ids are not ascending");
 			previousId = ids[pole];
+			check(owner[pole] >= NO_OWNER && owner[pole] < owners.size(), "an owner is not known");
 			check(linkStart[pole] <= linkStart[pole + 1] && linkStart[pole + 1] <= lowerPoles.length,
 					"link ranges are not ascending");
 			int previousLower = -1;
@@ -66,7 +80,13 @@ public final class TetherSnapshot {
 			}
 		}
 		check(nextId > previousId, "the next id is already in use");
-		return new TetherSnapshot(0, nextId, ids, x, y, z, anchor, linkStart, lowerPoles);
+		return new TetherSnapshot(0, nextId, ids, x, y, z, anchor, owner, List.copyOf(owners), linkStart, lowerPoles);
+	}
+
+	/** The same poles, all of them placed by one player. */
+	public TetherSnapshot ownedBy(UUID player) {
+		int[] first = new int[poleCount()];
+		return new TetherSnapshot(version, nextId, ids, x, y, z, anchor, first, List.of(player), linkStart, lowerPoles);
 	}
 
 	private static void check(boolean valid, String problem) {
@@ -106,6 +126,15 @@ public final class TetherSnapshot {
 
 	public boolean isAnchor(int pole) {
 		return anchor[pole];
+	}
+
+	/** An index into {@link #owners()}, or {@link #NO_OWNER}. */
+	public int owner(int pole) {
+		return owner[pole];
+	}
+
+	public List<UUID> owners() {
+		return owners;
 	}
 
 	/** Where the links from this pole to lower ones start; they end where those of {@code pole + 1} start. */

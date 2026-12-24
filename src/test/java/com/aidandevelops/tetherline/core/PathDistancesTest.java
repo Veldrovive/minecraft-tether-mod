@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -206,7 +207,7 @@ class PathDistancesTest {
 	void distancesInTheMillionsAreExact() {
 		int far = 20_000_000;
 		TetherSnapshot longLink = TetherSnapshot.of(2, new int[] {0, 1}, new int[] {0, far}, new int[2], new int[2],
-				new boolean[] {true, false}, new int[] {0, 0, 1}, new int[] {0});
+				new boolean[] {true, false}, new int[2], List.of(TestSets.ALEX), new int[] {0, 0, 1}, new int[] {0});
 		TetherSet farSet = new TetherSet(longLink);
 		farSet.recomputeDistances();
 		assertEquals(far, farSet.distance(1));

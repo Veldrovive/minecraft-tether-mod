@@ -1,6 +1,9 @@
 package com.aidandevelops.tetherline.core;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
 import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
 
@@ -10,6 +13,7 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrays;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The tethers of one dimension: poles, the links between them, and each pole's distance along the links to its
@@ -17,7 +21,8 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
  * and queries cost only what is near them.
  *
  * <p>A pole is known by an id that is never reused. It stands at the centre of a block column, at a height in
- * sixteenths of a block. Links are undirected, and always reported with the lower id first.
+ * sixteenths of a block. Links are undirected, and always reported with the lower id first. A pole can have an owner,
+ * the player who placed it on a server; in a set that is one player's own, poles have none.
  *
  * <p>Distances are kept current by {@link #place} and by making a pole an anchor. Removing a pole or an anchor can
  * raise distances far away; the old values then stay in place and {@link #distancesStale()} is true until a full
@@ -56,8 +61,13 @@ public final class TetherSet {
 	private int[] z;
 	private byte[] state;
 	private double[] distance;
+	/** An index into {@link #owners}, or {@link TetherSnapshot#NO_OWNER}. */
+	private int[] owner;
 	private LinkTable links;
 	private PoleGrid grid;
+
+	/** Everyone who ever placed a pole in this set, each once: players are few, and an index is short. */
+	private List<UUID> owners;
 
 	/** Reused by every query. */
 	private final SlotQueue near = new SlotQueue();
@@ -96,6 +106,8 @@ public final class TetherSet {
 		z = snapshot.z.clone();
 		state = new byte[slotEnd];
 		distance = new double[slotEnd];
+		owner = snapshot.owner.clone();
+		owners = new ArrayList<>(snapshot.owners);
 		links = snapshot.linkTable();
 		grid = new PoleGrid();
 		for (int slot = 0; slot < slotEnd; slot++) {
@@ -123,13 +135,19 @@ public final class TetherSet {
 
 	// Changes
 
+	/** As the other {@code place}, for a pole without an owner. */
+	public Placement place(int blockX, int ySixteenths, int blockZ, boolean anchor, TetherRules rules,
+			SightTest sight) {
+		return place(blockX, ySixteenths, blockZ, anchor, null, rules, sight);
+	}
+
 	/**
 	 * Adds a pole and links it to the nearest poles within the link distance and in sight, unless one stands too
 	 * close. Costs a look at the poles in the surrounding cells and at most {@link TetherRules#sightTests} sight
 	 * tests; other poles' distances cost nothing unless the new pole is a shortcut for them.
 	 */
-	public Placement place(int blockX, int ySixteenths, int blockZ, boolean anchor, TetherRules rules,
-			SightTest sight) {
+	public Placement place(int blockX, int ySixteenths, int blockZ, boolean anchor, @Nullable UUID placedBy,
+			TetherRules rules, SightTest sight) {
 		findNear(blockX + 0.5, ySixteenths / 16.0, blockZ + 0.5, rules.minSpacing());
 		if (!near.isEmpty()) {
 			int nearest = SlotQueue.slot(near.pop());
@@ -149,9 +167,45 @@ public final class TetherSet {
 			}
 		}
 
-		int slot = addPole(blockX, ySixteenths, blockZ, anchor);
-		for (int i = 0; i < chosen.size(); i++) {
-			int neighbour = chosen.getInt(i);
+		int id = nextId;
+		insert(id, blockX, ySixteenths, blockZ, anchor, placedBy, chosen);
+		chosen.replaceAll((int neighbour) -> ids[neighbour]);
+		return new Placement.Placed(id, chosen);
+	}
+
+	/** The id the next pole placed will get, and the lowest that {@link #add} takes. */
+	public int nextId() {
+		return nextId;
+	}
+
+	/**
+	 * Adds a pole as someone else decided it, such as a server: none of the rules is looked at.
+	 *
+	 * @param id       not lower than {@link #nextId()}
+	 * @param linkedTo ids of poles that stand, each once
+	 * @throws IllegalArgumentException, with nothing changed, if the id is too low or a link leads nowhere
+	 */
+	public void add(int id, int blockX, int ySixteenths, int blockZ, boolean anchor, @Nullable UUID placedBy,
+			IntList linkedTo) {
+		if (id < nextId) {
+			throw new IllegalArgumentException("The id " + id + " may have been used before");
+		}
+		if (new IntOpenHashSet(linkedTo).size() != linkedTo.size()) {
+			throw new IllegalArgumentException("A link is repeated");
+		}
+		IntArrayList neighbours = new IntArrayList(linkedTo.size());
+		for (int i = 0; i < linkedTo.size(); i++) {
+			neighbours.add(slotOf(linkedTo.getInt(i)));
+		}
+		insert(id, blockX, ySixteenths, blockZ, anchor, placedBy, neighbours);
+	}
+
+	/** @param neighbours the slots to link to */
+	private void insert(int id, int blockX, int ySixteenths, int blockZ, boolean anchor, @Nullable UUID placedBy,
+			IntList neighbours) {
+		int slot = addPole(id, blockX, ySixteenths, blockZ, anchor, ownerIndex(placedBy));
+		for (int i = 0; i < neighbours.size(); i++) {
+			int neighbour = neighbours.getInt(i);
 			links.link(slot, neighbour);
 			distance[slot] = Math.min(distance[slot], distance[neighbour] + lengthOfSlots(slot, neighbour));
 		}
@@ -159,17 +213,26 @@ public final class TetherSet {
 		lowerFrom(slot, lowered);
 		version++;
 
-		int id = ids[slot];
 		listener.poleAdded(id);
-		chosen.replaceAll((int neighbour) -> ids[neighbour]);
-		for (int i = 0; i < chosen.size(); i++) {
-			listener.linkAdded(chosen.getInt(i), id);
+		for (int i = 0; i < neighbours.size(); i++) {
+			listener.linkAdded(ids[neighbours.getInt(i)], id);
 		}
 		reportDistances(lowered);
-		return new Placement.Placed(id, chosen);
 	}
 
-	private int addPole(int blockX, int ySixteenths, int blockZ, boolean anchor) {
+	private int ownerIndex(@Nullable UUID player) {
+		if (player == null) {
+			return TetherSnapshot.NO_OWNER;
+		}
+		int known = owners.indexOf(player);
+		if (known >= 0) {
+			return known;
+		}
+		owners.add(player);
+		return owners.size() - 1;
+	}
+
+	private int addPole(int id, int blockX, int ySixteenths, int blockZ, boolean anchor, int ownerIndex) {
 		int slot = slotEnd++;
 		ids = IntArrays.grow(ids, slotEnd, slot);
 		x = IntArrays.grow(x, slotEnd, slot);
@@ -177,12 +240,15 @@ public final class TetherSet {
 		z = IntArrays.grow(z, slotEnd, slot);
 		state = ByteArrays.grow(state, slotEnd, slot);
 		distance = DoubleArrays.grow(distance, slotEnd, slot);
-		ids[slot] = nextId++;
+		owner = IntArrays.grow(owner, slotEnd, slot);
+		ids[slot] = id;
+		nextId = id + 1;
 		x[slot] = blockX;
 		y[slot] = ySixteenths;
 		z[slot] = blockZ;
 		state[slot] = anchor ? ANCHOR : PLAIN;
 		distance[slot] = anchor ? 0 : UNREACHABLE;
+		owner[slot] = ownerIndex;
 		links.addPole(slot);
 		grid.add(slot, cellOfSlot(slot));
 		poleCount++;
@@ -446,6 +512,24 @@ public final class TetherSet {
 		return state[slotOf(id)] == ANCHOR;
 	}
 
+	/** Who placed a pole, or null if that is not known. */
+	public @Nullable UUID owner(int id) {
+		int index = owner[slotOf(id)];
+		return index == TetherSnapshot.NO_OWNER ? null : owners.get(index);
+	}
+
+	/** How many poles someone has here. Looks at every pole. */
+	public int countOwnedBy(UUID player) {
+		int index = owners.indexOf(player);
+		int count = 0;
+		for (int slot = 0; index >= 0 && slot < slotEnd; slot++) {
+			if (state[slot] != REMOVED && owner[slot] == index) {
+				count++;
+			}
+		}
+		return count;
+	}
+
 	/** Blocks along the links to the nearest anchor, or {@link #UNREACHABLE}. Never negative or NaN. */
 	public double distance(int id) {
 		return distance[slotOf(id)];
@@ -520,6 +604,7 @@ public final class TetherSet {
 		int[] snapshotY = new int[poleCount];
 		int[] snapshotZ = new int[poleCount];
 		boolean[] anchor = new boolean[poleCount];
+		int[] snapshotOwner = new int[poleCount];
 		int[] linkStart = new int[poleCount + 1];
 		int[] lowerPoles = new int[links.linkCount()];
 		int pole = 0;
@@ -534,6 +619,7 @@ public final class TetherSet {
 			snapshotY[pole] = y[slot];
 			snapshotZ[pole] = z[slot];
 			anchor[pole] = state[slot] == ANCHOR;
+			snapshotOwner[pole] = owner[slot];
 			for (int edge = links.first(slot); edge != LinkTable.END; edge = links.next(edge)) {
 				if (links.target(edge) < slot) {
 					lowerPoles[link++] = poleOfSlot[links.target(edge)];
@@ -542,7 +628,7 @@ public final class TetherSet {
 			Arrays.sort(lowerPoles, linkStart[pole], link);
 			linkStart[++pole] = link;
 		}
-		return new TetherSnapshot(version, nextId, snapshotIds, snapshotX, snapshotY, snapshotZ, anchor, linkStart,
-				lowerPoles);
+		return new TetherSnapshot(version, nextId, snapshotIds, snapshotX, snapshotY, snapshotZ, anchor,
+				snapshotOwner, List.copyOf(owners), linkStart, lowerPoles);
 	}
 }

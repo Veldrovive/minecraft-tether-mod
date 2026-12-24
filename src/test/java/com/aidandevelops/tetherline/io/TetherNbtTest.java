@@ -4,9 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 import net.minecraft.nbt.CompoundTag;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tetherline.core.TestSets;
@@ -15,7 +18,7 @@ import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.core.TetherSnapshot;
 
 class TetherNbtTest {
-	static void assertSame(TetherSnapshot expected, TetherSnapshot actual) {
+	public static void assertSame(TetherSnapshot expected, TetherSnapshot actual) {
 		assertEquals(expected.nextId(), actual.nextId());
 		assertEquals(expected.poleCount(), actual.poleCount());
 		assertEquals(expected.linkCount(), actual.linkCount());
@@ -25,6 +28,7 @@ class TetherNbtTest {
 			assertEquals(expected.ySixteenths(pole), actual.ySixteenths(pole));
 			assertEquals(expected.blockZ(pole), actual.blockZ(pole));
 			assertEquals(expected.isAnchor(pole), actual.isAnchor(pole));
+			assertEquals(ownerOf(expected, pole), ownerOf(actual, pole));
 			assertEquals(expected.linkStart(pole), actual.linkStart(pole));
 		}
 		for (int link = 0; link < expected.linkCount(); link++) {
@@ -32,8 +36,12 @@ class TetherNbtTest {
 		}
 	}
 
+	private static @Nullable UUID ownerOf(TetherSnapshot snapshot, int pole) {
+		return snapshot.owner(pole) == TetherSnapshot.NO_OWNER ? null : snapshot.owners().get(snapshot.owner(pole));
+	}
+
 	/** With gaps in the ids and the last id gone. */
-	static TetherSnapshot sample(int poles) {
+	public static TetherSnapshot sample(int poles) {
 		TetherSet set = TestSets.world(poles, 11);
 		for (int id = 5; id < poles; id += 7) {
 			set.remove(id);
@@ -50,6 +58,37 @@ class TetherNbtTest {
 			// Decoding must leave the tag as it was.
 			assertSame(snapshot, TetherNbt.decode(tag));
 		}
+	}
+
+	@Test
+	void ownersSurvive() throws IOException {
+		TetherSet set = new TetherSet();
+		UUID[] placers = {TestSets.ALEX, TestSets.ALEX, null, TestSets.STEVE, TestSets.ALEX};
+		for (int i = 0; i < placers.length; i++) {
+			set.place(i * 9, 0, 0, false, placers[i], TetherRules.DEFAULT, TestSets.CLEAR);
+		}
+		TetherSet restored = new TetherSet(TetherNbt.decode(TetherNbt.encode(set.snapshot())));
+		for (int id = 0; id < placers.length; id++) {
+			assertEquals(placers[id], restored.owner(id));
+		}
+		assertEquals(3, restored.countOwnedBy(TestSets.ALEX));
+	}
+
+	@Test
+	void readsTheFormatWithoutOwners() throws IOException {
+		TetherSnapshot snapshot = sample(50);
+		CompoundTag tag = TetherNbt.encode(snapshot);
+		tag.putInt("format", 1);
+		tag.remove("owners");
+		tag.remove("ownerRuns");
+		assertSame(snapshot, TetherNbt.decode(tag));
+	}
+
+	@Test
+	void allPolesCanBeGivenToOnePlayer() throws IOException {
+		TetherSnapshot given = TetherNbt.decode(TetherNbt.encode(sample(50).ownedBy(TestSets.STEVE)));
+		assertEquals(List.of(TestSets.STEVE), given.owners());
+		assertEquals(given.poleCount(), new TetherSet(given).countOwnedBy(TestSets.STEVE));
 	}
 
 	@Test
@@ -78,8 +117,12 @@ class TetherNbtTest {
 	@Test
 	void rejectsWhatIsNotAValidSet() {
 		assertThrows(IOException.class, () -> TetherNbt.decode(new CompoundTag()));
-		assertInvalid(tag -> tag.putInt("format", 2));
+		assertInvalid(tag -> tag.putInt("format", 3));
 		assertInvalid(tag -> tag.remove("links"));
+		assertInvalid(tag -> tag.remove("ownerRuns"));
+		assertInvalid(tag -> tag.putIntArray("owners", new int[3]));
+		assertInvalid(tag -> tag.getIntArray("ownerRuns").orElseThrow()[0] = 0);
+		assertInvalid(tag -> tag.getIntArray("ownerRuns").orElseThrow()[0] = -2);
 		assertInvalid(tag -> tag.putInt("nextId", 3));
 		assertInvalid(tag -> tag.putIntArray("y", new int[3]));
 		assertInvalid(tag -> tag.putIntArray("anchors", new int[] {1000}));

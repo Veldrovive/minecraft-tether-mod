@@ -3,6 +3,7 @@ package com.aidandevelops.tetherline.core;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.util.Random;
+import java.util.UUID;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
@@ -11,6 +12,9 @@ import it.unimi.dsi.fastutil.ints.IntList;
 public final class TestSets {
 	public static final SightTest CLEAR = (ax, ay, az, bx, by, bz) -> true;
 	public static final SightTest NO_SIGHT = (ax, ay, az, bx, by, bz) -> false;
+
+	public static final UUID ALEX = new UUID(0x1234_5678_9ABC_DEF0L, -2);
+	public static final UUID STEVE = new UUID(-1, 3);
 
 	private TestSets() {
 	}
