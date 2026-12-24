@@ -74,8 +74,11 @@ blocks) and that there is a surface, and refuses otherwise. Known limits: with S
 toggles sneaking; on a fence arm the pole stands a sixteenth off the drawn arm.
 
 **Marks** (Aidan's request: a way to tell others "already mined out this area"). A pole can carry one of the 16
-dye colours, shown as a small flag below the head: three cloths at right angles, so it reads from every side and
-on every mount, in the pole's own mesh (only its cell is re-meshed), fully lit, in all three styles. `U` while
+dye colours, shown as a band tied round the middle of the post with two hanging ends, in the vocabulary of each
+style's anchor piece (cloth on Rope, a painted collar on Chain, a glowing band on Glow), so a marked anchor shows
+both. It is in the pole's own mesh (only its cell is re-meshed) and reads the same from every side and on every
+mount. A first version, a flag of three cloths at right angles, looked to Aidan like half cubes jutting out of
+the pole. `U` while
 looking at a pole opens a small panel beside the crosshair, clear of the hotbar: 16 swatches, "No mark", and a
 line naming the key for the last colour; `U` again in the panel applies the last colour. Shift+`U` applies the
 last colour without the panel, and clears the mark if the pole already has that colour, so marking a row of poles
