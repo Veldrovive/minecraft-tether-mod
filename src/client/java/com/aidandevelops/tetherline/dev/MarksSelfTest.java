@@ -36,8 +36,8 @@ import com.aidandevelops.tetherline.render.TetherStyle;
 
 /**
  * Marks poles with the menu and with the key alone, past the end of a trail: a tether and an anchor on the floor and on
- * a wall. Keys and clicks go in where the game's window hands them over. Takes screenshots of the menu and of the flags
- * in every style, writes down what it left behind for {@link PlayVerifySelfTest} and quits.
+ * a wall, and one on a ceiling. Keys and clicks go in where the game's window hands them over. Takes screenshots of the
+ * menu and of the marks in every style, writes down what it left behind for {@link PlayVerifySelfTest} and quits.
  */
 final class MarksSelfTest implements ClientTickEvents.EndTick {
 	/** Relative to the field's origin, as are all places here. */
@@ -46,6 +46,7 @@ final class MarksSelfTest implements ClientTickEvents.EndTick {
 	private static final String ANCHOR = "anchor";
 	private static final String WALL_TETHER = "tether on the wall";
 	private static final String WALL_ANCHOR = "anchor on the wall";
+	private static final String CEILING_TETHER = "tether on the ceiling";
 
 	private final Minecraft client = Minecraft.getInstance();
 	private final TetherlineConfig config = TetherlineConfig.get();
@@ -66,12 +67,15 @@ final class MarksSelfTest implements ClientTickEvents.EndTick {
 		trail.lay(script);
 		// With the setting on, Shift would have to be pressed again to stand up.
 		script.run(() -> client.options.toggleCrouch().set(false))
-				.run(() -> trail.fill(WALL_X, 0, 0, WALL_X, 5, 12, "stone_bricks")).waitTicks(TICKS_TO_ARRIVE);
+				.run(() -> {
+					trail.fill(WALL_X, 0, 0, WALL_X, 5, 12, "stone_bricks");
+					trail.fill(WALL_X - 5, 4, 10, WALL_X - 1, 4, 12, "stone_bricks");
+				}).waitTicks(TICKS_TO_ARRIVE);
 		placePoles();
 		openWithoutAColour();
 		markWithTheMenu();
 		markWithTheKey();
-		viewFlags();
+		viewMarks();
 		leave();
 	}
 
@@ -88,6 +92,7 @@ final class MarksSelfTest implements ClientTickEvents.EndTick {
 		place(ANCHOR, InputConstants.KEY_K, 50.5, 53.5, 0, 7.5);
 		place(WALL_TETHER, InputConstants.KEY_J, 54.5, WALL_X, 1.8, 3.5);
 		place(WALL_ANCHOR, InputConstants.KEY_K, 54.5, WALL_X, 1.8, 7.5);
+		place(CEILING_TETHER, InputConstants.KEY_J, 52.5, 54.5, 4, 11.5);
 		keyboard.holdShift(false);
 	}
 
@@ -182,6 +187,7 @@ final class MarksSelfTest implements ClientTickEvents.EndTick {
 				set().isAnchor(poles.get(ANCHOR)) && set().isAnchor(poles.get(WALL_ANCHOR))));
 		choose(WALL_ANCHOR, DyeColor.YELLOW);
 		choose(ANCHOR, DyeColor.LIGHT_BLUE);
+		choose(CEILING_TETHER, DyeColor.LIME);
 	}
 
 	private void choose(String name, DyeColor color) {
@@ -192,7 +198,7 @@ final class MarksSelfTest implements ClientTickEvents.EndTick {
 		checkMark("marked with " + color.getName() + ": " + name, name, MarkColors.markOf(color));
 	}
 
-	private void viewFlags() {
+	private void viewMarks() {
 		script.run(() -> {
 			TestWorld.command(client, "gamemode spectator @s");
 			client.gui.hud.toggle();
@@ -202,9 +208,9 @@ final class MarksSelfTest implements ClientTickEvents.EndTick {
 		view("wall-tether", 56.4, 2.5, 1.9, 57.5, 1.8, 3.5);
 		view("wall-anchor", 56.1, 2.6, 5.9, 57.4, 1.8, 7.5);
 		view("all", 49.0, 2.6, 1.0, 55.5, 1.0, 5.5);
-		// Along each of the cloths, so that it is seen edge-on, and from far away.
-		view("edge-x", 50.9, 0.6, 3.5, 53.5, 0.6, 3.5);
-		view("edge-z", 53.5, 0.6, 0.9, 53.5, 0.6, 3.5);
+		view("ceiling-tether", 52.9, 2.9, 10.3, 54.5, 3.4, 11.5);
+		view("close", 53.0, 0.8, 2.8, 53.5, 0.45, 3.5);
+		view("close-anchor", 53.0, 0.9, 6.7, 53.5, 0.6, 7.5);
 		view("front", 54.0, 1.8, 5.5, 57.5, 1.8, 5.5);
 		view("above", 53.6, 3.5, 5.5, 53.5, 0.0, 5.5);
 		view("far", 24.0, 2.0, 5.5, 54.0, 1.0, 5.5);
@@ -243,7 +249,7 @@ final class MarksSelfTest implements ClientTickEvents.EndTick {
 		});
 	}
 
-	/** Between the flag and the head, from the side of the trail. */
+	/** Between the mark and the head, from the side of the trail. */
 	private void lookAt(String name) {
 		script.run(() -> {
 			PolePosition pole = set().position(poles.get(name));

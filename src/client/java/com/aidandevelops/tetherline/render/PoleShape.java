@@ -15,21 +15,23 @@ import com.aidandevelops.tetherline.core.PolePosition;
 public final class PoleShape {
 	/** Position (3 floats), colour (4 bytes), light (2 shorts). */
 	static final int VERTEX_BYTES = 20;
-	/** No part of a pole is farther out than this, except for the flag of a marked one. */
+	/** No part of a pole is farther out than this. */
 	public static final double MAX_RADIUS = 0.22;
-	/** How far out the flag of a marked pole goes: not out of the block it stands in. */
-	static final double FLAG_RADIUS = 0.44;
 	static final double POLE_HEIGHT = 1.0;
 	/** Well below the eyes of someone who has just placed it where they stand. */
 	static final double ANCHOR_HEIGHT = 1.32;
 	/** In place of a colour: the one from the settings. */
 	static final int ACCENT = -1;
 
-	private static final double FLAG_BOTTOM = 0.36;
-	private static final double FLAG_TOP = 0.66;
-	private static final double FLAG_THICKNESS = 0.04;
-	/** Inside the thinnest post. */
-	private static final double FLAG_START = 0.03;
+	/** On the middle of the post, where no style has anything else, and tall enough for its colour to be told from afar. */
+	private static final double MARK_BOTTOM = 0.33;
+	private static final double MARK_TOP = 0.57;
+	/** How far the band of a mark stands out from the post. */
+	private static final double MARK_THICKNESS = 0.03;
+	private static final double MARK_END_LENGTH = 0.14;
+	private static final double MARK_END_WIDTH = 0.06;
+	/** Less than the band's, so that they come out from under it. */
+	private static final double MARK_END_THICKNESS = 0.02;
 
 	private static final int FACES_PER_BOX = 6;
 
@@ -76,16 +78,19 @@ public final class PoleShape {
 	}
 
 	/**
-	 * A flag for a mark: three cloths, each at a right angle to the others, so that from anywhere at least one is seen
-	 * broadside. The one across the post is for those who look at a pole on a wall from the front. It is under the head,
-	 * out of the way of the lines.
+	 * A mark: a band tied around the post, with its two ends hanging down on opposite sides. The same from every side, so
+	 * it needs no more than that to be seen from anywhere.
+	 *
+	 * @param postRadius of the post it is tied around
 	 */
-	static PoleShape flag(boolean glowing) {
+	static PoleShape mark(double postRadius, boolean glowing) {
+		double radius = postRadius + MARK_THICKNESS;
+		double endRadius = postRadius + MARK_END_THICKNESS;
+		double endBottom = MARK_BOTTOM - MARK_END_LENGTH;
 		return new PoleShape(
-				new Box(-FLAG_THICKNESS / 2, FLAG_BOTTOM, -FLAG_THICKNESS / 2, FLAG_RADIUS, FLAG_BOTTOM + FLAG_THICKNESS,
-						FLAG_RADIUS, ACCENT, glowing),
-				new Box(FLAG_START, FLAG_BOTTOM, -FLAG_THICKNESS / 2, FLAG_RADIUS, FLAG_TOP, FLAG_THICKNESS / 2, ACCENT, glowing),
-				new Box(-FLAG_THICKNESS / 2, FLAG_BOTTOM, FLAG_START, FLAG_THICKNESS / 2, FLAG_TOP, FLAG_RADIUS, ACCENT, glowing));
+				new Box(-radius, MARK_BOTTOM, -radius, radius, MARK_TOP, radius, ACCENT, glowing),
+				new Box(postRadius, endBottom, -MARK_END_WIDTH / 2, endRadius, MARK_BOTTOM, MARK_END_WIDTH / 2, ACCENT, glowing),
+				new Box(-endRadius, endBottom, -MARK_END_WIDTH / 2, -postRadius, MARK_BOTTOM, MARK_END_WIDTH / 2, ACCENT, glowing));
 	}
 
 	/** The same with more boxes. */
