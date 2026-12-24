@@ -245,11 +245,18 @@ public final class TetherRenderer {
 
 	private void prepare(LevelTerrainRenderContext context) {
 		visibleMeshes.clear();
+		boolean connected = playerRibbon != null && playerRibbon.isConnected();
+		if (cells.isEmpty() && tethers.poleCount() == 0 && !connected) {
+			return;
+		}
 		CameraRenderState camera = context.levelState().cameraRenderState;
 		long cameraCell = TetherCell.containing(Mth.floor(camera.pos.x), Mth.floor(camera.pos.y * 16.0),
 				Mth.floor(camera.pos.z));
 		if (!centreKnown || cameraCell != centre) {
 			moveCentre(cameraCell);
+		}
+		if (cells.isEmpty() && !connected) {
+			return;
 		}
 		buildMeshes(camera.pos);
 		int maxIndices = findVisibleMeshes(camera.cullFrustum);
@@ -257,7 +264,7 @@ public final class TetherRenderer {
 			uniforms = new FrameUniforms();
 		}
 		uniforms.advanceWaves();
-		if (playerRibbon != null) {
+		if (connected) {
 			playerRibbon.write(uniforms.wiggleHeight(), uniforms.wigglePhase());
 			maxIndices = Math.max(maxIndices, playerRibbon.indices);
 		}
@@ -272,6 +279,9 @@ public final class TetherRenderer {
 
 	/** Lets go of the cells that are now out of range and takes in those that are new. */
 	private void moveCentre(long newCentre) {
+		// All cells with poles that are within range of the old centre are known already.
+		int oldRange = centreKnown ? cellRange : CellBox.NOTHING;
+		long oldCentre = centre;
 		centre = newCentre;
 		centreKnown = true;
 		staleCells.removeIf(cell -> !isInRange(cell.key));
@@ -283,22 +293,28 @@ public final class TetherRenderer {
 			cellsByKey.remove(cell.key);
 			return true;
 		});
-		for (int x = -cellRange; x <= cellRange; x++) {
-			for (int y = -cellRange; y <= cellRange; y++) {
-				for (int z = -cellRange; z <= cellRange; z++) {
-					long key = TetherCell.key(TetherCell.x(centre) + x, TetherCell.y(centre) + y, TetherCell.z(centre) + z);
-					if (tethers.hasPoles(key) && !cellsByKey.containsKey(key)) {
-						markStale(key);
-					}
+		int side = 2 * cellRange + 1;
+		if (tethers.cellCount() < side * side) {
+			// Looking at every cell with poles is less work than looking at every one that has come into range.
+			tethers.forEachCell(this::takeIn);
+		} else {
+			CellBox.forEachNew(centre, cellRange, oldCentre, oldRange, key -> {
+				if (tethers.hasPoles(key)) {
+					takeIn(key);
 				}
-			}
+			});
+		}
+	}
+
+	/** Has a cell with poles meshed if it is in range and new. */
+	private void takeIn(long key) {
+		if (!cellsByKey.containsKey(key)) {
+			markStale(key);
 		}
 	}
 
 	private boolean isInRange(long key) {
-		return Math.abs(TetherCell.x(key) - TetherCell.x(centre)) <= cellRange
-				&& Math.abs(TetherCell.y(key) - TetherCell.y(centre)) <= cellRange
-				&& Math.abs(TetherCell.z(key) - TetherCell.z(centre)) <= cellRange;
+		return CellBox.contains(centre, cellRange, key);
 	}
 
 	/** Has a cell's mesh rebuilt. One out of range is built when it comes into range, so nothing is noted for it. */
