@@ -50,6 +50,7 @@ final class LinksSelfTest extends TrailSelfTest {
 		arrangement("grid", grid, 20, 0, 26, "0-1", "1-2", "2-3", "4-5", "5-6", "6-7", "8-9", "9-10", "10-11", "12-13",
 				"13-14", "14-15", "0-4", "4-8", "8-12", "1-5", "5-9", "9-13", "2-6", "6-10", "10-14", "3-7", "7-11", "11-15");
 		poleInTheMiddle();
+		clearing();
 		removal();
 		script.run(client::stop);
 	}
@@ -92,6 +93,15 @@ final class LinksSelfTest extends TrailSelfTest {
 		place(new int[][] {{18, 0}});
 		check("a pole in the middle of it", "0-2", "1-2");
 		picture("long-link-with-pole", 18, 0, 15);
+		clear();
+	}
+
+	private void clearing() {
+		place(new int[][] {{4, 0}, {11, 0}, {18, 0}});
+		look(11.5, 0.5, 11.5, 12.0, 9.5);
+		script.run(() -> client.player.connection.sendCommand("tetherline clear 3"))
+				.waitFor("the command clears the pole in the radius alone", () -> set().poleCount() == 2);
+		check("the poles on both sides of a cleared one", "0-2");
 		clear();
 	}
 
