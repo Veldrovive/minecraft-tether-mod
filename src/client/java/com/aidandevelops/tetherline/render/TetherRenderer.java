@@ -142,6 +142,10 @@ public final class TetherRenderer {
 	private int ticksSinceLightUpdate;
 	/** Which of {@link #cells} last got new light. */
 	private int lightedCell;
+	private final CellLight cellLight = new CellLight();
+	/** The light of the level that was last asked for it. */
+	private @Nullable ClientLevel lightLevel;
+	private LightSource levelLight = LightSource.NONE;
 	/** How many cells away from the camera's, in every direction, are drawn. */
 	private int cellRange = rangeInCells();
 	/** Made when first needed, because there is no GPU device yet when mods load. */
@@ -190,12 +194,13 @@ public final class TetherRenderer {
 	 * stays with this pole until told otherwise. Meant to be called a few times a second, even if the pole is the same.
 	 *
 	 * @param sight tells whether a point of a line is in sight; asked now, at most {@code rays} times
+	 * @return whether it takes another call before the ribbon believes that a line is hidden, or in sight again
 	 */
-	public void connectPlayer(int poleId, LocalPlayer player, SightTest sight, int rays) {
+	public boolean connectPlayer(int poleId, LocalPlayer player, SightTest sight, int rays) {
 		if (playerRibbon == null) {
 			playerRibbon = new PlayerRibbon(guard);
 		}
-		playerRibbon.connect(tethers, poleId, player, sight, rays, lightSource());
+		return playerRibbon.connect(tethers, poleId, player, sight, rays, lightSource());
 	}
 
 	public void disconnectPlayer() {
@@ -228,6 +233,8 @@ public final class TetherRenderer {
 		staleCells.clear();
 		visibleMeshes.clear();
 		centreKnown = false;
+		lightLevel = null;
+		levelLight = LightSource.NONE;
 	}
 
 	private void close() {
@@ -244,11 +251,18 @@ public final class TetherRenderer {
 
 	private void prepare(LevelTerrainRenderContext context) {
 		visibleMeshes.clear();
+		boolean connected = playerRibbon != null && playerRibbon.isConnected();
+		if (cells.isEmpty() && tethers.poleCount() == 0 && !connected) {
+			return;
+		}
 		CameraRenderState camera = context.levelState().cameraRenderState;
 		long cameraCell = TetherCell.containing(Mth.floor(camera.pos.x), Mth.floor(camera.pos.y * 16.0),
 				Mth.floor(camera.pos.z));
 		if (!centreKnown || cameraCell != centre) {
 			moveCentre(cameraCell);
+		}
+		if (cells.isEmpty() && !connected) {
+			return;
 		}
 		buildMeshes(camera.pos);
 		int maxIndices = findVisibleMeshes(camera.cullFrustum);
@@ -256,7 +270,7 @@ public final class TetherRenderer {
 			uniforms = new FrameUniforms();
 		}
 		uniforms.advanceWaves();
-		if (playerRibbon != null) {
+		if (connected) {
 			playerRibbon.write(uniforms.wiggleHeight(), uniforms.wigglePhase());
 			maxIndices = Math.max(maxIndices, playerRibbon.indices);
 		}
@@ -271,6 +285,9 @@ public final class TetherRenderer {
 
 	/** Lets go of the cells that are now out of range and takes in those that are new. */
 	private void moveCentre(long newCentre) {
+		// All cells with poles that are within range of the old centre are known already.
+		int oldRange = centreKnown ? cellRange : CellBox.NOTHING;
+		long oldCentre = centre;
 		centre = newCentre;
 		centreKnown = true;
 		staleCells.removeIf(cell -> !isInRange(cell.key));
@@ -282,22 +299,28 @@ public final class TetherRenderer {
 			cellsByKey.remove(cell.key);
 			return true;
 		});
-		for (int x = -cellRange; x <= cellRange; x++) {
-			for (int y = -cellRange; y <= cellRange; y++) {
-				for (int z = -cellRange; z <= cellRange; z++) {
-					long key = TetherCell.key(TetherCell.x(centre) + x, TetherCell.y(centre) + y, TetherCell.z(centre) + z);
-					if (tethers.hasPoles(key) && !cellsByKey.containsKey(key)) {
-						markStale(key);
-					}
+		int side = 2 * cellRange + 1;
+		if (tethers.cellCount() < side * side) {
+			// Looking at every cell with poles is less work than looking at every one that has come into range.
+			tethers.forEachCell(this::takeIn);
+		} else {
+			CellBox.forEachNew(centre, cellRange, oldCentre, oldRange, key -> {
+				if (tethers.hasPoles(key)) {
+					takeIn(key);
 				}
-			}
+			});
+		}
+	}
+
+	/** Has a cell with poles meshed if it is in range and new. */
+	private void takeIn(long key) {
+		if (!cellsByKey.containsKey(key)) {
+			markStale(key);
 		}
 	}
 
 	private boolean isInRange(long key) {
-		return Math.abs(TetherCell.x(key) - TetherCell.x(centre)) <= cellRange
-				&& Math.abs(TetherCell.y(key) - TetherCell.y(centre)) <= cellRange
-				&& Math.abs(TetherCell.z(key) - TetherCell.z(centre)) <= cellRange;
+		return CellBox.contains(centre, cellRange, key);
 	}
 
 	/** Has a cell's mesh rebuilt. One out of range is built when it comes into range, so nothing is noted for it. */
@@ -351,15 +374,22 @@ public final class TetherRenderer {
 
 	private LightSource lightSource() {
 		ClientLevel level = Minecraft.getInstance().level;
-		return config.style.lit && level != null ? LightSource.of(level) : LightSource.NONE;
+		if (!config.style.lit || level == null) {
+			return LightSource.NONE;
+		}
+		if (level != lightLevel) {
+			lightLevel = level;
+			levelLight = LightSource.of(level);
+		}
+		return levelLight;
 	}
 
 	/**
 	 * The light is in the meshes, so a torch placed or broken does not show in them by itself. The game does not say where
-	 * light changed, so the cells near the player take turns to be meshed again.
+	 * light changed, so the cells near the player take turns to be looked at, and are meshed again if theirs did.
 	 */
 	private void updateLight(Minecraft client) {
-		if (!config.style.lit || client.player == null || ++ticksSinceLightUpdate < TICKS_BETWEEN_LIGHT_UPDATES) {
+		if (cells.isEmpty() || !config.style.lit || client.player == null || ++ticksSinceLightUpdate < TICKS_BETWEEN_LIGHT_UPDATES) {
 			return;
 		}
 		ticksSinceLightUpdate = 0;
@@ -368,7 +398,9 @@ public final class TetherRenderer {
 			lightedCell = (lightedCell + 1) % cells.size();
 			Cell cell = cells.get(lightedCell);
 			if (cell.space.distanceToSqr(player) <= LIGHT_UPDATE_DISTANCE * LIGHT_UPDATE_DISTANCE) {
-				markStale(cell);
+				if (cell.mesh == null || cellLight.signature(tethers, cell.key, lightSource()) != cell.mesh.lightSignature) {
+					markStale(cell);
+				}
 				return;
 			}
 		}

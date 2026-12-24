@@ -1,6 +1,7 @@
 package com.aidandevelops.tetherline.render;
 
 import java.nio.ByteBuffer;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import net.minecraft.world.phys.AABB;
@@ -33,7 +34,13 @@ public final class PoleShape {
 	/** Less than the band's, so that they come out from under it. */
 	private static final double MARK_END_THICKNESS = 0.02;
 
-	private static final int FACES_PER_BOX = 6;
+	static final int FACES_PER_BOX = 6;
+	private static final int UP = 0;
+	private static final int DOWN = 1;
+	private static final int NORTH = 2;
+	private static final int SOUTH = 3;
+	private static final int WEST = 4;
+	private static final int EAST = 5;
 
 	/**
 	 * Coordinates are relative to the middle of the pole's foot.
@@ -42,6 +49,31 @@ public final class PoleShape {
 	 * @param glowing the same brightness on every side, as if it gave off light
 	 */
 	record Box(double x0, double y0, double z0, double x1, double y1, double z1, int color, boolean glowing) {
+		private double low(int axis) {
+			return axis == 0 ? x0 : axis == 1 ? y0 : z0;
+		}
+
+		private double high(int axis) {
+			return axis == 0 ? x1 : axis == 1 ? y1 : z1;
+		}
+
+		/**
+		 * Whether a face of another box is wholly inside this one, with what is right in front of it: then nobody can see it.
+		 * One that only touches this box from outside is not, nor is one that lies in the plane of its side.
+		 *
+		 * @param face one of {@link #FACES_PER_BOX}, in the order they are written
+		 */
+		boolean hides(Box other, int face) {
+			int axis = axis(face);
+			for (int across = 0; across < 3; across++) {
+				if (across != axis && (other.low(across) < low(across) || other.high(across) > high(across))) {
+					return false;
+				}
+			}
+			return facesUp(face) ? low(axis) <= other.high(axis) && other.high(axis) < high(axis)
+					: low(axis) < other.low(axis) && other.low(axis) <= high(axis);
+		}
+
 		/** Turned with the pole, from standing on a floor to pointing the way it does on a mount. */
 		Box turned(Mount mount) {
 			return switch (mount) {
@@ -57,11 +89,60 @@ public final class PoleShape {
 
 	/** The boxes as they are on each mount, by its ordinal. */
 	private final Box[][] boxes;
+	/** Which faces of each of them can be seen: a bit for each, by its number. */
+	private final int[][] visibleFaces;
+	private final int vertices;
 
 	/** @param boxes as they are on a floor */
 	PoleShape(Box... boxes) {
-		this.boxes = Stream.of(Mount.values())
-				.map(mount -> Stream.of(boxes).map(box -> box.turned(mount)).toArray(Box[]::new)).toArray(Box[][]::new);
+		this(boxes, new Box[0][]);
+	}
+
+	/**
+	 * @param boxes as they are on a floor
+	 * @param around the boxes of what this is always added to, one or another of them, as they are on a floor
+	 */
+	private PoleShape(Box[] boxes, Box[][] around) {
+		this.boxes = Stream.of(Mount.values()).map(mount -> turned(boxes, mount)).toArray(Box[][]::new);
+		visibleFaces = Stream.of(Mount.values()).map(mount -> visibleFaces(this.boxes[mount.ordinal()],
+				Stream.of(around).map(one -> turned(one, mount)).toArray(Box[][]::new))).toArray(int[][]::new);
+		vertices = IntStream.of(visibleFaces[Mount.FLOOR.ordinal()]).map(Integer::bitCount).sum()
+				* CellGeometry.VERTICES_PER_QUAD;
+	}
+
+	private static Box[] turned(Box[] boxes, Mount mount) {
+		return Stream.of(boxes).map(box -> box.turned(mount)).toArray(Box[]::new);
+	}
+
+	private static int[] visibleFaces(Box[] boxes, Box[][] around) {
+		int[] visible = new int[boxes.length];
+		for (int i = 0; i < boxes.length; i++) {
+			for (int face = 0; face < FACES_PER_BOX; face++) {
+				if (!isHidden(boxes[i], face, boxes, around)) {
+					visible[i] |= 1 << face;
+				}
+			}
+		}
+		return visible;
+	}
+
+	private static boolean isHidden(Box box, int face, Box[] boxes, Box[][] around) {
+		return isHidden(box, face, boxes)
+				|| around.length > 0 && Stream.of(around).allMatch(one -> isHidden(box, face, one));
+	}
+
+	private static boolean isHidden(Box box, int face, Box[] boxes) {
+		return Stream.of(boxes).anyMatch(other -> other != box && other.hides(box, face));
+	}
+
+	/** The faces go up, down, north, south, west and east. */
+	private static int axis(int face) {
+		return face < 2 ? 1 : face < 4 ? 2 : 0;
+	}
+
+	/** Whether a face is on the side of its axis where the coordinates are greater. */
+	private static boolean facesUp(int face) {
+		return face == UP || face == SOUTH || face == EAST;
 	}
 
 	static Box box(double x0, double y0, double z0, double x1, double y1, double z1, int color) {
@@ -82,20 +163,26 @@ public final class PoleShape {
 	 * it needs no more than that to be seen from anywhere.
 	 *
 	 * @param postRadius of the post it is tied around
+	 * @param poles what it can be tied around
 	 */
-	static PoleShape mark(double postRadius, boolean glowing) {
+	static PoleShape mark(double postRadius, boolean glowing, PoleShape... poles) {
 		double radius = postRadius + MARK_THICKNESS;
 		double endRadius = postRadius + MARK_END_THICKNESS;
 		double endBottom = MARK_BOTTOM - MARK_END_LENGTH;
-		return new PoleShape(
+		Box[] parts = {
 				new Box(-radius, MARK_BOTTOM, -radius, radius, MARK_TOP, radius, ACCENT, glowing),
 				new Box(postRadius, endBottom, -MARK_END_WIDTH / 2, endRadius, MARK_BOTTOM, MARK_END_WIDTH / 2, ACCENT, glowing),
-				new Box(-endRadius, endBottom, -MARK_END_WIDTH / 2, -postRadius, MARK_BOTTOM, MARK_END_WIDTH / 2, ACCENT, glowing));
+				new Box(-endRadius, endBottom, -MARK_END_WIDTH / 2, -postRadius, MARK_BOTTOM, MARK_END_WIDTH / 2, ACCENT, glowing)};
+		return new PoleShape(parts, Stream.of(poles).map(PoleShape::boxesOnFloor).toArray(Box[][]::new));
+	}
+
+	private Box[] boxesOnFloor() {
+		return boxes[Mount.FLOOR.ordinal()];
 	}
 
 	/** The same with more boxes. */
 	PoleShape with(Box... more) {
-		return new PoleShape(Stream.of(boxes[Mount.FLOOR.ordinal()], more).flatMap(Stream::of).toArray(Box[]::new));
+		return new PoleShape(Stream.of(boxesOnFloor(), more).flatMap(Stream::of).toArray(Box[]::new));
 	}
 
 	public static double height(boolean anchor) {
@@ -115,7 +202,16 @@ public final class PoleShape {
 	}
 
 	int vertices() {
-		return boxes[0].length * FACES_PER_BOX * CellGeometry.VERTICES_PER_QUAD;
+		return vertices;
+	}
+
+	/** For a test: the boxes on a mount, and which faces of each are written. */
+	Box[] boxes(Mount mount) {
+		return boxes[mount.ordinal()].clone();
+	}
+
+	boolean isWritten(Mount mount, int box, int face) {
+		return (visibleFaces[mount.ordinal()][box] & 1 << face) != 0;
 	}
 
 	/**
@@ -126,12 +222,14 @@ public final class PoleShape {
 	 * @param light where the pole stands, as from a {@link LightSource}
 	 */
 	void write(ByteBuffer out, double x, double y, double z, Mount mount, int accent, int light) {
-		for (Box box : boxes[mount.ordinal()]) {
-			writeBox(out, x, y, z, box, box.color == ACCENT ? accent : box.color, light);
+		Box[] turned = boxes[mount.ordinal()];
+		int[] faces = visibleFaces[mount.ordinal()];
+		for (int i = 0; i < turned.length; i++) {
+			writeBox(out, x, y, z, turned[i], faces[i], turned[i].color == ACCENT ? accent : turned[i].color, light);
 		}
 	}
 
-	private static void writeBox(ByteBuffer out, double x, double y, double z, Box box, int color,
+	private static void writeBox(ByteBuffer out, double x, double y, double z, Box box, int faces, int color,
 			int light) {
 		float x0 = (float) (x + box.x0);
 		float x1 = (float) (x + box.x1);
@@ -141,33 +239,45 @@ public final class PoleShape {
 		float z1 = (float) (z + box.z1);
 
 		// Vanilla's fixed shading per face direction, so the flat colours still read as solid boxes.
-		vertex(out, x0, y1, z0, color, light);
-		vertex(out, x0, y1, z1, color, light);
-		vertex(out, x1, y1, z1, color, light);
-		vertex(out, x1, y1, z0, color, light);
-		int down = box.glowing ? color : shade(color, 0.5);
-		vertex(out, x0, y0, z1, down, light);
-		vertex(out, x0, y0, z0, down, light);
-		vertex(out, x1, y0, z0, down, light);
-		vertex(out, x1, y0, z1, down, light);
+		if ((faces & 1 << UP) != 0) {
+			vertex(out, x0, y1, z0, color, light);
+			vertex(out, x0, y1, z1, color, light);
+			vertex(out, x1, y1, z1, color, light);
+			vertex(out, x1, y1, z0, color, light);
+		}
+		if ((faces & 1 << DOWN) != 0) {
+			int down = box.glowing ? color : shade(color, 0.5);
+			vertex(out, x0, y0, z1, down, light);
+			vertex(out, x0, y0, z0, down, light);
+			vertex(out, x1, y0, z0, down, light);
+			vertex(out, x1, y0, z1, down, light);
+		}
 		int northSouth = box.glowing ? color : shade(color, 0.8);
-		vertex(out, x1, y1, z0, northSouth, light);
-		vertex(out, x1, y0, z0, northSouth, light);
-		vertex(out, x0, y0, z0, northSouth, light);
-		vertex(out, x0, y1, z0, northSouth, light);
-		vertex(out, x0, y1, z1, northSouth, light);
-		vertex(out, x0, y0, z1, northSouth, light);
-		vertex(out, x1, y0, z1, northSouth, light);
-		vertex(out, x1, y1, z1, northSouth, light);
+		if ((faces & 1 << NORTH) != 0) {
+			vertex(out, x1, y1, z0, northSouth, light);
+			vertex(out, x1, y0, z0, northSouth, light);
+			vertex(out, x0, y0, z0, northSouth, light);
+			vertex(out, x0, y1, z0, northSouth, light);
+		}
+		if ((faces & 1 << SOUTH) != 0) {
+			vertex(out, x0, y1, z1, northSouth, light);
+			vertex(out, x0, y0, z1, northSouth, light);
+			vertex(out, x1, y0, z1, northSouth, light);
+			vertex(out, x1, y1, z1, northSouth, light);
+		}
 		int eastWest = box.glowing ? color : shade(color, 0.6);
-		vertex(out, x0, y1, z0, eastWest, light);
-		vertex(out, x0, y0, z0, eastWest, light);
-		vertex(out, x0, y0, z1, eastWest, light);
-		vertex(out, x0, y1, z1, eastWest, light);
-		vertex(out, x1, y1, z1, eastWest, light);
-		vertex(out, x1, y0, z1, eastWest, light);
-		vertex(out, x1, y0, z0, eastWest, light);
-		vertex(out, x1, y1, z0, eastWest, light);
+		if ((faces & 1 << WEST) != 0) {
+			vertex(out, x0, y1, z0, eastWest, light);
+			vertex(out, x0, y0, z0, eastWest, light);
+			vertex(out, x0, y0, z1, eastWest, light);
+			vertex(out, x0, y1, z1, eastWest, light);
+		}
+		if ((faces & 1 << EAST) != 0) {
+			vertex(out, x1, y1, z1, eastWest, light);
+			vertex(out, x1, y0, z1, eastWest, light);
+			vertex(out, x1, y0, z0, eastWest, light);
+			vertex(out, x1, y1, z0, eastWest, light);
+		}
 	}
 
 	private static int shade(int color, double factor) {

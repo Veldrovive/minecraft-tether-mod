@@ -17,9 +17,9 @@ final class PerfRecording {
 			"client.PoleHint::extractRenderState", "client.PlayerConnection::tick", "client.PlayerConnection::check",
 			"client.PoleLighting::tick", "client.PoleLight::around", "client.SpoolHud::extractRenderState",
 			"client.PolePicker::pick", "render.TetherRenderer::prepare", "render.TetherRenderer::draw",
-			"render.TetherRenderer::updateLight", "render.TetherRenderer::moveCentre",
+			"render.TetherRenderer::updateLight", "render.TetherRenderer::moveCentre", "render.CellLight::signature",
 			"render.TetherRenderer::buildMeshes", "render.TetherRenderer::findVisibleMeshes", "render.CellGeometry::build",
-			"render.CellMesh::<init>", "render.CellMesh::close", "render.PlayerRibbon::write",
+			"render.CellMesh::<init>", "render.CellMesh::close", "render.PlayerRibbon::write", "render.PlayerRibbon::upload",
 			"render.PlayerRibbon::connect", "render.FrameUniforms::write", "world.BlockSight::clip",
 			"world.BlockSight::clear", "world.BlockSight::floorBelow", "core.TetherSet::snapshot", "io.TetherNbt::encode",
 			"io.TetherNbt::decode", "server.TetherServer::sendTethers", "server.TetherServer::changed",
@@ -43,6 +43,14 @@ final class PerfRecording {
 		recording = new Recording();
 		String filter = PACKAGE + String.join(";" + PACKAGE, TRACED);
 		recording.enable("jdk.MethodTrace").with("filter", filter).withThreshold(Duration.ZERO).withoutStackTrace();
+		recording.start();
+	}
+
+	/** Every request to mesh a section of the world again. */
+	void startTracingSections() {
+		recording = new Recording();
+		recording.enable("jdk.MethodTrace").with("filter", "net.minecraft.client.renderer.extract.LevelExtractor::setSectionDirty")
+				.withThreshold(Duration.ZERO).withStackTrace();
 		recording.start();
 	}
 

@@ -19,6 +19,7 @@ import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.client.LookedAtPole;
 import com.aidandevelops.tetherline.client.PlayerConnection;
 import com.aidandevelops.tetherline.client.PoleHint;
+import com.aidandevelops.tetherline.client.PoleLighting;
 import com.aidandevelops.tetherline.client.TetherWorld;
 import com.aidandevelops.tetherline.core.Marks;
 import com.aidandevelops.tetherline.core.Mount;
@@ -40,7 +41,7 @@ import com.aidandevelops.tetherline.world.BlockSight;
  * machine does matters little. Recordings go to {@code perf/} in the game folder, counts to the log. Then it quits.
  */
 final class PerfSelfTest extends ScriptedSelfTest {
-	private static final String ALL = "unused,ordinary,styles,heavy,server,keys,churn";
+	private static final String ALL = "unused,far,ordinary,torches,styles,heavy,server,keys,churn";
 	private static final int TICKS_FOR_CHUNKS = 900;
 	private static final int SETTLE_TICKS = 100;
 	private static final int SAMPLE_TICKS = 700;
@@ -60,6 +61,8 @@ final class PerfSelfTest extends ScriptedSelfTest {
 
 	private static final int SHUTTLE = 60;
 	private static final int SHUTTLE_TICKS = 560;
+	private static final int LIGHT_ROUNDS = 6;
+	private static final int LIGHT_SETTLE_TICKS = 300;
 
 	private static final int KEYS_TICKS = 3_600;
 	private static final int CHURN_TICKS = 6_000;
@@ -73,6 +76,7 @@ final class PerfSelfTest extends ScriptedSelfTest {
 	private final LookedAtPole lookedAt;
 	private final PoleHint hint;
 	private final PerfProbe probe;
+	private final PerfFrame frame;
 	private final PerfRecording recording = new PerfRecording();
 	private final Random random = new Random(42);
 	private Runnable everyTick = () -> { };
@@ -90,6 +94,7 @@ final class PerfSelfTest extends ScriptedSelfTest {
 		this.lookedAt = lookedAt;
 		this.hint = hint;
 		probe = new PerfProbe(renderer);
+		frame = new PerfFrame(renderer, hint, connection.spool());
 
 		script.run(() -> {
 			TestWorld.fixConditions(client);
@@ -106,7 +111,9 @@ final class PerfSelfTest extends ScriptedSelfTest {
 		for (String stage : System.getProperty("tetherline.perf", ALL).split(",")) {
 			switch (stage) {
 				case "unused" -> unused();
+				case "far" -> far();
 				case "ordinary" -> ordinary();
+				case "torches" -> torches();
 				case "styles" -> styles();
 				case "heavy" -> heavy();
 				case "server" -> server();
@@ -136,8 +143,48 @@ final class PerfSelfTest extends ScriptedSelfTest {
 		giveServer(() -> new TetherSet());
 		stand();
 		measure("s0-stand", false);
+		micro("s0-stand");
 		script.run(() -> move(new Vec3(WALK, 0, 0)));
 		measure("s0-walk", false);
+	}
+
+	/** Poles in the dimension, but none anywhere near. */
+	private void far() {
+		giveServer(() -> {
+			TetherSet set = new TetherSet();
+			for (int i = 0; i < 300; i++) {
+				set.place(PolePosition.onFloor((int) home.x + 1_000 + i * 10, (int) home.y * 16, (int) home.z), i == 0,
+						TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> true);
+			}
+			return set;
+		});
+		stand();
+		measure("s0-far", false);
+		micro("s0-far");
+	}
+
+	/** At night with torches about, where nothing changes: no mesh should be made again. */
+	private void torches() {
+		giveServer(this::trail);
+		stand();
+		script.run(() -> {
+			TestWorld.command(client, "time set midnight");
+			for (int i = 0; i < 6; i++) {
+				TestWorld.command(client, "setblock %d %d %d torch".formatted((int) home.x + 6 * i - 10, (int) home.y,
+						(int) home.z + 3));
+			}
+			use(TetherStyle.ROPE);
+		}).waitTicks(SAMPLE_TICKS);
+		measure("s1-torches", false);
+		micro("s1-torches");
+		long[] before = new long[1];
+		script.run(() -> {
+			before[0] = CellMeshes.made(renderer);
+		}).waitTicks(SAMPLE_TICKS).run(() -> {
+			log("s1-torches", "meshes that are other objects than " + SAMPLE_TICKS / 20 + " s before: "
+					+ CellMeshes.changed(renderer) + " of " + before[0]);
+			TestWorld.command(client, "time set noon");
+		});
 	}
 
 	private void ordinary() {
@@ -282,10 +329,23 @@ final class PerfSelfTest extends ScriptedSelfTest {
 		script.run(() -> everyTick = () -> { });
 	}
 
-	/** What the light of the poles costs the threads that mesh the world, which another mod has them do again for it. */
+	/**
+	 * What the light of the poles costs the threads that mesh the world, which another mod has them do again for it: among
+	 * the rows and along a single trail, by day and by night.
+	 */
 	private void lights() {
-		giveServer(this::trail);
-		stand();
+		for (boolean rows : new boolean[] {true, false}) {
+			giveServer(rows ? this::trail : this::singleTrail);
+			for (String time : new String[] {"noon", "midnight"}) {
+				script.run(() -> TestWorld.command(client, "time set " + time));
+				stand();
+				shuttle((rows ? "rows" : "trail") + " " + time);
+			}
+		}
+		script.run(() -> TestWorld.command(client, "time set noon"));
+	}
+
+	private void shuttle(String name) {
 		script.run(() -> {
 			long start = tick;
 			everyTick = () -> {
@@ -296,23 +356,38 @@ final class PerfSelfTest extends ScriptedSelfTest {
 			};
 		});
 		long[][] before = new long[1][];
-		for (int i = 0; i < 12; i++) {
+		for (int i = 0; i < LIGHT_ROUNDS; i++) {
 			boolean on = i % 2 == 0;
+			String round = "lights-" + name.replace(' ', '-') + "-" + i + (on ? "-on" : "-off");
 			script.run(() -> {
 				config.polesCastLight = on;
 				config.save();
-			}).waitTicks(SETTLE_TICKS).run(() -> before[0] = cpuNanos()).waitTicks(SHUTTLE_TICKS).run(() -> {
+			}).waitTicks(LIGHT_SETTLE_TICKS).run(() -> {
+				before[0] = cpuNanos();
+				recording.startTracingSections();
+			}).waitTicks(SHUTTLE_TICKS).run(() -> {
 				long[] now = cpuNanos();
+				recording.stop(file(round));
 				double seconds = SHUTTLE_TICKS / 20.0;
-				log("lights " + (on ? "on" : "off"), String.format(Locale.ROOT,
-						"chunk builders %.2f ms/s, render thread %.2f ms/s; %d lights", (now[0] - before[0][0]) / 1.0e6 / seconds,
+				log("lights " + name + (on ? " on" : " off"), String.format(Locale.ROOT,
+						"chunk builders %.1f ms/s, render thread %.1f ms/s; %d lights", (now[0] - before[0][0]) / 1.0e6 / seconds,
 						(now[1] - before[0][1]) / 1.0e6 / seconds, TetherlineClient.poleLighting().litPoles()));
 			});
 		}
 		script.run(() -> {
 			config.polesCastLight = true;
 			config.save();
+			everyTick = () -> { };
 		});
+	}
+
+	/** The first of the rows alone. */
+	private TetherSet singleTrail() {
+		TetherSet set = new TetherSet();
+		for (int i = 0; i < POLES_PER_ROW; i++) {
+			put(set, home.x + (i - POLES_PER_ROW / 2) * POLE_SPACING, rowZ(ROWS / 2) + (i % 3), i == 0);
+		}
+		return set;
 	}
 
 	/** Time on the processor of the threads that mesh the world, and of this one. */
@@ -376,7 +451,7 @@ final class PerfSelfTest extends ScriptedSelfTest {
 
 	/** Time and memory of the handlers, called many times in a row where the player is now. */
 	private void micro(String name) {
-		script.run(() -> {
+		script.run(() -> frame.measureNext(name, PerfSelfTest::log)).waitTicks(40).run(() -> {
 			repeat(name, "TetherWorld.tick", () -> world.tick(client));
 			repeat(name, "LookedAtPole.tick", () -> lookedAt.tick(client));
 			repeat(name, "PoleHint.tick", () -> hint.tick(client));
@@ -386,9 +461,11 @@ final class PerfSelfTest extends ScriptedSelfTest {
 					connection.tick(client);
 				}
 			});
+			PoleLighting.WorldLight worldLight = client.level::getMaxLocalRawBrightness;
 			repeat(name, "PoleLighting.tick x5", () -> {
 				for (int i = 0; i < 5; i++) {
-					TetherlineClient.poleLighting().tick(client.player.position(), world.tethers(), config);
+					TetherlineClient.poleLighting().tick(client.player.position(), world.tethers(),
+							world.hasPolesNear(client.player), config, worldLight);
 				}
 			});
 		});

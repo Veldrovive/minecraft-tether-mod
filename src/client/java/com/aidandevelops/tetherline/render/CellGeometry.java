@@ -25,12 +25,16 @@ public final class CellGeometry implements AutoCloseable {
 	final int ribbonVertices;
 	final int poleVertices;
 	final AABB bounds;
+	/** Of the light in it, as from {@link CellLight}. */
+	final long lightSignature;
 
-	private CellGeometry(ByteBuffer data, int ribbonVertices, int poleVertices, AABB bounds) {
+	private CellGeometry(ByteBuffer data, int ribbonVertices, int poleVertices, AABB bounds,
+			long lightSignature) {
 		this.data = data;
 		this.ribbonVertices = ribbonVertices;
 		this.poleVertices = poleVertices;
 		this.bounds = bounds;
+		this.lightSignature = lightSignature;
 	}
 
 	/**
@@ -72,6 +76,7 @@ public final class CellGeometry implements AutoCloseable {
 		private int ribbonVertices;
 		private int poleVertices;
 		private ByteBuffer data;
+		private long lightSignature;
 
 		// Relative to the origin.
 		private double minX = Double.POSITIVE_INFINITY;
@@ -84,7 +89,12 @@ public final class CellGeometry implements AutoCloseable {
 		Builder(TetherSet set, long cell, TetherlineConfig config, LightSource light) {
 			this.set = set;
 			style = config.style;
-			this.light = style.lit ? light : LightSource.NONE;
+			LightSource source = style.lit ? light : LightSource.NONE;
+			this.light = (x, y, z) -> {
+				int packed = source.at(x, y, z);
+				lightSignature = CellLight.next(lightSignature, packed);
+				return packed;
+			};
 			maxRibbonRadius = TetherlineConfig.RIBBON_WIDTH.max() * style.lineWidth / 2.0;
 			droopPercent = config.droopPercent;
 			bandColor = ARGB.srgbLerp(TetherLook.BAND_WHITENESS, config.tetherColor, 0xFFFFFF);
@@ -134,9 +144,7 @@ public final class CellGeometry implements AutoCloseable {
 			double toZ = to.headZ() - originZ;
 			RibbonShape.write(data, segments(lowerId, higherId), fromX, fromY, fromZ, set.distance(lowerId), set.hops(lowerId),
 					toX, toY, toZ, set.distance(higherId), set.hops(higherId), droopPercent,
-					// On the straight line, which is known to be clear: the droop may dip into a block, where it is dark.
-					t -> light.at(originX + fromX + (toX - fromX) * t, originY + fromY + (toY - fromY) * t,
-							originZ + fromZ + (toZ - fromZ) * t));
+					t -> CellLight.onLink(light, originX, originY, originZ, fromX, fromY, fromZ, toX, toY, toZ, t));
 			double sag = RibbonCurve.sag(set.length(lowerId, higherId), droopPercent);
 			includeEnd(fromX, fromY, fromZ, sag);
 			includeEnd(toX, toY, toZ, sag);
@@ -174,7 +182,7 @@ public final class CellGeometry implements AutoCloseable {
 
 		CellGeometry finish() {
 			AABB bounds = new AABB(minX, minY, minZ, maxX, maxY, maxZ).move(originX, originY, originZ);
-			return new CellGeometry(data.flip(), ribbonVertices, poleVertices, bounds);
+			return new CellGeometry(data.flip(), ribbonVertices, poleVertices, bounds, lightSignature);
 		}
 	}
 

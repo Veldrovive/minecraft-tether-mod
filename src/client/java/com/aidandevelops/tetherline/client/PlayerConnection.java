@@ -14,11 +14,15 @@ import com.aidandevelops.tetherline.world.BlockSight;
 
 /**
  * Keeps track of which pole the player is connected to, by asking what a pole placed now would link to: a few times a
- * second, and at once when a tether was placed, switched or removed or the settings changed. Tells the renderer and the
- * spool. Game thread only.
+ * second, only once a second when the player has kept still for one, and at once when a tether was placed, switched or
+ * removed or the settings changed. Does nothing where no pole is near. Tells the renderer and the spool. Game thread only.
  */
 public final class PlayerConnection {
 	private static final int TICKS_BETWEEN_CHECKS = 5;
+	/** While nothing has changed that the mod knows of. A wall built meanwhile is noticed that much later. */
+	private static final int TICKS_BETWEEN_CHECKS_AT_REST = 20;
+	/** How many checks in a row find nothing changed before they slow down: blocks may come after the player has. */
+	private static final int CHECKS_BEFORE_REST = 4;
 
 	private final TetherlineConfig config = TetherlineConfig.get();
 	private final TetherWorld world;
@@ -29,13 +33,27 @@ public final class PlayerConnection {
 	private @Nullable TetherSet checkedSet;
 	private long checkedVersion;
 	private @Nullable ConnectionProbe probe;
+	/** What else the last check went by. */
+	private double checkedLinkDistance;
+	private boolean checkedStale;
+	private double checkedX;
+	private double checkedY;
+	private double checkedZ;
+	private float checkedHeight;
+	private boolean settingsChanged;
+	private int checksUnchanged;
+	/** Whether the ribbon needs another look before it believes that a line is hidden, or in sight again. */
+	private boolean sightUndecided;
 	/** What the rule did not use of its sight tests in a check, which the ribbon may: a check never costs more than those. */
 	private int raysLeft;
 
 	public PlayerConnection(TetherWorld world, TetherRenderer renderer) {
 		this.world = world;
 		this.renderer = renderer;
-		config.onChange(() -> ticksSinceCheck = TICKS_BETWEEN_CHECKS);
+		config.onChange(() -> {
+			settingsChanged = true;
+			ticksSinceCheck = TICKS_BETWEEN_CHECKS;
+		});
 	}
 
 	public SpoolGauge spool() {
@@ -56,29 +74,60 @@ public final class PlayerConnection {
 			probe = null;
 			spool.reset();
 		}
+		LocalPlayer player = client.player;
+		if (tethers == null || player == null) {
+			return;
+		}
+		if (!world.hasPolesNear(player)) {
+			if (probe != ConnectionProbe.NONE) {
+				take(ConnectionProbe.NONE, player, tethers);
+			}
+			return;
+		}
 		ticksSinceCheck++;
-		if (tethers != null && client.player != null
-				&& (tethers.version() != checkedVersion || ticksSinceCheck >= TICKS_BETWEEN_CHECKS)) {
-			check(client.player, tethers);
+		boolean asChecked = tethers.version() == checkedVersion && isAsChecked(player, tethers);
+		if (tethers.version() != checkedVersion || ticksSinceCheck >= (asChecked && checksUnchanged >= CHECKS_BEFORE_REST
+				? TICKS_BETWEEN_CHECKS_AT_REST : TICKS_BETWEEN_CHECKS)) {
+			checksUnchanged = asChecked ? checksUnchanged + 1 : 0;
+			check(player, tethers);
 		}
 	}
 
+	/** Whether a check now could only differ from the last one by what has happened to the blocks around the player. */
+	private boolean isAsChecked(LocalPlayer player, TetherSet tethers) {
+		return !settingsChanged && !sightUndecided && world.linkDistance() == checkedLinkDistance
+				&& tethers.distancesStale() == checkedStale && player.getX() == checkedX && player.getY() == checkedY
+				&& player.getZ() == checkedZ && player.getBbHeight() == checkedHeight;
+	}
+
 	private void check(LocalPlayer player, TetherSet tethers) {
-		boolean lastPoleStands = probe != null && tethers.contains(probe.poleId());
 		BlockSight sight = new BlockSight(player.level());
 		TetherRules rules = world.rules();
 		raysLeft = rules.sightTests();
-		probe = tethers.probe(sight.polePosition(player), rules, (ax, ay, az, bx, by, bz) -> {
+		take(tethers.probe(sight.polePosition(player), rules, (ax, ay, az, bx, by, bz) -> {
 			raysLeft--;
 			return sight.clear(ax, ay, az, bx, by, bz);
-		});
-		checkedVersion = tethers.version();
-		ticksSinceCheck = 0;
+		}), player, tethers);
+		sightUndecided = probe.state() == ConnectionProbe.State.CONNECTED && config.ribbonToPlayer
+				&& renderer.connectPlayer(probe.poleId(), player, sight, raysLeft);
+	}
 
-		spool.update(probe, rules.linkDistance(), lastPoleStands, Util.getMillis());
-		if (probe.state() == ConnectionProbe.State.CONNECTED && config.ribbonToPlayer) {
-			renderer.connectPlayer(probe.poleId(), player, sight, raysLeft);
-		} else {
+	/** Goes by what a check found from now on. */
+	private void take(ConnectionProbe found, LocalPlayer player, TetherSet tethers) {
+		boolean lastPoleStands = probe != null && tethers.contains(probe.poleId());
+		probe = found;
+		ticksSinceCheck = 0;
+		settingsChanged = false;
+		checkedVersion = tethers.version();
+		checkedStale = tethers.distancesStale();
+		checkedLinkDistance = world.linkDistance();
+		checkedX = player.getX();
+		checkedY = player.getY();
+		checkedZ = player.getZ();
+		checkedHeight = player.getBbHeight();
+
+		spool.update(probe, checkedLinkDistance, lastPoleStands, Util.getMillis());
+		if (probe.state() != ConnectionProbe.State.CONNECTED || !config.ribbonToPlayer) {
 			renderer.disconnectPlayer();
 		}
 	}

@@ -159,7 +159,8 @@ The settings and the last color used for marking are kept in `config/tetherline.
 is closed. Values out of range are brought into range, and a file that cannot be read gives the defaults.
 
 Light from the poles is only for the eye: mobs spawn as if it were not there. Only the 64 poles nearest you within 48
-blocks give light.
+blocks give light, and only where the world itself is darker than they are: on open ground they go on at dusk and off
+at dawn, the nearest ones first on and last off, at most four a second.
 
 ## Where the tethers are kept
 
@@ -215,7 +216,7 @@ read a file that this one has written, and moves it aside as `.unreadable`.
 
 ## Status
 
-Everything above is built. It was checked by unit tests (`./gradlew test`, 285 tests), by scripted runs in the real
+Everything above is built. It was checked by unit tests (`./gradlew test`, 302 tests), by scripted runs in the real
 game on the Vulkan backend with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and with two
 players (see "Test in the game"). Not yet tried: physical key and mouse presses, the OpenGL backend with the current
 drawing, the styles in motion or under water, and a client and server whose versions do not understand each other.
@@ -308,6 +309,10 @@ needs a save without tethers and the default settings, and leaves others.
 by night for the light, and saves
 `screenshots/settings-*.png` along with `PASS` and `FAIL` lines. It too needs a save without tethers.
 It expects the default settings and leaves others, so delete `<game folder>/config/tetherline.json` before and after.
+
+`perf` measures what the mod costs, by the Java Flight Recorder: counts go to the log and recordings to `<game folder>/perf`.
+`-Dtetherline.perf=<stage>,...` picks from `unused`, `far`, `ordinary`, `torches`, `styles`, `heavy`, `server`, `keys`, `churn`, `lights` and `shaft`.
+`stills` takes the same 265 pictures of poles and of the spool on every copy of a save, to compare two builds pixel by pixel.
 
 The modes for a server need a throwaway one in offline mode, with the default rules. They log `Self-test: WAITING for
 someone to ...` when something has to be done from its console, such as making the player an operator, changing a rule

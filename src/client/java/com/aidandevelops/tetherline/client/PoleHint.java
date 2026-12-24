@@ -1,5 +1,7 @@
 package com.aidandevelops.tetherline.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -27,6 +29,13 @@ public final class PoleHint implements HudElement {
 	private @Nullable Component text;
 	/** The line below it. */
 	private @Nullable Component markText;
+	/** What the texts were put together for, while there is one: they are only made anew when any of it changes. */
+	private int hintedPole = TetherSet.NO_POLE;
+	private boolean hintedAnchor;
+	private InputConstants.@Nullable Key removeKey;
+	private InputConstants.@Nullable Key tetherKey;
+	private InputConstants.@Nullable Key anchorKey;
+	private InputConstants.@Nullable Key markKey;
 
 	public PoleHint(TetherWorld world, LookedAtPole lookedAt, TetherKeys keys) {
 		this.world = world;
@@ -52,13 +61,35 @@ public final class PoleHint implements HudElement {
 
 	/** Must run after the keys, so that what they change shows at once. */
 	public void tick(Minecraft client) {
-		int pole = lookedAt.id();
-		text = pole == TetherSet.NO_POLE || !config.showPoleHint ? null
-				: describe(world.tethers().isAnchor(pole),
-						config.clickRemovesPole ? TetherKeys.nameOf(client.options.keyAttack) : null, keys.tetherKeyName(),
-						keys.anchorKeyName());
-		Component markKey = keys.markKeyName();
-		markText = pole == TetherSet.NO_POLE || !config.showPoleHint || markKey == null ? null : text("mark", markKey);
+		int pole = config.showPoleHint ? lookedAt.id() : TetherSet.NO_POLE;
+		if (pole == TetherSet.NO_POLE) {
+			hintedPole = TetherSet.NO_POLE;
+			text = null;
+			markText = null;
+		} else if (hasChanged(client, pole)) {
+			text = describe(hintedAnchor, config.clickRemovesPole ? TetherKeys.nameOf(client.options.keyAttack) : null,
+					keys.tetherKeyName(), keys.anchorKeyName());
+			Component markKeyName = keys.markKeyName();
+			markText = markKeyName == null ? null : text("mark", markKeyName);
+		}
+	}
+
+	/** Whether the texts would be others than those there are, and takes in what they go by. */
+	private boolean hasChanged(Minecraft client, int pole) {
+		boolean anchor = world.tethers().isAnchor(pole);
+		InputConstants.Key remove = config.clickRemovesPole ? KeyMappingHelper.getBoundKeyOf(client.options.keyAttack) : null;
+		InputConstants.Key tether = keys.tetherKey();
+		InputConstants.Key switching = keys.anchorKey();
+		InputConstants.Key marking = keys.markKey();
+		boolean same = hintedPole != TetherSet.NO_POLE && anchor == hintedAnchor && remove == removeKey && tether == tetherKey
+				&& switching == anchorKey && marking == markKey;
+		hintedPole = pole;
+		hintedAnchor = anchor;
+		removeKey = remove;
+		tetherKey = tether;
+		anchorKey = switching;
+		markKey = marking;
+		return !same;
 	}
 
 	/**

@@ -3,7 +3,7 @@ package com.aidandevelops.tetherline.client;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Set;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -21,7 +21,7 @@ class PoleLightTest {
 		set.place(PolePosition.onFloor(x, 64 * 16, z), anchor, TetherRules.DEFAULT, TestSets.CLEAR);
 	}
 
-	private Set<PoleLight> around(double x, double z) {
+	private List<PoleLight> around(double x, double z) {
 		return PoleLight.around(set, x, 64, z, config);
 	}
 
@@ -31,8 +31,8 @@ class PoleLightTest {
 		place(10, 0, false);
 		config.poleBrightness = 5;
 		config.anchorBrightness = 14;
-		assertEquals(Set.of(new PoleLight(PolePosition.onFloor(0, 1024, 0), 14),
-				new PoleLight(PolePosition.onFloor(10, 1024, 0), 5)), around(0.5, 0.5));
+		assertEquals(List.of(new PoleLight(0, PolePosition.onFloor(0, 1024, 0), 14),
+				new PoleLight(1, PolePosition.onFloor(10, 1024, 0), 5)), around(0.5, 0.5));
 	}
 
 	@Test
@@ -41,7 +41,7 @@ class PoleLightTest {
 		place(48, 0, false);
 		place(49, 0, false);
 		assertEquals(2, around(0.5, 0.5).size());
-		assertEquals(Set.of(), around(1000, 0));
+		assertEquals(List.of(), around(1000, 0));
 	}
 
 	@Test
@@ -51,7 +51,7 @@ class PoleLightTest {
 				place(x * 2, z * 2, false);
 			}
 		}
-		Set<PoleLight> lights = around(0.5, 0.5);
+		List<PoleLight> lights = around(0.5, 0.5);
 		assertEquals(PoleLight.MAX_LIGHTS, lights.size());
 		// A circle of 64 poles, 2 blocks apart, has a radius of 9 blocks.
 		assertTrue(lights.stream().allMatch(light -> Math.hypot(light.position().blockX(),
@@ -62,6 +62,6 @@ class PoleLightTest {
 	void switchedOffNothingIsLit() {
 		place(0, 0, true);
 		config.polesCastLight = false;
-		assertEquals(Set.of(), around(0.5, 0.5));
+		assertEquals(List.of(), around(0.5, 0.5));
 	}
 }

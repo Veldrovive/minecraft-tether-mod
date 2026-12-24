@@ -39,22 +39,22 @@ final class AnchorButton extends AbstractButton {
 		place.push(graphics);
 		// First every part's edge and then the parts, so that no edge runs across another part.
 		int outline = ARGB.opaque(isHighlighted() ? HIGHLIGHTED_OUTLINE_COLOR : TetherLook.SPOOL_OUTLINE_COLOR);
-		drawParts(graphics, 1, outline, outline, outline);
+		drawParts(graphics::fill, 1, outline, outline, outline);
 		int gold = ARGB.opaque(TetherlineConfig.get().anchorColor);
-		drawParts(graphics, 0, gold, ARGB.scaleRGB(gold, 0.7F), ARGB.opaque(TetherLook.POST_COLOR));
+		drawParts(graphics::fill, 0, gold, ARGB.scaleRGB(gold, 0.7F), ARGB.opaque(TetherLook.POST_COLOR));
 		graphics.pose().popMatrix();
 	}
 
 	/** The pole of the world, as far as 12 by 14 squares allow. {@code grow} is added on all sides. */
-	private void drawParts(GuiGraphicsExtractor graphics, int grow, int gold, int shadedGold, int post) {
+	private void drawParts(SpoolPlace.Canvas canvas, int grow, int gold, int shadedGold, int post) {
 		// The mast and its tip, the head with its band and its wider foot, and the post.
-		place.fill(graphics, 5 - grow, 1 - grow, 7 + grow, 3 + grow, gold);
-		place.fill(graphics, 5 - grow, 3 - grow, 7 + grow, 4 + grow, post);
-		place.fill(graphics, 3 - grow, 4 - grow, 9 + grow, 5 + grow, post);
-		place.fill(graphics, 3 - grow, 5 - grow, 9 + grow, 7 + grow, gold);
-		place.fill(graphics, 3 - grow, 7 - grow, 9 + grow, 8 + grow, shadedGold);
-		place.fill(graphics, 2 - grow, 8 - grow, 10 + grow, 9 + grow, post);
-		place.fill(graphics, 5 - grow, 9 - grow, 7 + grow, 13 + grow, post);
+		place.fill(canvas, 5 - grow, 1 - grow, 7 + grow, 3 + grow, gold);
+		place.fill(canvas, 5 - grow, 3 - grow, 7 + grow, 4 + grow, post);
+		place.fill(canvas, 3 - grow, 4 - grow, 9 + grow, 5 + grow, post);
+		place.fill(canvas, 3 - grow, 5 - grow, 9 + grow, 7 + grow, gold);
+		place.fill(canvas, 3 - grow, 7 - grow, 9 + grow, 8 + grow, shadedGold);
+		place.fill(canvas, 2 - grow, 8 - grow, 10 + grow, 9 + grow, post);
+		place.fill(canvas, 5 - grow, 9 - grow, 7 + grow, 13 + grow, post);
 	}
 
 	@Override
