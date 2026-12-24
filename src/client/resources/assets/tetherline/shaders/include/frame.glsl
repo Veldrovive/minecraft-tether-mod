@@ -6,9 +6,9 @@ layout(std140) uniform TetherFrame {
     mat4 ViewMat;
     vec3 RibbonColor;
     float RibbonRadius;
+    // Of the animation in force: a line either dims or wiggles, and the strength of the other is 0.
     float WavePhase;
     float WaveSpacing;
-    // Of these two, one is 0: a line either dims or wiggles.
     float WaveDepth;
     float WiggleHeight;
 };

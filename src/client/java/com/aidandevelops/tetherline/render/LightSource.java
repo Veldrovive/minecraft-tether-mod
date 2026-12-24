@@ -37,4 +37,9 @@ public interface LightSource {
 	static void write(ByteBuffer out, int light) {
 		out.putShort((short) LightCoordsUtil.smoothBlock(light)).putShort((short) LightCoordsUtil.smoothSky(light));
 	}
+
+	/** The same in 2 bytes, which is how the game's terrain has it. */
+	static void writeBytes(ByteBuffer out, int light) {
+		out.put((byte) LightCoordsUtil.smoothBlock(light)).put((byte) LightCoordsUtil.smoothSky(light));
+	}
 }

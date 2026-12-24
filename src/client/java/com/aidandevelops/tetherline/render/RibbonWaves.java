@@ -3,7 +3,7 @@ package com.aidandevelops.tetherline.render;
 import com.aidandevelops.tetherline.core.TetherSet;
 
 /**
- * What the CPU works out for the waves, bands of dimming or bumps: their clock, and the path distance at each point of a
+ * What the CPU works out for the waves, of dimming or of the wiggle: their clock, and the path distance at each point of a
  * ribbon. Where a wave is on the ribbon is worked out from the two in {@code waves.glsl}.
  */
 public final class RibbonWaves {
@@ -43,12 +43,36 @@ public final class RibbonWaves {
 	}
 
 	/**
+	 * Whether the path distance grows or shrinks on the way along a link.
+	 *
+	 * @return 1, -1, or 0 where it does neither: where it turns, which can be at an end, or if no anchor can be reached
+	 */
+	public static int pathDirection(double fromDistance, double toDistance, double length, double along) {
+		return Double.compare(toDistance + length - along, fromDistance + along);
+	}
+
+	/**
 	 * How much of the wiggle there is at a point of a link: none at the poles, which hold the line, all of it from
-	 * {@link TetherLook#WIGGLE_FADE} on.
+	 * {@link TetherLook#WIGGLE_FADE} on, with no bend where it gets there.
 	 *
 	 * @param along blocks from the first end
 	 */
 	public static double freedom(double length, double along) {
-		return Math.min(1.0, Math.min(along, length - along) / TetherLook.WIGGLE_FADE);
+		return Math.sin(fadeAngle(length, along));
+	}
+
+	/** Derivative of {@link #freedom} with respect to {@code along}. */
+	public static double freedomSlope(double length, double along) {
+		double slope = Math.cos(fadeAngle(length, along)) * Math.PI / 2.0 / fadeLength(length);
+		return along <= length / 2.0 ? slope : -slope;
+	}
+
+	/** From 0 at a pole to a right angle where the line is free. */
+	private static double fadeAngle(double length, double along) {
+		return Math.min(1.0, Math.min(along, length - along) / fadeLength(length)) * Math.PI / 2.0;
+	}
+
+	private static double fadeLength(double length) {
+		return Math.min(TetherLook.WIGGLE_FADE, length / 2.0);
 	}
 }

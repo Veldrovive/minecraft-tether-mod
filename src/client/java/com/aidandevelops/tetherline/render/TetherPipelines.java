@@ -36,7 +36,8 @@ final class TetherPipelines {
 			.addAttribute("Position", GpuFormat.RGB32_FLOAT)
 			.addAttribute("TangentSide", GpuFormat.RGBA8_SNORM)
 			.addAttribute("PathDistance", GpuFormat.R32_FLOAT)
-			.addAttribute("Light", GpuFormat.RG16_SINT)
+			.addAttribute("Light", GpuFormat.RG8_UNORM)
+			.addAttribute("Wiggle", GpuFormat.RG8_SNORM)
 			.addAttribute("Along", GpuFormat.R32_FLOAT)
 			.build();
 	private static final VertexFormat POLE_VERTEX = VertexFormat.builder(0)

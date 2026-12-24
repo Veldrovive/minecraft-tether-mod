@@ -6,7 +6,7 @@ public enum WaveAnimation {
 	AUTO,
 	/** Darker bands run along a line that keeps still. */
 	DIMMING,
-	/** Bumps run along a line that keeps its brightness, as on a rope that someone flicked. */
+	/** A line that keeps its brightness sways up and down, in long waves that run along it. */
 	WIGGLE;
 
 	/** @return what this choice comes to with a style: never {@link #AUTO} */

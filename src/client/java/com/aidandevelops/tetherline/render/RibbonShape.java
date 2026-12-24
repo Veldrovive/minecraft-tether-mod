@@ -6,13 +6,16 @@ import java.util.function.DoubleToIntFunction;
 /** How a ribbon is written as quads, which {@code ribbon.vsh} turns to face the camera. */
 final class RibbonShape {
 	/**
-	 * Position (3 floats), tangent (3 bytes), side and freedom to wiggle (1 byte, see {@link #sideAndFreedom}), path distance (1 float), light (2 shorts),
-	 * along (1 float).
+	 * Position (3 floats), tangent (3 bytes), side and freedom to wiggle (1 byte, see {@link #sideAndFreedom}), path
+	 * distance (1 float), light (2 bytes), slope of the freedom (1 byte), direction of the path distance (1 byte), along
+	 * (1 float).
 	 */
 	static final int VERTEX_BYTES = 28;
 	static final int MAX_VERTICES = TetherLook.MAX_SEGMENTS * CellGeometry.VERTICES_PER_QUAD;
 
 	private static final float SIGNED_BYTE_MAX = 127.0F;
+	/** Of the freedom, in the middle of the shortest link; {@code ribbon.vsh} has the same. */
+	private static final double MAX_FREEDOM_SLOPE = Math.PI;
 
 	private RibbonShape() {
 	}
@@ -46,6 +49,7 @@ final class RibbonShape {
 			int joint = corner / CellGeometry.VERTICES_PER_QUAD + (cornerOfQuad >= 2 ? 1 : 0);
 			int side = cornerOfQuad == 1 || cornerOfQuad == 2 ? 1 : -1;
 			double t = (double) joint / segments;
+			double along = length * t;
 			double slope = dy + RibbonCurve.slope(sag, t);
 			double tangentLength = Math.sqrt(dx * dx + slope * slope + dz * dz);
 
@@ -55,15 +59,19 @@ final class RibbonShape {
 			out.put(signedByte(dx / tangentLength));
 			out.put(signedByte(slope / tangentLength));
 			out.put(signedByte(dz / tangentLength));
-			out.put(sideAndFreedom(side, RibbonWaves.freedom(length, length * t)));
-			out.putFloat((float) RibbonWaves.pathDistance(fromDistance, toDistance, length, length * t));
+			out.put(sideAndFreedom(side, RibbonWaves.freedom(length, along)));
+			out.putFloat((float) RibbonWaves.pathDistance(fromDistance, toDistance, length, along));
 			if (joint != lightedJoint) {
 				lightedJoint = joint;
 				lightAtJoint = light.applyAsInt(t);
 			}
-			LightSource.write(out, lightAtJoint);
+			LightSource.writeBytes(out, lightAtJoint);
+			// Per block of the drooping line, as its tangent is.
+			double alongPerBlock = length / tangentLength;
+			out.put(signedByte(RibbonWaves.freedomSlope(length, along) * alongPerBlock / MAX_FREEDOM_SLOPE));
+			out.put(signedByte(RibbonWaves.pathDirection(fromDistance, toDistance, length, along) * alongPerBlock));
 			// Unlike the path distance this only ever grows, so the pattern of a rope or a chain can go by it.
-			out.putFloat((float) (length * t));
+			out.putFloat((float) along);
 		}
 	}
 
@@ -73,6 +81,6 @@ final class RibbonShape {
 	}
 
 	private static byte signedByte(double unit) {
-		return (byte) Math.round(unit * SIGNED_BYTE_MAX);
+		return (byte) Math.round(Math.clamp(unit, -1.0, 1.0) * SIGNED_BYTE_MAX);
 	}
 }

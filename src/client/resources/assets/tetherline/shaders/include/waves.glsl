@@ -26,21 +26,4 @@ float wave_brightness(float pathDistance) {
     return 1.0 - WaveDepth * dimming;
 }
 
-const float TAU = 6.2831853;
-// In blocks. Behind it the line is at rest until the next bump, unless the waves are closer together than this.
-const float BUMP_LENGTH = 6.0;
-// Makes the top of the bump 1.
-const float BUMP_SCALE = 7.0;
-
-// How far the bumps that run toward the nearest anchor lift a line, in blocks: up at the front, then not quite half as
-// far down, and smoothly out of and back to rest.
-float wave_lift(float pathDistance) {
-    if (pathDistance < 0.0) {
-        return 0.0;
-    }
-    float place = min(wave_cycle(pathDistance) * WaveSpacing / min(BUMP_LENGTH, WaveSpacing), 1.0);
-    float rest = 1.0 - place;
-    return WiggleHeight * BUMP_SCALE * sin(TAU * place) * place * rest * rest;
-}
-
 #endif

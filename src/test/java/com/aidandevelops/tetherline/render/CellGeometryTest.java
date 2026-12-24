@@ -122,11 +122,16 @@ class CellGeometryTest {
 		place(12, 0, false);
 		try (CellGeometry geometry = build(TetherCell.containing(0, 64 * 16, 0))) {
 			int left = 0;
+			boolean anchorFirst = geometry.data.getFloat(ribbonVertex(0) + 16) == 0;
 			for (int vertex = 0; vertex < geometry.ribbonVertices; vertex++) {
 				int start = ribbonVertex(vertex);
 				float along = geometry.data.getFloat(start + 24);
 				int sideAndFreedom = geometry.data.get(start + 15);
 				assertEquals(Math.round(1 + 126 * RibbonWaves.freedom(12, along)), Math.abs(sideAndFreedom));
+				// The droop makes the line a little longer than the way along it, so the direction is a little less than 1.
+				if (along > 0 && along < 12) {
+					assertEquals(anchorFirst ? 127 : -127, geometry.data.get(start + 23), 5);
+				}
 				left += sideAndFreedom < 0 ? 1 : 0;
 			}
 			assertEquals(geometry.ribbonVertices / 2, left);
@@ -141,14 +146,14 @@ class CellGeometryTest {
 		place(45, 0, false);
 		long cell = TetherCell.containing(33, 64 * 16, 0);
 		try (CellGeometry geometry = build(cell)) {
-			assertEquals(0, geometry.data.getInt(ribbonVertex(0) + 20));
+			assertEquals(0, geometry.data.getShort(ribbonVertex(0) + 20));
 			assertEquals(0, geometry.data.getInt(ribbonVertex(geometry.ribbonVertices) + 16));
 		}
 		config.style = TetherStyle.ROPE;
 		try (CellGeometry geometry = build(cell)) {
-			assertEquals(33, geometry.data.getShort(ribbonVertex(0) + 20));
-			assertEquals(240, geometry.data.getShort(ribbonVertex(0) + 22));
-			assertEquals(45, geometry.data.getShort(ribbonVertex(geometry.ribbonVertices - 1) + 20));
+			assertEquals(33, geometry.data.get(ribbonVertex(0) + 20));
+			assertEquals((byte) 240, geometry.data.get(ribbonVertex(0) + 21));
+			assertEquals(45, geometry.data.get(ribbonVertex(geometry.ribbonVertices - 1) + 20));
 			int pole = geometry.data.getShort(ribbonVertex(geometry.ribbonVertices) + 16);
 			assertTrue(pole == 33 || pole == 45);
 		}

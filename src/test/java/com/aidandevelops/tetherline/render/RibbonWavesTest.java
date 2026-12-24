@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 
 class RibbonWavesTest {
@@ -46,19 +45,36 @@ class RibbonWavesTest {
 	}
 
 	@Test
-	void theWiggleFadesOutTowardBothPoles() {
-		assertEquals(0, RibbonWaves.freedom(12, 0));
-		assertEquals(0.5, RibbonWaves.freedom(12, TetherLook.WIGGLE_FADE / 2));
-		assertEquals(1, RibbonWaves.freedom(12, TetherLook.WIGGLE_FADE));
-		assertEquals(1, RibbonWaves.freedom(12, 6));
-		assertEquals(0.5, RibbonWaves.freedom(12, 12 - TetherLook.WIGGLE_FADE / 2));
-		assertEquals(0, RibbonWaves.freedom(12, 12));
+	void theDirectionTurnsWhereTheDistancePeaks() {
+		assertEquals(1, RibbonWaves.pathDirection(10, 14, 12, 7));
+		assertEquals(0, RibbonWaves.pathDirection(10, 14, 12, 8));
+		assertEquals(-1, RibbonWaves.pathDirection(10, 14, 12, 9));
+		assertEquals(1, RibbonWaves.pathDirection(5, UNREACHABLE, 12, 4));
+		assertEquals(-1, RibbonWaves.pathDirection(UNREACHABLE, 5, 12, 4));
+		assertEquals(0, RibbonWaves.pathDirection(UNREACHABLE, UNREACHABLE, 12, 4));
 	}
 
 	@Test
-	void theShortestLinkCanStillMoveInTheMiddle() {
-		double length = TetherRules.DEFAULT.minSpacing();
-		assertTrue(RibbonWaves.freedom(length, length / 2) >= 0.5);
+	void theLineIsHeldAtBothPolesAndFreeBetweenThem() {
+		for (double length : new double[] {1, 3, 8, 16, 48}) {
+			assertEquals(0, RibbonWaves.freedom(length, 0));
+			assertEquals(1, RibbonWaves.freedom(length, length / 2), 1e-9);
+			assertEquals(0, RibbonWaves.freedom(length, length));
+		}
+		assertEquals(1, RibbonWaves.freedom(16, TetherLook.WIGGLE_FADE), 1e-9);
+	}
+
+	@Test
+	void slopeIsTheDerivativeOfTheFreedom() {
+		double step = 1e-6;
+		for (double length : new double[] {1, 3, 8, 16}) {
+			for (double t = 0.05; t < 1; t += 0.1) {
+				double along = length * t;
+				double measured = (RibbonWaves.freedom(length, along + step) - RibbonWaves.freedom(length, along - step))
+						/ (2 * step);
+				assertEquals(measured, RibbonWaves.freedomSlope(length, along), 1e-4);
+			}
+		}
 	}
 
 	@Test

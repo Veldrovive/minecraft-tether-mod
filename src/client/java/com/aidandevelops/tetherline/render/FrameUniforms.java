@@ -30,20 +30,21 @@ final class FrameUniforms implements AutoCloseable {
 	/** Must run outside a render pass. */
 	void write(Matrix4fc view) {
 		long now = Util.getNanos();
-		wavePhase = RibbonWaves.advance(wavePhase, now - lastWriteNanos, config.waveSpeed, config.waveSpacing);
+		boolean wiggles = config.waveAnimation.inForce(config.style) == WaveAnimation.WIGGLE;
+		double speed = config.waveSpeed * (wiggles ? TetherLook.WIGGLE_SPEED : 1.0);
+		double spacing = config.waveSpacing * (wiggles ? TetherLook.WIGGLE_LENGTH : 1.0);
+		wavePhase = RibbonWaves.advance(wavePhase, now - lastWriteNanos, speed, spacing);
 		lastWriteNanos = now;
 		int color = config.tetherColor;
-		// The shaders do both animations; the one that is not in force has no strength.
-		WaveAnimation animation = config.waves ? config.waveAnimation.inForce(config.style) : null;
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			RenderSystem.getDevice().createCommandEncoder().writeToBuffer(slice, Std140Builder.onStack(stack, BYTES)
 					.putMat4f(view)
 					.putVec3((color >> 16 & 0xFF) / 255.0F, (color >> 8 & 0xFF) / 255.0F, (color & 0xFF) / 255.0F)
 					.putFloat(config.ribbonWidth * config.style.lineWidth / 2.0F)
 					.putFloat((float) wavePhase)
-					.putFloat(config.waveSpacing)
-					.putFloat(animation == WaveAnimation.DIMMING ? config.waveDepthPercent / 100.0F : 0.0F)
-					.putFloat(animation == WaveAnimation.WIGGLE ? config.wiggleHeightCm / 100.0F : 0.0F)
+					.putFloat((float) spacing)
+					.putFloat(config.waves && !wiggles ? config.waveDepthPercent / 100.0F : 0.0F)
+					.putFloat(config.waves && wiggles ? config.wiggleHeightCm / 100.0F : 0.0F)
 					.get());
 		}
 	}
