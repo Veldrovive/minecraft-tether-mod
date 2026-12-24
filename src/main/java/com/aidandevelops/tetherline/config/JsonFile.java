@@ -5,7 +5,6 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -13,6 +12,7 @@ import com.google.gson.JsonParseException;
 import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.Tetherline;
+import com.aidandevelops.tetherline.io.ReplacedFile;
 
 /** Settings files, meant to be edited by hand as well. Problems with one are logged and never stop the game. */
 public final class JsonFile {
@@ -35,13 +35,12 @@ public final class JsonFile {
 	}
 
 	public static void write(Path file, Object content) {
-		Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
 		try {
-			Files.createDirectories(file.getParent());
-			try (Writer writer = Files.newBufferedWriter(temporary)) {
-				GSON.toJson(content, writer);
-			}
-			Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+			ReplacedFile.write(file, null, temporary -> {
+				try (Writer writer = Files.newBufferedWriter(temporary)) {
+					GSON.toJson(content, writer);
+				}
+			});
 		} catch (IOException e) {
 			Tetherline.LOGGER.warn("Could not write {}", file, e);
 		}
