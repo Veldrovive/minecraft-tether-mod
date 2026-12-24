@@ -173,8 +173,9 @@ final class LineAttachment {
 	 * end of the ribbon are in sight from there.
 	 *
 	 * @param rays the most sight tests to make; the nearest lines come first, and at most one is made for each
+	 * @return whether a line may change from hidden to in sight or back at the next check, though nothing else changes
 	 */
-	void connect(TetherSet set, int poleId, double playerX, double playerY, double playerZ, SightTest sight, int rays) {
+	boolean connect(TetherSet set, int poleId, double playerX, double playerY, double playerZ, SightTest sight, int rays) {
 		pole = poleId;
 		PolePosition position = set.position(poleId);
 		poleX = position.headX();
@@ -197,6 +198,7 @@ final class LineAttachment {
 		});
 		lines.sort(Comparator.comparingDouble(candidate -> candidate.distance));
 		int left = rays;
+		boolean undecided = false;
 		for (Line candidate : lines) {
 			if (candidate.isPointAt(poleId)) {
 				// The head of the connected pole is in sight, or there would be no connection.
@@ -205,10 +207,12 @@ final class LineAttachment {
 			if (left > 0) {
 				left--;
 				candidate.noteSight(sight.clear(playerX, playerY, playerZ, candidate.x(), candidate.straightY(), candidate.z()));
+				undecided |= candidate.contraryChecks > 0;
 			} else if (!candidate.sightTested) {
 				candidate.hidden = true;
 			}
 		}
+		return undecided;
 	}
 
 	void disconnect() {

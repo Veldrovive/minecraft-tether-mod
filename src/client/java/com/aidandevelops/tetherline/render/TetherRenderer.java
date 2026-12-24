@@ -190,12 +190,13 @@ public final class TetherRenderer {
 	 * stays with this pole until told otherwise. Meant to be called a few times a second, even if the pole is the same.
 	 *
 	 * @param sight tells whether a point of a line is in sight; asked now, at most {@code rays} times
+	 * @return whether it takes another call before the ribbon believes that a line is hidden, or in sight again
 	 */
-	public void connectPlayer(int poleId, LocalPlayer player, SightTest sight, int rays) {
+	public boolean connectPlayer(int poleId, LocalPlayer player, SightTest sight, int rays) {
 		if (playerRibbon == null) {
 			playerRibbon = new PlayerRibbon(guard);
 		}
-		playerRibbon.connect(tethers, poleId, player, sight, rays, lightSource());
+		return playerRibbon.connect(tethers, poleId, player, sight, rays, lightSource());
 	}
 
 	public void disconnectPlayer() {
