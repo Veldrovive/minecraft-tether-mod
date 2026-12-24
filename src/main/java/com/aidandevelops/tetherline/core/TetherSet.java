@@ -108,6 +108,14 @@ public final class TetherSet {
 		distancesStale = poleCount > 0;
 	}
 
+	/**
+	 * A new set without poles, to take the place of this one. It goes on with the ids of this one, so that whoever still
+	 * holds the id of a pole that is gone never means another with it.
+	 */
+	public TetherSet emptied() {
+		return new TetherSet(TetherSnapshot.empty(nextId));
+	}
+
 	/** Fills the slots from a snapshot, all but the distances. */
 	private void load(TetherSnapshot snapshot) {
 		poleCount = snapshot.poleCount();

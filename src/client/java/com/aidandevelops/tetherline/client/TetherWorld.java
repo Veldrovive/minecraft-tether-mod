@@ -120,7 +120,7 @@ public final class TetherWorld {
 	/** Takes away all tethers of this dimension at once, if they are this client's own. */
 	public void clear() {
 		if (current != null && current.file != null && current.tethers != null) {
-			use(current, new TetherSet());
+			use(current, current.tethers.emptied());
 			current.savedVersion = NEVER;
 			current.ticksUntilSave = SAVE_DELAY_TICKS;
 		}

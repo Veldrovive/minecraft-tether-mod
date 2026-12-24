@@ -127,6 +127,22 @@ class PlacingTest {
 	}
 
 	@Test
+	void anEmptiedSetGoesOnWithTheIds() {
+		int last = 0;
+		for (int x = 0; x < 5; x++) {
+			last = pole(set, x * 3, 0);
+		}
+		set.remove(last);
+		TetherSet emptied = set.emptied();
+		assertEquals(0, emptied.poleCount());
+		assertEquals(0, emptied.linkCount());
+		assertFalse(emptied.distancesStale());
+		assertEquals(last + 1, new TetherSet(emptied.snapshot()).nextId());
+		assertEquals(last + 1, pole(emptied, 0, 0));
+		assertEquals(4, set.poleCount());
+	}
+
+	@Test
 	void switchingToAnchorAndBackKeepsTheLinks() {
 		int a = pole(set, 0, 0);
 		int b = pole(set, 10, 0);

@@ -68,6 +68,16 @@ public class TetherNbtTest {
 		}
 	}
 
+	/** After all poles were cleared. */
+	@Test
+	void theNextIdSurvivesWithoutPoles() throws IOException {
+		CompoundTag tag = TetherNbt.encode(new TetherSet(sample(50)).emptied().snapshot());
+		assertEquals(0, TetherNbt.decode(tag).poleCount());
+		assertEquals(50, TetherNbt.decode(tag).nextId());
+		tag.remove("nextId");
+		assertEquals(0, TetherNbt.decode(tag).nextId());
+	}
+
 	@Test
 	void ownersSurvive() throws IOException {
 		TetherSet set = new TetherSet();

@@ -254,7 +254,7 @@ public final class TetherServer {
 		TetherData data = TetherData.of(level);
 		int count = data.tethers().poleCount();
 		if (count > 0) {
-			data.replace(new TetherSet());
+			data.replace(data.tethers().emptied());
 			sendTethersToAll(level);
 		}
 		return count;

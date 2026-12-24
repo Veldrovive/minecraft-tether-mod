@@ -15,9 +15,7 @@ import it.unimi.dsi.fastutil.ints.IntArrays;
 public final class TetherSnapshot {
 	/** Instead of the index of an owner, for a pole that has none. */
 	public static final int NO_OWNER = -1;
-	public static final TetherSnapshot EMPTY = new TetherSnapshot(0, 0, IntArrays.EMPTY_ARRAY, IntArrays.EMPTY_ARRAY,
-			IntArrays.EMPTY_ARRAY, IntArrays.EMPTY_ARRAY, ByteArrays.EMPTY_ARRAY, BooleanArrays.EMPTY_ARRAY,
-			ByteArrays.EMPTY_ARRAY, IntArrays.EMPTY_ARRAY, List.of(), new int[1], IntArrays.EMPTY_ARRAY);
+	public static final TetherSnapshot EMPTY = empty(0);
 
 	/** The {@link TetherSet#version()} this was taken at. */
 	final long version;
@@ -55,6 +53,13 @@ public final class TetherSnapshot {
 		this.owners = owners;
 		this.linkStart = linkStart;
 		this.lowerPoles = lowerPoles;
+	}
+
+	/** No poles, and the id that the first one will get. */
+	static TetherSnapshot empty(int nextId) {
+		return new TetherSnapshot(0, nextId, IntArrays.EMPTY_ARRAY, IntArrays.EMPTY_ARRAY, IntArrays.EMPTY_ARRAY,
+				IntArrays.EMPTY_ARRAY, ByteArrays.EMPTY_ARRAY, BooleanArrays.EMPTY_ARRAY, ByteArrays.EMPTY_ARRAY,
+				IntArrays.EMPTY_ARRAY, List.of(), new int[1], IntArrays.EMPTY_ARRAY);
 	}
 
 	/**
