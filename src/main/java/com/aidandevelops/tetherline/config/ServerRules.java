@@ -54,6 +54,15 @@ public record ServerRules(int linkDistance, boolean polesCastLight, int tethersP
 				Objects.requireNonNullElse(content.whoMayRemove, RemovePermission.ANYONE));
 	}
 
+	/**
+	 * As a server told them. One with other limits than this version is believed as far as the rules can be gone by, and
+	 * no number makes this fail.
+	 */
+	public static ServerRules told(int linkDistance, boolean polesCastLight, int tethersPerPlayer, RemovePermission whoMayRemove) {
+		return new ServerRules(Math.clamp(linkDistance, 1, (int) TetherRules.MAX_LINK_DISTANCE), polesCastLight,
+				TETHERS_PER_PLAYER.clamp(tethersPerPlayer), whoMayRemove);
+	}
+
 	/** What they mean for placing and connecting. */
 	public TetherRules placing() {
 		return TetherRules.of(linkDistance);

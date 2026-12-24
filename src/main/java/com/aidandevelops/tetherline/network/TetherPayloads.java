@@ -114,7 +114,7 @@ public final class TetherPayloads {
 				in.skipBytes(in.readableBytes());
 				return new Hello(version, null);
 			}
-			return new Hello(version, new ServerRules(in.readVarInt(), in.readBoolean(), in.readVarInt(),
+			return new Hello(version, ServerRules.told(in.readVarInt(), in.readBoolean(), in.readVarInt(),
 					in.readEnum(ServerRules.RemovePermission.class)));
 		}
 

@@ -168,6 +168,19 @@ class TetherPayloadsTest {
 	}
 
 	@Test
+	void rulesOutOfRangeAreBroughtIntoIt() {
+		int[][] toldAndTaken = {{0, 1}, {-1, 1}, {Integer.MIN_VALUE, 1}, {1, 1}, {64, 64}, {128, 128}, {129, 128},
+				{Integer.MAX_VALUE, 128}, {Float.floatToRawIntBits(Float.NaN), 128}};
+		for (int[] distance : toldAndTaken) {
+			ServerRules taken = sent(new Hello(TetherPayloads.VERSION, new ServerRules(distance[0], true, distance[0],
+					RemovePermission.ANYONE)), Hello::write, Hello::read).rules();
+			assertEquals(distance[1], taken.linkDistance());
+			assertEquals(distance[1], taken.placing().linkDistance());
+			assertEquals(Math.clamp(distance[0], 0, 1_000_000), taken.tethersPerPlayer());
+		}
+	}
+
+	@Test
 	void setsArriveAsTheyWere() throws IOException {
 		WholeSet set = new WholeSet(TetherNbtTest.sample(5000));
 		TetherNbtTest.assertSame(set.tethers(), sent(set, WholeSet::write, WholeSet::read).tethers());
