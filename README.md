@@ -47,7 +47,8 @@ you are connected to a pole when you place one, the new pole links to it. A pole
 
 **Anchors and waves.** Every line carries slow waves that run toward the nearest anchor, measured along the lines, so
 following them leads back. A glowing line shows them as bands of dimming, a rope or a chain by swaying gently up and
-down; the setting "Wave animation" gives any style either of the two. Lines that reach no anchor are steady.
+down, in waves that run through the poles from one line into the next; the setting "Wave animation" gives any style
+either of the two. Lines that reach no anchor are steady.
 
 **The spool.** While a pole is in reach, a small spool in the bottom right corner shows how much line is left before
 you lose the connection to the nearest pole, and a line is drawn from that pole to you.
@@ -104,7 +105,7 @@ and so is "Poles cast light" where the server does not allow it.
 | Waves | Wave speed | 3 blocks/s | 0.5 to 16; the wiggle travels at 0.95 times this |
 | Waves | Wave spacing | 10 blocks | 4 to 40; a wave of the wiggle is 1.6 times as long |
 | Waves | Wave depth (Dimming only) | 30% | 5 to 80% |
-| Waves | Wiggle height (Wiggle only) | 12 cm | 2 to 30, up and as much down; a block is 100 cm |
+| Waves | Wiggle height (Wiggle only) | 20 cm | 2 to 30, up and as much down, on a line as long as a wave; a short line moves less; a block is 100 cm |
 | On screen | Show spool | on | |
 | On screen | Spool corner | bottom right | any corner |
 | On screen | Spool distance from side, from top or bottom | 4 pixels each | 0 to 200 |
@@ -174,7 +175,7 @@ when joining.
 
 ## Status
 
-Everything above is built. It was checked by unit tests (`./gradlew test`, 157 tests), by scripted runs in the real
+Everything above is built. It was checked by unit tests (`./gradlew test`, 156 tests), by scripted runs in the real
 game on the Vulkan backend with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and with two
 players (see "Test in the game"). Not yet tried: physical key and mouse presses, the OpenGL backend with the current
 drawing, the styles in motion or under water, and a client and server whose versions do not understand each other.
@@ -231,8 +232,8 @@ The next modes need `--quickPlaySingleplayer <save name>` with a throwaway copy 
 (spectator mode, time, weather). `look` takes the same views in every style and saves them as
 `screenshots/look-<view>-<style>.png`: a chain of test tethers on open ground, by day (twice, one second apart, to
 compare the waves) and by night, then a levelled field with poles close up, a long row, the line to the player, a
-torch at night and a dark room. For the wiggle it adds a line of 14-block links, from the side in both animations
-(twice, a little over a second apart), near a pole, along the line, and at several heights. It needs a save without tethers and the default settings, and leaves others.
+torch at night and a dark room. For the wiggle it adds a line with links of 16, 9, 13 and 4 blocks and one between two anchors, and
+takes each view at rest and then eight times over one wave: from the side, at a pole, along the line, and at several heights. It needs a save without tethers and the default settings, and leaves others.
 `benchmark` logs frame times with no tethers, 2,000 in view and 100,000 in the dimension; for it, set
 `enableVsync:false`, `maxFps:260` (no limit), `inactivityFpsLimit:"minimized"` and `pauseOnLostFocus:false` in the
 game folder's `options.txt` and leave out the Dynamic FPS mod, which slows a window in the background.
