@@ -61,7 +61,7 @@ vec2 wiggle() {
     float linkLength = PlaceLength.y * MAX_LENGTH;
     float envelope = sin(PI * place);
     float envelopeSlope = PI * cos(PI * place);
-    float angle = TAU * fract(HopDistance / WiggleLength + WavePhase);
+    float angle = TAU * fract(HopDistance / WiggleLength + WigglePhase);
     float wave = sin(angle);
     float waveSlope = TAU / WiggleLength * HopDirection * cos(angle);
     // The full height from FULL_HEIGHT_LENGTH on, and less in proportion on a shorter link.

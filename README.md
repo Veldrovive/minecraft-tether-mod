@@ -48,7 +48,7 @@ you are connected to a pole when you place one, the new pole links to it. A pole
 **Anchors and waves.** Every line carries slow waves that run toward the nearest anchor, measured along the lines, so
 following them leads back. A glowing line shows them as bands of dimming, a rope or a chain by swaying gently up and
 down, in waves that travel along each line and go on in the next, while the line stays put at the poles; the setting
-"Wave animation" gives any style either of the two. Lines that reach no anchor are steady.
+"Wave animation" gives any style either of the two, or both at once. Lines that reach no anchor are steady.
 
 **The spool.** While a pole is in reach, a small spool in the bottom right corner shows how much line is left before
 you lose the connection to the nearest pole, and a line is drawn from that pole to you.
@@ -101,12 +101,12 @@ and so is "Poles cast light" where the server does not allow it.
 | Look | Ribbon width | 0.10 block | 0.04 to 0.30; rope is 1.25 and chain 1.5 times this |
 | Look | Droop | 5% of the length | 0 to 8% |
 | Waves | Show waves | on | |
-| Waves | Wave animation | Auto | Auto, Dimming, Wiggle; Auto is Dimming for Glow and Wiggle for Rope and Chain |
+| Waves | Wave animation | Auto | Auto, Dimming, Wiggle, Both; Auto is Dimming for Glow and Wiggle for Rope and Chain |
 | Waves | Wave speed | 3 blocks/s | 0.5 to 16; sets the tempo of the wiggle too, whose waves take 5.6 seconds each at 3 blocks/s |
-| Waves | Wave spacing (Dimming only) | 10 blocks | 4 to 40 |
-| Waves | Wave depth (Dimming only) | 30% | 5 to 80% |
-| Waves | Wiggle height (Wiggle only) | 20 cm | 2 to 30, up and as much down, in the middle of a line; lines shorter than 12 blocks move less; a block is 100 cm |
-| Waves | Wiggle length (Wiggle only) | 1.25 lines | 0.5 to 6: how many lines from pole to pole one wave spans, however long they are |
+| Waves | Wave spacing (Dimming and Both) | 10 blocks | 4 to 40 |
+| Waves | Wave depth (Dimming and Both) | 30% | 5 to 80% |
+| Waves | Wiggle height (Wiggle and Both) | 20 cm | 2 to 30, up and as much down, in the middle of a line; lines shorter than 12 blocks move less; a block is 100 cm |
+| Waves | Wiggle length (Wiggle and Both) | 1.25 lines | 0.5 to 6: how many lines from pole to pole one wave spans, however long they are |
 | On screen | Show spool | on | |
 | On screen | Spool corner | bottom right | any corner |
 | On screen | Spool distance from side, from top or bottom | 4 pixels each | 0 to 200 |

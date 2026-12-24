@@ -133,6 +133,7 @@ class TetherlineConfigTest {
 		assertEquals(Corner.BOTTOM_RIGHT, read("{\"spoolCorner\": null}").spoolCorner);
 		assertEquals(TetherStyle.GLOW, read("{\"style\": null}").style);
 		assertEquals(WaveAnimation.AUTO, read("{\"waveAnimation\": null}").waveAnimation);
+		assertEquals(WaveAnimation.BOTH, read("{\"waveAnimation\": \"BOTH\"}").waveAnimation);
 	}
 
 	@Test
