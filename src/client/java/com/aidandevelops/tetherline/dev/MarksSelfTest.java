@@ -144,6 +144,12 @@ final class MarksSelfTest implements ClientTickEvents.EndTick {
 		pressMark();
 		hover(nameOf(DyeColor.RED));
 		script.screenshot("marks-menu");
+		for (int guiScale = 1; guiScale <= 4; guiScale++) {
+			int scale = guiScale;
+			script.run(() -> client.options.guiScale().set(scale)).waitTicks(TICKS_TO_SHOW)
+					.screenshot("marks-menu-gui-scale-" + scale);
+		}
+		script.run(() -> client.options.guiScale().set(0)).waitTicks(TICKS_TO_SHOW);
 		click();
 		checkMark("another colour replaces it", TETHER, MarkColors.markOf(DyeColor.RED));
 
