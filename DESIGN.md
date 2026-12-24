@@ -111,11 +111,8 @@ between them passes through no block.**
 - **Line of sight.** A ray between the two heads is tested against block collision shapes (grass, torches and
   water do not block; anything you cannot walk through does). The ribbon droops, but the test is on the straight
   line: the droop is only how it is drawn (section 6).
-- **Which poles link** is section 3a. The first rule, replaced there, was: a new pole links to the nearest poles
-  that pass the rule, up to 4 of them.
-- **At most 8 sight tests** for the connection check, and for a new pole's own links, on the 8 nearest poles
-  within `L`, nearest first. Because placing and the connection check test the same poles in the same order they
-  cannot disagree.
+- **Which poles link** is section 3a.
+- **At most 8 sight tests** for the connection check, on the 8 nearest poles within `L`, nearest first.
 - **The player's connection uses the same rule,** tested against the head of the pole that would be placed if you
   pressed the key now. So "the spool shows a connection" and "a pole placed now will link" are the same fact, which
   is the intuitive behaviour Aidan asked for.
@@ -128,59 +125,51 @@ between them passes through no block.**
 
 ## 3a. Which poles link
 
-**Why.** With the first rule (every new pole links to its 4 nearest), poles near each other all linked to each
-other: 400 poles 2 blocks apart had 1,590 links. Aidan compared with Astroneer, which links a new tether to the
-closest tether of each separate network only (a tree; patch 1.0.13), and wanted neither: not a rule that depends
-on the order of placing, but the links worked out again for the neighbourhood each time, as the shortest
-connection under a rule against small loops. A rule in placement order that skipped small loops was tried first
-and thinned that cluster to 1,516 only.
+**The rule ("third pole between").** Two poles are linked exactly when they are within `L`, in sight, and there is
+no third pole, in sight of both, that is nearer to each of them than they are to each other. Exact ties, common
+on a block grid, are broken by where the poles stand (never by which was placed first), so of the three sides of
+a triangle the last in that order is always left out. This is the relative neighbourhood graph of the poles,
+restricted to pairs in range and sight.
 
-**As built: shortest first, with a smallest loop.** For a set of poles (the region):
-
-1. Links with both ends in the region are forgotten; links that lead out of it stay and count.
-2. All pairs within `L` are taken shortest first (ties by the poles' order).
-3. A pair is left out if its poles are already within `N - 2` links of each other: the link would close a loop of
-   fewer than `N` poles. `N` is the setting and server rule "Smallest loop", 3 to 8, default 5; 3 allows every
-   loop.
-4. A pair whose poles are already connected by shorter links is left out if either pole already has its "Links
-   per pole" (default 4) of shorter links. A link that joins two parts is never left out for this. Counting only
-   shorter links is what makes a network that is already in this form stay as it is when a region of it is chosen
-   again (tested: 12,800 regions of solved random fields, none changed).
-5. What is left needs sight: a pair that was linked counts as in sight, any other costs one ray, cast only now.
-
-Without 3 and 4 this is the shortest network that connects everything (the minimum spanning tree); 3 and 4 add
-back the shortcuts that do not make a small loop.
-
-- **Placing a pole** chooses again among the poles within `2 L` of it (at most the 48 nearest). The new pole's own
-  pairs are the 8 nearest in range, so it always links to the nearest pole in sight. A pole placed between two
-  linked poles takes the link over; three poles close together form a line.
-- **Removing a pole** chooses again around where it stood, so its neighbours link up where range and sight allow.
-- **`/tetherline relink <radius>`** chooses again around the player, for networks laid under the first rule: on a
-  server for operators (the owner of a single-player world counts), and in the client's own command for its own
-  tethers on servers without the mod. Poles in unloaded chunks, and their links, are left as they are.
+- **It does not depend on the order of placing** (Aidan's requirement): whether two poles are linked follows from
+  where the poles are and what is in sight, never from other links. A set built pole by pole in any order, also
+  with removals, equals a plain computation over the whole set (tested on random fields with walls and on grids
+  full of ties).
+- **Nothing is lost:** it contains the shortest network that connects everything, so whatever range and sight can
+  connect is connected.
+- **What it looks like:** poles in a row form a plain line; a pole placed between two linked poles takes the link
+  over; two trails side by side form a ladder; a grid of poles has no diagonals. Loops of four and more occur,
+  triangles never. 400 poles 2 blocks apart had 1,590 links under the first rule.
+- **Placing a pole** links it to every pole in range by the rule (so always to the nearest in sight) and removes
+  each existing link it now stands between. Nothing else can change.
+- **Removing a pole** takes its links and links the pairs it stood between, where the rule now says so.
+- **Sight:** a pair that is linked counts as in sight without a ray, others cost one ray, remembered for the
+  change. Beside a settled line a placement casts 1 ray.
+- **Bounds,** for packed clusters only: a change looks at the 48 nearest poles and casts at most 256 rays; what
+  is not reached stays as it is until `relink`. Within these bounds the result is exact.
+- **`/tetherline relink <radius>`** applies the rule to every pair around the player: for networks laid under the
+  first rule, and after lowering `L` (links that are now too long go only then, or when a pole comes between). On
+  a server for operators (the owner of a single-player world counts); in the client's own command for its own
+  tethers on servers without the mod. Poles in unloaded chunks, and their links, are left as they are. A wall
+  built through a line later does not cut it.
 - **The other links that change** travel with the change: `pole_placed` and `pole_removed` carry the links removed
-  and added (at most 1,128 pairs each), so a client never holds half of one. After `relink` the whole set is sent.
-- **Cost** (measured in the model, without the rays): 0.21 ms median and 0.34 ms worst per placement in the
-  400-pole cluster at the default rules, about 10 rays; 0.003 ms in a 100,000-pole world of trails; relinking
-  5,000 poles 5 to 56 ms. At the sliders' extremes (8 links per pole, or a smallest loop of 8) a placement in that
-  cluster takes 2 to 8 ms. Not optimised.
+  and added, so a client never holds half of one. After `relink`, or a change too large for that, the whole set is
+  sent.
+- **Cost** (in the model, without the rays): placing among 400 poles 2 blocks apart 0.023 ms median, 0.05 ms
+  worst, about 41 rays; in a 100,000-pole world of trails 0.002 ms; relinking 5,000 poles of trails and bases
+  5 ms.
+- **The connection check is unchanged** (8 nearest, 8 rays). "Connected" still means a pole placed now will link;
+  the reverse fails only when more than 8 poles are in range and none of the 8 nearest is in sight.
+- There are no settings: "Links per pole" is gone, and old rules and config files that still have it load.
 
-**What it does that may not be wanted** (2026-12-23, for Aidan to judge):
-
-- Two parallel trails nearer to each other than their poles are spaced become one rail with rungs: the rungs are
-  shorter, and the second rail would close loops of four.
-- A straight run of poles 2 to 4 blocks apart gets extra links that skip four poles along the line, because a loop
-  of exactly five is allowed.
-- The smallest loop thins a dense cluster very little (828, 818 and 822 links at 3, 4 and 5 for the 400 poles);
-  "Links per pole" and shortest-first do the thinning.
-- With walls, a new pole that sees none of its 8 nearest stays apart although a farther pole is in sight (1 of 360
-  random fields).
-
-**An alternative under consideration:** no link between two poles when a third pole, in sight of both, is nearer
-to each of them than they are to each other (the relative neighbourhood graph). It needs no region, no walk and
-neither of the two settings, decides each pair from the poles around it alone, keeps everything connected, and in
-the comparison drawn for Aidan gives a clean line for the straight run, both rails with rungs for the two trails,
-and a tidy grid for a base.
+**How it came about.** With the first rule (a new pole links to its 4 nearest), poles near each other all linked
+to each other. Aidan compared with Astroneer, which links a new tether only to the closest tether of each
+separate network (a tree; patch 1.0.13), and wanted neither that nor a rule that depends on the order of placing.
+Tried on the way: skipping small loops in placement order (1,516 links for the 400 poles); then, at his
+suggestion, choosing the links of the neighbourhood again each time, shortest first, leaving out loops of fewer
+than 5 poles. That was built and thinned well (about 820), but two trails side by side became one rail with rungs,
+straight runs of close poles got links skipping four poles, the loop size hardly mattered, and a placement cost
+0.2 ms. A drawing of five layouts under the three rules decided it for the present rule.
 
 ## 4. Direction to the nearest anchor
 
@@ -489,14 +478,12 @@ world runs the same server code inside the game, so single player goes through i
   | Rule | Default |
   | --- | --- |
   | Link distance | 16 |
-  | Links per pole | 4 |
-  | Smallest loop | 5 |
   | Poles may cast light | yes |
   | Tethers per player (all dimensions, 0 = no limit) | 0 |
   | Who may remove or switch a pole | `anyone` (or `placer_and_operators`) |
 
   In a player's own world, also when opened to LAN, there is no such file: the rules are the host's own settings
-  (link distance and links per pole from the settings screen, no limit, anyone may remove), and a change there
+  (link distance from the settings screen, no limit, anyone may remove), and a change there
   takes effect at once. Who may remove is a server setting by Aidan's decision.
 - **Commands.** `/tetherline count`, `clear <radius>`, `clear all [dimension]` and `reload` for operators and the
   console (each answers in one line, with English text for a console or a client without the mod);
@@ -550,7 +537,7 @@ at once, values baked into meshes (droop, pole colours, draw distance) re-mesh t
 
 | Group | Settings |
 | --- | --- |
-| Tethers | Link distance (8 to 48, default 16), links per pole (1 to 8, default 4), smallest loop (3 to 8, default 5), draw distance (64 to 512, default 256), click a pole to remove it |
+| Tethers | Link distance (8 to 48, default 16),  draw distance (64 to 512, default 256), click a pole to remove it |
 | Look | Style (Glow, Rope, Chain), tether colour, anchor colour, ribbon width (0.04 to 0.30 block, default 0.10), droop (0 to 8%, default 5%) |
 | Waves | On/off, animation (Auto, Dimming, Wiggle, Both), speed (0.5 to 16 blocks/s, default 3), spacing (4 to 40 blocks, default 10), depth (5 to 80%, default 30%), wiggle height (2 to 30 cm, default 20), wiggle length (0.5 to 6 links, default 1.25) |
 | On screen | Spool on/off, corner, offsets, size (50 to 300%); ribbon to the player on/off; hint when looking at a pole; inventory button |
@@ -603,9 +590,9 @@ its phase is advanced frame by frame.
 6c. The sway as a second wave animation. **Done** in its third form; stills and offline animations made from the
    shader's own text agree with the formula. Aidan judges the motion in the game.
 6d. The ribbon to the player ends on the nearest line; wave animation Both. **Done**; `ribbon` self-test.
-6e. Placing on the face looked at, marks, and links chosen shortest first (sections 2 and 3a). **Built**, checked
-   by the `mounts`, `marks` and `links` self-tests in single player; version 2 of the protocol has not met a
-   dedicated server, and the linking rule is not settled.
+6e. Placing on the face looked at, marks, and the linking rule (sections 2 and 3a). **Built**, checked by the
+   `mounts`, `marks` and `links` self-tests in single player; version 2 of the protocol has not met a dedicated
+   server.
 7. Server side. **Done**: one shared set per dimension in the world save, rules, commands, upload and import of
    older local tethers; checked by scripted clients on a throwaway dedicated server (section 9).
 8. Install into `instances/fabric-26.4/mods`. **Done** on 2026-12-23 with Aidan's go-ahead; the file there is
@@ -614,6 +601,4 @@ its phase is advanced frame by frame.
 
 ## Open questions
 
-- Which linking rule: shortest first with a smallest loop as built, or the "third pole between" rule (section 3a).
-
-Decided last: who may remove a pole is a server setting, `anyone` by default (section 9).
+None. Decided last: links follow the "third pole between" rule (section 3a).
