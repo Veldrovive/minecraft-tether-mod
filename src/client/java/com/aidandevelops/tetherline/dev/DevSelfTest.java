@@ -2,7 +2,7 @@ package com.aidandevelops.tetherline.dev;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 
-import com.aidandevelops.tetherline.TetherlineClient;
+import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.client.LookedAtPole;
 import com.aidandevelops.tetherline.client.PlayerConnection;
 import com.aidandevelops.tetherline.client.PoleHint;
@@ -36,7 +36,7 @@ public final class DevSelfTest {
 			default -> null;
 		};
 		if (test == null) {
-			TetherlineClient.LOGGER.error("Self-test: unknown mode '{}'", mode);
+			Tetherline.LOGGER.error("Self-test: unknown mode '{}'", mode);
 			return;
 		}
 		ClientTickEvents.END_CLIENT_TICK.register(test);

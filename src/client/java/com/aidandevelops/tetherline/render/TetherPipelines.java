@@ -17,7 +17,7 @@ import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
-import com.aidandevelops.tetherline.TetherlineClient;
+import com.aidandevelops.tetherline.Tetherline;
 
 /**
  * The mod's render pipelines: two for poles, which are lit by the world or not, and one for the line of each {@link
@@ -110,6 +110,6 @@ final class TetherPipelines {
 	}
 
 	private static Identifier id(String path) {
-		return Identifier.fromNamespaceAndPath(TetherlineClient.MOD_ID, path);
+		return Identifier.fromNamespaceAndPath(Tetherline.MOD_ID, path);
 	}
 }

@@ -19,15 +19,27 @@ repositories {
 	}
 }
 
+loom {
+	// src/main is compiled against what a dedicated server has, so it cannot refer to a client class.
+	splitEnvironmentSourceSets()
+
+	mods {
+		tetherline {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
 	// Optional at runtime: the mod must load without any of these (see DESIGN.md, sections 8 and 9).
-	compileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") { transitive = false }
-	compileOnly("dev.isxander:yet-another-config-lib:${project.yacl_version}") { transitive = false }
-	compileOnly("dev.lambdaurora.lambdynamiclights:lambdynamiclights-api:${project.lambdynlights_version}") { transitive = false }
+	clientCompileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") { transitive = false }
+	clientCompileOnly("dev.isxander:yet-another-config-lib:${project.yacl_version}") { transitive = false }
+	clientCompileOnly("dev.lambdaurora.lambdynamiclights:lambdynamiclights-api:${project.lambdynlights_version}") { transitive = false }
 
 	testImplementation platform("org.junit:junit-bom:6.1.3")
 	testImplementation "org.junit.jupiter:junit-jupiter"

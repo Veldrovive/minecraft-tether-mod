@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
-import com.aidandevelops.tetherline.TetherlineClient;
+import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.core.TetherSet;
 
@@ -34,7 +34,7 @@ public final class PoleHint implements HudElement {
 	public void register() {
 		// Below the chat and titles, and hidden together with the rest of the HUD.
 		HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,
-				Identifier.fromNamespaceAndPath(TetherlineClient.MOD_ID, "pole_hint"), this);
+				Identifier.fromNamespaceAndPath(Tetherline.MOD_ID, "pole_hint"), this);
 	}
 
 	/** What is on the screen now, or null for nothing. */

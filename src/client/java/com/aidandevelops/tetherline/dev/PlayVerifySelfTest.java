@@ -7,7 +7,7 @@ import java.nio.file.Files;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 
-import com.aidandevelops.tetherline.TetherlineClient;
+import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.client.TetherWorld;
 
 /**
@@ -23,7 +23,7 @@ final class PlayVerifySelfTest implements ClientTickEvents.EndTick {
 		Minecraft client = Minecraft.getInstance();
 		script.waitFor("the tethers are loaded", () -> world.tethers() != null).run(() -> {
 			String loaded = TetherDump.of(world.tethers());
-			TetherlineClient.LOGGER.info("Self-test: loaded {} poles, {} links\n{}", world.tethers().poleCount(),
+			Tetherline.LOGGER.info("Self-test: loaded {} poles, {} links\n{}", world.tethers().poleCount(),
 					world.tethers().linkCount(), loaded);
 			Script.check("poles, links, anchors and distances are those of the first run",
 					!loaded.isEmpty() && loaded.equals(readDump(client)));

@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
 
+import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.TetherlineClient;
 import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.TetherlineConfig.Corner;
@@ -212,7 +213,7 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 		script.run(() -> {
 			change.accept(config);
 			config.save();
-			TetherlineClient.LOGGER.info("Self-test: applied: {}", what);
+			Tetherline.LOGGER.info("Self-test: applied: {}", what);
 		}).waitTicks(TICKS_TO_SHOW);
 	}
 
@@ -222,7 +223,7 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 
 	private void checkLit(String what, int expected) {
 		int lit = TetherlineClient.poleLighting().litPoles();
-		TetherlineClient.LOGGER.info("Self-test: {} poles are registered as lights", lit);
+		Tetherline.LOGGER.info("Self-test: {} poles are registered as lights", lit);
 		Script.check(what, lit == expected);
 	}
 }

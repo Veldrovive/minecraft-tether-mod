@@ -9,6 +9,7 @@ import dev.lambdaurora.lambdynlights.api.behavior.DynamicLightBehavior;
 import dev.lambdaurora.lambdynlights.api.behavior.DynamicLightBehaviorManager;
 import net.minecraft.core.BlockPos;
 
+import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.TetherlineClient;
 import com.aidandevelops.tetherline.client.PoleLight;
 import com.aidandevelops.tetherline.client.PoleLighting;
@@ -22,7 +23,7 @@ public final class LambDynamicLightsIntegration implements DynamicLightsInitiali
 	@Override
 	public void onInitializeDynamicLights(DynamicLightsContext context) {
 		TetherlineClient.poleLighting().connect(new Engine(context.dynamicLightBehaviorManager()));
-		TetherlineClient.LOGGER.info("Tetherline registered with LambDynamicLights");
+		Tetherline.LOGGER.info("Tetherline registered with LambDynamicLights");
 	}
 
 	/** Game thread only. */

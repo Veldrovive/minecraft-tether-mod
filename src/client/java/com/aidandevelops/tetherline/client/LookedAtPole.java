@@ -7,6 +7,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.core.TetherSet;
+import com.aidandevelops.tetherline.world.BlockSight;
 
 /**
  * The pole that is the first thing under the crosshair, found once a tick. The keys, the attack click and the hint all go

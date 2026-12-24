@@ -11,7 +11,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Util;
 
-import com.aidandevelops.tetherline.TetherlineClient;
+import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.render.TetherLook;
 
@@ -59,7 +59,7 @@ public final class SpoolHud implements HudElement {
 	public static void register(SpoolGauge gauge, BooleanSupplier placeTaken) {
 		// Below the chat and titles, and hidden together with the rest of the HUD.
 		HudElementRegistry.attachElementAfter(VanillaHudElements.MOB_EFFECTS,
-				Identifier.fromNamespaceAndPath(TetherlineClient.MOD_ID, "spool"), new SpoolHud(gauge, placeTaken));
+				Identifier.fromNamespaceAndPath(Tetherline.MOD_ID, "spool"), new SpoolHud(gauge, placeTaken));
 	}
 
 	@Override

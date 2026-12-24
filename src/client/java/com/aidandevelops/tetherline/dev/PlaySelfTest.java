@@ -16,7 +16,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.Level;
 
-import com.aidandevelops.tetherline.TetherlineClient;
+import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.client.LookedAtPole;
 import com.aidandevelops.tetherline.client.PlayerConnection;
 import com.aidandevelops.tetherline.client.PoleHint;
@@ -228,7 +228,7 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 
 	private void log(String moment) {
 		ConnectionProbe probe = connection.probe();
-		TetherlineClient.LOGGER.info(String.format(Locale.ROOT, "Self-test: %s: %d poles, %d links, %s, spool %s with "
+		Tetherline.LOGGER.info(String.format(Locale.ROOT, "Self-test: %s: %d poles, %d links, %s, spool %s with "
 				+ "%.2f of the line left%n%s", moment, set().poleCount(), set().linkCount(), probe, spoolState(),
 				connection.spool().lineLeft(), TetherDump.of(set())));
 	}

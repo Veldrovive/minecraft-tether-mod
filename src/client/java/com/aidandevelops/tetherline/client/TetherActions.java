@@ -6,6 +6,8 @@ import net.minecraft.network.chat.Component;
 import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.core.Placement;
 import com.aidandevelops.tetherline.core.TetherSet;
+import com.aidandevelops.tetherline.world.BlockSight;
+import com.aidandevelops.tetherline.world.PolePosition;
 
 /** What the keys, the attack click and the inventory button do. A refusal is explained above the hotbar. Game thread only. */
 public final class TetherActions {

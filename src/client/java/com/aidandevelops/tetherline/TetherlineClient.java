@@ -5,8 +5,6 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import com.aidandevelops.tetherline.client.InventoryButton;
 import com.aidandevelops.tetherline.client.LookedAtPole;
@@ -23,8 +21,6 @@ import com.aidandevelops.tetherline.dev.DevSelfTest;
 import com.aidandevelops.tetherline.render.TetherRenderer;
 
 public final class TetherlineClient implements ClientModInitializer {
-	public static final String MOD_ID = "tetherline";
-	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 	private static final PoleLighting POLE_LIGHTING = new PoleLighting();
 
 	/** For whatever mod makes the light, which starts on its own. */
@@ -34,7 +30,6 @@ public final class TetherlineClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
-		LOGGER.info("Tetherline loaded");
 		TetherRenderer renderer = new TetherRenderer();
 		renderer.register();
 		TetherWorld world = new TetherWorld(renderer);

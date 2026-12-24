@@ -33,7 +33,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
 
-import com.aidandevelops.tetherline.TetherlineClient;
+import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.client.LookedAtPole;
 import com.aidandevelops.tetherline.client.PlayerConnection;
@@ -118,7 +118,7 @@ final class InteractionSteps {
 			Script.check("a click removes the pole looked at", !set().contains(pole));
 			Script.check("without swinging the arm", !client.player.isSwinging());
 			// Without the mouse the game does not mine while the button is held, and the next check proves less.
-			TetherlineClient.LOGGER.info("Self-test: the game has the mouse: {}", client.mouseHandler.isMouseGrabbed());
+			Tetherline.LOGGER.info("Self-test: the game has the mouse: {}", client.mouseHandler.isMouseGrabbed());
 		}).waitTicks(TICKS_TO_SHOW).run(() -> {
 			checkBlockBehind("the block behind stands, though the button is still down", true);
 			Script.check("and is not being mined", !client.gameMode.isDestroying());
@@ -345,7 +345,7 @@ final class InteractionSteps {
 	private void checkHint(String of, String expected) {
 		Component text = hint.text();
 		String shown = text == null ? "nothing" : text.getString();
-		TetherlineClient.LOGGER.info("Self-test: the hint is: {}", shown);
+		Tetherline.LOGGER.info("Self-test: the hint is: {}", shown);
 		Script.check("the hint for " + of, shown.equals(expected));
 	}
 
@@ -366,7 +366,7 @@ final class InteractionSteps {
 		Screen screen = client.gui.screen();
 		AbstractWidget button = button();
 		ScreenRectangle place = button.getRectangle();
-		TetherlineClient.LOGGER.info("Self-test: the button, {}: {} on a screen of {} x {}", when, place, screen.width,
+		Tetherline.LOGGER.info("Self-test: the button, {}: {} on a screen of {} x {}", when, place, screen.width,
 				screen.height);
 		int left = config.spoolCorner.right ? screen.width - 4 - 12 : 4;
 		Script.check("the button is in the spool's place, " + when,
@@ -374,7 +374,7 @@ final class InteractionSteps {
 		boolean free = true;
 		for (AbstractWidget widget : Screens.getWidgets(screen)) {
 			ScreenRectangle other = widget.getRectangle();
-			TetherlineClient.LOGGER.info("Self-test: widget {} \"{}\" at {}", widget.getClass().getName(),
+			Tetherline.LOGGER.info("Self-test: widget {} \"{}\" at {}", widget.getClass().getName(),
 					widget.getMessage().getString(), other);
 			free &= widget == button || !other.overlaps(place);
 		}
@@ -382,7 +382,7 @@ final class InteractionSteps {
 		// Nothing is under the mouse while the keyboard is in use.
 		client.setLastInputType(InputType.MOUSE);
 		GuiEventListener clicked = screen.getChildAt(place.left() + 6, place.top() + 7).orElse(null);
-		TetherlineClient.LOGGER.info("Self-test: a click there goes to {}", clicked);
+		Tetherline.LOGGER.info("Self-test: a click there goes to {}", clicked);
 		Script.check("a click there goes to the button, " + when, clicked == button);
 	}
 
@@ -393,7 +393,7 @@ final class InteractionSteps {
 		for (int presses = 1; presses <= 30; presses++) {
 			screen.keyPressed(TAB);
 			if (button().isFocused()) {
-				TetherlineClient.LOGGER.info("Self-test: the button has the focus after {} presses of Tab", presses);
+				Tetherline.LOGGER.info("Self-test: the button has the focus after {} presses of Tab", presses);
 				return true;
 			}
 		}

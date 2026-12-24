@@ -1,4 +1,4 @@
-package com.aidandevelops.tetherline.client;
+package com.aidandevelops.tetherline.world;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

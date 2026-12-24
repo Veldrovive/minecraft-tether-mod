@@ -1,4 +1,4 @@
-package com.aidandevelops.tetherline.client;
+package com.aidandevelops.tetherline.world;
 
 import net.minecraft.util.Mth;
 
@@ -6,7 +6,7 @@ import net.minecraft.util.Mth;
  * Where a pole stands: at the centre of a block column, its base at a height in sixteenths of a block, the unit of
  * {@link com.aidandevelops.tetherline.core.TetherSet}.
  */
-record PolePosition(int blockX, int ySixteenths, int blockZ) {
+public record PolePosition(int blockX, int ySixteenths, int blockZ) {
 	/** How far below someone in the air or swimming a pole looks for a floor, in blocks. */
 	static final double MAX_DROP = 4.0;
 

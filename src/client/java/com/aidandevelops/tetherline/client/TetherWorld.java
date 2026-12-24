@@ -14,7 +14,7 @@ import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.world.level.storage.LevelResource;
 import org.jspecify.annotations.Nullable;
 
-import com.aidandevelops.tetherline.TetherlineClient;
+import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.core.PathDistances;
 import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.core.TetherSnapshot;
@@ -97,7 +97,7 @@ public final class TetherWorld {
 		worker.shutdown();
 		try {
 			if (!worker.awaitTermination(STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-				TetherlineClient.LOGGER.error("Tethers were still being saved after {} s", STOP_TIMEOUT_SECONDS);
+				Tetherline.LOGGER.error("Tethers were still being saved after {} s", STOP_TIMEOUT_SECONDS);
 			}
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
@@ -114,7 +114,7 @@ public final class TetherWorld {
 			client.execute(() -> {
 				if (current == entered) {
 					use(entered, loaded);
-					TetherlineClient.LOGGER.info("Loaded {} tethers and {} links from {}", loaded.poleCount(),
+					Tetherline.LOGGER.info("Loaded {} tethers and {} links from {}", loaded.poleCount(),
 							loaded.linkCount(), entered.file);
 				}
 			});
@@ -174,7 +174,7 @@ public final class TetherWorld {
 			try {
 				TetherFiles.save(dimension.file, snapshot);
 			} catch (IOException e) {
-				TetherlineClient.LOGGER.error("Could not save {} tethers to {}", snapshot.poleCount(), dimension.file, e);
+				Tetherline.LOGGER.error("Could not save {} tethers to {}", snapshot.poleCount(), dimension.file, e);
 			}
 		});
 	}

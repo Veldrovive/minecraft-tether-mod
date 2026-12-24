@@ -4,14 +4,14 @@ import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import com.terraformersmc.modmenu.api.ModMenuApi;
 import net.fabricmc.loader.api.FabricLoader;
 
-import com.aidandevelops.tetherline.TetherlineClient;
+import com.aidandevelops.tetherline.Tetherline;
 
 /** Mod Menu's entrypoint. Only Mod Menu loads this class, so the mod runs without Mod Menu installed. */
 public final class ModMenuIntegration implements ModMenuApi {
 	private static final String YACL_MOD_ID = "yet_another_config_lib_v3";
 
 	public ModMenuIntegration() {
-		TetherlineClient.LOGGER.info("Tetherline registered with Mod Menu");
+		Tetherline.LOGGER.info("Tetherline registered with Mod Menu");
 	}
 
 	@Override

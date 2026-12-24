@@ -3,13 +3,16 @@
 	"id": "tetherline",
 	"version": "${version}",
 	"name": "Tetherline",
-	"description": "Drop tether poles that link into a glowing trail showing the way back. Client-side and purely visual.",
+	"description": "Drop tether poles that link into a glowing trail showing the way back. Purely visual; on a server too, everyone shares one set.",
 	"authors": [
 		"Aidan Dempster"
 	],
 	"license": "All-Rights-Reserved",
-	"environment": "client",
+	"environment": "*",
 	"entrypoints": {
+		"main": [
+			"com.aidandevelops.tetherline.Tetherline"
+		],
 		"client": [
 			"com.aidandevelops.tetherline.TetherlineClient"
 		],

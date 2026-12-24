@@ -10,6 +10,8 @@ import com.aidandevelops.tetherline.core.ConnectionProbe;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.render.TetherRenderer;
+import com.aidandevelops.tetherline.world.BlockSight;
+import com.aidandevelops.tetherline.world.PolePosition;
 
 /**
  * Keeps track of which pole the player is connected to, by asking what a pole placed now would link to: a few times a

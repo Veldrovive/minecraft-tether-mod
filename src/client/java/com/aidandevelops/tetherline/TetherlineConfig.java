@@ -145,7 +145,7 @@ public final class TetherlineConfig {
 	}
 
 	private static Path file() {
-		return FabricLoader.getInstance().getConfigDir().resolve(TetherlineClient.MOD_ID + ".json");
+		return FabricLoader.getInstance().getConfigDir().resolve(Tetherline.MOD_ID + ".json");
 	}
 
 	/** What the settings mean for placing and connecting. */
@@ -173,7 +173,7 @@ public final class TetherlineConfig {
 			try (Reader reader = Files.newBufferedReader(file)) {
 				config = GSON.fromJson(reader, TetherlineConfig.class);
 			} catch (IOException | JsonParseException e) {
-				TetherlineClient.LOGGER.warn("Could not read {}, using defaults", file, e);
+				Tetherline.LOGGER.warn("Could not read {}, using defaults", file, e);
 			}
 		}
 		if (config == null) {
@@ -192,7 +192,7 @@ public final class TetherlineConfig {
 			}
 			Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
 		} catch (IOException e) {
-			TetherlineClient.LOGGER.warn("Could not write {}", file, e);
+			Tetherline.LOGGER.warn("Could not write {}", file, e);
 		}
 	}
 

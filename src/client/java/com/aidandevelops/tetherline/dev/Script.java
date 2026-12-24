@@ -6,7 +6,7 @@ import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 
-import com.aidandevelops.tetherline.TetherlineClient;
+import com.aidandevelops.tetherline.Tetherline;
 
 /** A self-test as a list of steps that is worked through tick by tick. */
 final class Script {
@@ -44,15 +44,15 @@ final class Script {
 		return run(() -> {
 			Minecraft client = Minecraft.getInstance();
 			Screenshot.grab(client.gameDirectory, name + ".png", client.gameRenderer.mainRenderTarget(), 1,
-					message -> TetherlineClient.LOGGER.info("Self-test: {}", message.getString()));
+					message -> Tetherline.LOGGER.info("Self-test: {}", message.getString()));
 		}).waitTicks(TICKS_FOR_SCREENSHOT);
 	}
 
 	static void check(String what, boolean passed) {
 		if (passed) {
-			TetherlineClient.LOGGER.info("Self-test: PASS {}", what);
+			Tetherline.LOGGER.info("Self-test: PASS {}", what);
 		} else {
-			TetherlineClient.LOGGER.error("Self-test: FAIL {}", what);
+			Tetherline.LOGGER.error("Self-test: FAIL {}", what);
 		}
 	}
 

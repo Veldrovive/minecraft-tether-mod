@@ -8,12 +8,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
-import com.aidandevelops.tetherline.TetherlineClient;
+import com.aidandevelops.tetherline.Tetherline;
 
 /** The mod's keys, in a category of their own on the Controls screen. */
 public final class TetherKeys {
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
-			Identifier.fromNamespaceAndPath(TetherlineClient.MOD_ID, "tethers"));
+			Identifier.fromNamespaceAndPath(Tetherline.MOD_ID, "tethers"));
 
 	private final TetherActions actions;
 	private final KeyMapping placeTether = register("place_tether", InputConstants.KEY_J, 0);
@@ -25,7 +25,7 @@ public final class TetherKeys {
 
 	/** @param order the key's place in the category */
 	private static KeyMapping register(String name, int key, int order) {
-		return KeyMappingHelper.registerKeyMapping(new KeyMapping("key." + TetherlineClient.MOD_ID + "." + name,
+		return KeyMappingHelper.registerKeyMapping(new KeyMapping("key." + Tetherline.MOD_ID + "." + name,
 				InputConstants.Type.KEYBOARD, key, CATEGORY, order));
 	}
 

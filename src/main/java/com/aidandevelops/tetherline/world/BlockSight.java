@@ -1,4 +1,4 @@
-package com.aidandevelops.tetherline.client;
+package com.aidandevelops.tetherline.world;
 
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
@@ -13,28 +13,31 @@ import com.aidandevelops.tetherline.core.SightTest;
 
 /**
  * What stands in the way in a level: what blocks movement does, so grass, torches and water do not. Where a chunk is
- * not loaded nothing is known to be clear, so a line that may pass through one is not.
+ * not loaded nothing is known to be clear, so a line that may pass through one is not. Never loads a chunk.
  */
-record BlockSight(Level level) implements SightTest {
+public record BlockSight(Level level) implements SightTest {
 	@Override
 	public boolean clear(double ax, double ay, double az, double bx, double by, double bz) {
 		return isLoaded(ax, az, bx, bz)
 				&& clip(new Vec3(ax, ay, az), new Vec3(bx, by, bz)).getType() == HitResult.Type.MISS;
 	}
 
-	/** The first obstacle on a line, or a miss at its end. */
-	HitResult clip(Vec3 from, Vec3 to) {
+	/** The first obstacle on a line, or a miss at its end. On a server the chunks it passes through must be loaded. */
+	public HitResult clip(Vec3 from, Vec3 to) {
 		// Without an entity, so that the answer depends on the blocks only.
 		return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
 				CollisionContext.empty()));
 	}
 
 	/** Where a pole placed by this player would stand now. */
-	PolePosition polePosition(Player player) {
+	public PolePosition polePosition(Player player) {
 		return PolePosition.under(player.getX(), player.getY(), player.getZ(), this::floorBelow);
 	}
 
 	private double floorBelow(double x, double y, double z, double maxDrop) {
+		if (!isLoaded(x, z, x, z)) {
+			return Double.NaN;
+		}
 		HitResult floor = clip(new Vec3(x, y, z), new Vec3(x, y - maxDrop, z));
 		return floor.getType() == HitResult.Type.MISS ? Double.NaN : floor.getLocation().y;
 	}
@@ -43,7 +46,7 @@ record BlockSight(Level level) implements SightTest {
 	private boolean isLoaded(double ax, double az, double bx, double bz) {
 		for (int x = chunk(Math.min(ax, bx)); x <= chunk(Math.max(ax, bx)); x++) {
 			for (int z = chunk(Math.min(az, bz)); z <= chunk(Math.max(az, bz)); z++) {
-				if (!level.getChunkSource().hasChunk(x, z)) {
+				if (level.getChunkSource().getChunkNow(x, z) == null) {
 					return false;
 				}
 			}

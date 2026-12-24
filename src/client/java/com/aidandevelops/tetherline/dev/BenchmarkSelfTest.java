@@ -10,7 +10,7 @@ import net.fabricmc.fabric.api.event.Event;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
-import com.aidandevelops.tetherline.TetherlineClient;
+import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.render.CellGeometry;
 import com.aidandevelops.tetherline.render.LightSource;
@@ -66,8 +66,8 @@ final class BenchmarkSelfTest implements ClientTickEvents.EndTick {
 
 	BenchmarkSelfTest(TetherRenderer renderer) {
 		this.renderer = renderer;
-		Identifier before = Identifier.fromNamespaceAndPath(TetherlineClient.MOD_ID, "benchmark_before");
-		Identifier after = Identifier.fromNamespaceAndPath(TetherlineClient.MOD_ID, "benchmark_after");
+		Identifier before = Identifier.fromNamespaceAndPath(Tetherline.MOD_ID, "benchmark_before");
+		Identifier after = Identifier.fromNamespaceAndPath(Tetherline.MOD_ID, "benchmark_after");
 		LevelRenderEvents.BEFORE_RENDER_PASS.addPhaseOrdering(before, Event.DEFAULT_PHASE);
 		LevelRenderEvents.BEFORE_RENDER_PASS.addPhaseOrdering(Event.DEFAULT_PHASE, after);
 		LevelRenderEvents.AFTER_SOLID_FEATURES.addPhaseOrdering(before, Event.DEFAULT_PHASE);
@@ -156,7 +156,7 @@ final class BenchmarkSelfTest implements ClientTickEvents.EndTick {
 	}
 
 	private static void report(Case measured, Case baseline) {
-		TetherlineClient.LOGGER.info(String.format(Locale.ROOT,
+		Tetherline.LOGGER.info(String.format(Locale.ROOT,
 				"Benchmark %s: %d poles, frame %s, %s; main pass on the GPU %s, %s; Tetherline's own CPU time %s; %s",
 				measured.name, measured.tethers.set.poleCount(), summary(measured.frameNanos),
 				difference(measured.frameNanos, baseline.frameNanos), summary(measured.gpuNanos),
@@ -191,7 +191,7 @@ final class BenchmarkSelfTest implements ClientTickEvents.EndTick {
 			CellGeometry.build(measured.tethers.set, cell, TetherlineConfig.get(), LightSource.NONE).close();
 			cells[0]++;
 		});
-		TetherlineClient.LOGGER.info("Benchmark {}: building the geometry of all {} cells took {} ms", measured.name,
+		Tetherline.LOGGER.info("Benchmark {}: building the geometry of all {} cells took {} ms", measured.name,
 				cells[0], (System.nanoTime() - start) / 1_000_000);
 	}
 }
