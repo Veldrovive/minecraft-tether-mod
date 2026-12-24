@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The tethers of one dimension: poles, the links between them, and each pole's distance along the links to its
- * nearest anchor. Built for hundreds of thousands of poles: they live in primitive arrays, not objects, and changes
+ * nearest anchor, in blocks and in links. Built for hundreds of thousands of poles: they live in primitive arrays, not objects, and changes
  * and queries cost only what is near them.
  *
  * <p>A pole is known by an id that is never reused. It stands at the centre of a block column, at a height in
@@ -61,6 +61,8 @@ public final class TetherSet {
 	private int[] z;
 	private byte[] state;
 	private double[] distance;
+	/** Kept with the distance, always of the same way. */
+	private int[] hops;
 	/** An index into {@link #owners}, or {@link TetherSnapshot#NO_OWNER}. */
 	private int[] owner;
 	private LinkTable links;
@@ -106,6 +108,7 @@ public final class TetherSet {
 		z = snapshot.z.clone();
 		state = new byte[slotEnd];
 		distance = new double[slotEnd];
+		hops = new int[slotEnd];
 		owner = snapshot.owner.clone();
 		owners = new ArrayList<>(snapshot.owners);
 		links = snapshot.linkTable();
@@ -207,7 +210,11 @@ public final class TetherSet {
 		for (int i = 0; i < neighbours.size(); i++) {
 			int neighbour = neighbours.getInt(i);
 			links.link(slot, neighbour);
-			distance[slot] = Math.min(distance[slot], distance[neighbour] + lengthOfSlots(slot, neighbour));
+			double through = distance[neighbour] + lengthOfSlots(slot, neighbour);
+			if (through != UNREACHABLE && PathDistances.isBetter(through, hops[neighbour] + 1, distance[slot], hops[slot])) {
+				distance[slot] = through;
+				hops[slot] = hops[neighbour] + 1;
+			}
 		}
 		IntOpenHashSet lowered = new IntOpenHashSet();
 		lowerFrom(slot, lowered);
@@ -240,6 +247,7 @@ public final class TetherSet {
 		z = IntArrays.grow(z, slotEnd, slot);
 		state = ByteArrays.grow(state, slotEnd, slot);
 		distance = DoubleArrays.grow(distance, slotEnd, slot);
+		hops = IntArrays.grow(hops, slotEnd, slot);
 		owner = IntArrays.grow(owner, slotEnd, slot);
 		ids[slot] = id;
 		nextId = id + 1;
@@ -248,6 +256,7 @@ public final class TetherSet {
 		z[slot] = blockZ;
 		state[slot] = anchor ? ANCHOR : PLAIN;
 		distance[slot] = anchor ? 0 : UNREACHABLE;
+		hops[slot] = 0;
 		owner[slot] = ownerIndex;
 		links.addPole(slot);
 		grid.add(slot, cellOfSlot(slot));
@@ -289,15 +298,18 @@ public final class TetherSet {
 
 	/** Drops the empty slots. O(poles), but only after as many removals. */
 	private void compact() {
-		double[] kept = new double[poleCount];
+		double[] keptDistance = new double[poleCount];
+		int[] keptHops = new int[poleCount];
 		int end = 0;
 		for (int slot = 0; slot < slotEnd; slot++) {
 			if (state[slot] != REMOVED) {
-				kept[end++] = distance[slot];
+				keptDistance[end] = distance[slot];
+				keptHops[end++] = hops[slot];
 			}
 		}
 		load(snapshot());
-		distance = kept;
+		distance = keptDistance;
+		hops = keptHops;
 	}
 
 	/**
@@ -316,10 +328,12 @@ public final class TetherSet {
 		IntOpenHashSet changed = new IntOpenHashSet();
 		if (anchor) {
 			distance[slot] = 0;
+			hops[slot] = 0;
 			changed.add(id);
 			lowerFrom(slot, changed);
 		} else if (links.first(slot) == LinkTable.END) {
 			distance[slot] = UNREACHABLE;
+			hops[slot] = 0;
 			changed.add(id);
 		} else {
 			distancesStale = true;
@@ -338,7 +352,7 @@ public final class TetherSet {
 		}
 		SlotQueue queue = new SlotQueue();
 		queue.push(distance[slot], slot);
-		PathDistances.relax(queue, links, x, y, z, distance, lowered -> loweredIds.add(ids[lowered]));
+		PathDistances.relax(queue, links, x, y, z, distance, hops, lowered -> loweredIds.add(ids[lowered]));
 	}
 
 	private void reportDistances(IntOpenHashSet changedIds) {
@@ -367,11 +381,12 @@ public final class TetherSet {
 			if (state[slot] == REMOVED) {
 				continue;
 			}
-			double current = computed.distance[pole++];
-			if (distance[slot] != current) {
-				distance[slot] = current;
+			if (distance[slot] != computed.distance[pole] || hops[slot] != computed.hops[pole]) {
+				distance[slot] = computed.distance[pole];
+				hops[slot] = computed.hops[pole];
 				changed.add(ids[slot]);
 			}
+			pole++;
 		}
 		distancesStale = false;
 		if (!changed.isEmpty()) {
@@ -533,6 +548,14 @@ public final class TetherSet {
 	/** Blocks along the links to the nearest anchor, or {@link #UNREACHABLE}. Never negative or NaN. */
 	public double distance(int id) {
 		return distance[slotOf(id)];
+	}
+
+	/**
+	 * How many links there are on the way that {@link #distance} measures, or the fewest if several ways are equally long;
+	 * 0 for an anchor, and also where none can be reached.
+	 */
+	public int hops(int id) {
+		return hops[slotOf(id)];
 	}
 
 	/** Blocks between the heads of two poles, which is what a link between them adds to a path distance. */

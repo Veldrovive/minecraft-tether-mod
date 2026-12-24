@@ -5,6 +5,7 @@ import static com.aidandevelops.tetherline.core.TestSets.pole;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -31,6 +32,12 @@ class PathDistancesTest {
 		}
 	}
 
+	private void assertHops(int... expected) {
+		for (int id = 0; id < expected.length; id++) {
+			assertEquals(expected[id], set.hops(id), "pole " + id);
+		}
+	}
+
 	@Test
 	void aChainAddsUpItsLinks() {
 		anchor(set, 0, 0);
@@ -38,6 +45,7 @@ class PathDistancesTest {
 		pole(set, 20, 0);
 		pole(set, 20, 14);
 		assertDistances(0, 10, 20, 34);
+		assertHops(0, 1, 2, 3);
 		assertFalse(set.distancesStale());
 	}
 
@@ -49,6 +57,7 @@ class PathDistancesTest {
 		pole(set, 20, -10);
 		double diagonal = Math.sqrt(200);
 		assertDistances(0, 10, 10 + diagonal, 10 + diagonal);
+		assertHops(0, 1, 2, 2);
 	}
 
 	@Test
@@ -59,6 +68,66 @@ class PathDistancesTest {
 		}
 		anchor(set, 60, 0);
 		assertDistances(0, 10, 20, 30, 20, 10, 0);
+		assertHops(0, 1, 2, 3, 2, 1, 0);
+	}
+
+	@Test
+	void linksAreCountedOnTheShortestWayNotOnThatWithTheFewest() {
+		anchor(set, 0, 0);
+		pole(set, 5, 0);
+		pole(set, 10, 0);
+		assertDistances(0, 5, 10);
+		// Straight to the anchor is as long as by way of pole 1, and one link instead of two.
+		assertHops(0, 1, 1);
+		pole(set, 14, 3);
+		assertDistances(0, 5, 10, Math.sqrt(205));
+		assertHops(0, 1, 1, 1);
+	}
+
+	@Test
+	void aCrossLinkDoesNotChangeTheCountOfTheShorterWay() {
+		anchor(set, 0, 0);
+		add(1, 10, 0, 0);
+		add(2, 20, 0, 1);
+		add(3, 0, 15, 0);
+		// From pole 2, which is two links and 20 blocks away, to pole 3, which is one link and 15 blocks away.
+		add(4, 10, 15, 2, 3);
+		assertDistances(0, 10, 20, 15, 25);
+		assertHops(0, 1, 2, 1, 2);
+	}
+
+	/** Two ways of 20 blocks lead to pole 3; the one with fewer links comes second. */
+	@Test
+	void aWayAsLongWithFewerLinksIsCountedAndReported() {
+		anchor(set, 0, 0);
+		add(1, 8, 0, 0);
+		add(2, 14, 0, 1);
+		add(3, 20, 0, 2);
+		add(4, 26, 0, 3);
+		assertHops(0, 1, 2, 3, 4);
+		IntOpenHashSet changed = new IntOpenHashSet();
+		set.setListener(new TetherListener() {
+			@Override
+			public void distancesChanged(IntCollection ids) {
+				changed.addAll(ids);
+			}
+		});
+		add(5, 10, 0, 0, 3);
+		assertDistances(0, 8, 14, 20, 26, 10);
+		assertHops(0, 1, 2, 2, 3, 1);
+		assertEquals(new IntOpenHashSet(IntList.of(3, 4)), changed);
+
+		changed.clear();
+		set.remove(5);
+		assertTrue(set.distancesStale());
+		set.recomputeDistances();
+		assertDistances(0, 8, 14, 20, 26);
+		assertHops(0, 1, 2, 3, 4);
+		assertEquals(new IntOpenHashSet(IntList.of(3, 4)), changed);
+	}
+
+	private void add(int id, int x, int z, int... linkedTo) {
+		set.add(id, x, 0, z, false, null, IntList.of(linkedTo));
 	}
 
 	@Test
@@ -79,6 +148,7 @@ class PathDistancesTest {
 		});
 		pole(set, 0, 12);
 		assertDistances(0, 12, 24, 36, 48, 36, 24, 36, 12);
+		assertHops(0, 1, 2, 3, 4, 3, 2, 3, 1);
 		assertEquals(new IntOpenHashSet(IntList.of(5, 6, 7)), changed);
 	}
 
@@ -90,6 +160,7 @@ class PathDistancesTest {
 		assertDistances(0, TetherSet.UNREACHABLE, TetherSet.UNREACHABLE);
 		set.setAnchor(2, true);
 		assertDistances(0, 10, 0);
+		assertHops(0, 1, 0);
 		assertFalse(set.distancesStale());
 	}
 
@@ -105,6 +176,7 @@ class PathDistancesTest {
 		set.recomputeDistances();
 		assertFalse(set.distancesStale());
 		assertEquals(TetherSet.UNREACHABLE, set.distance(1));
+		assertEquals(0, set.hops(1));
 	}
 
 	@Test
@@ -116,6 +188,7 @@ class PathDistancesTest {
 		assertTrue(set.distancesStale());
 		set.recomputeDistances();
 		assertDistances(20, 10, 0);
+		assertHops(2, 1, 0);
 
 		int alone = anchor(set, 500, 0);
 		set.setAnchor(alone, false);
@@ -150,16 +223,19 @@ class PathDistancesTest {
 		assertTrue(restored.distancesStale());
 		assertTrue(restored.applyDistances(PathDistances.compute(snapshot)));
 		assertEquals(10, restored.distance(1));
+		assertEquals(1, restored.hops(1));
 	}
 
 	/**
 	 * Long random histories. After every step whose distances are not marked stale they must equal a full
-	 * recomputation to the last bit, and a copy of the set kept only from what the listener is told must agree.
+	 * recomputation to the last bit, and a copy of the set kept only from what the listener is told must agree. With odd
+	 * seeds the poles stand on a grid, where many ways are equally long.
 	 */
 	@ParameterizedTest
 	@ValueSource(longs = {1, 2, 3, 4, 5, 6})
 	void incrementalDistancesEqualAFullRecomputation(long seed) {
 		Random random = new Random(seed);
+		int grid = seed % 2 == 0 ? 1 : 4;
 		TetherRules rules = new TetherRules(8, 3, 1, 8);
 		Mirror mirror = new Mirror(set);
 		set.setListener(mirror);
@@ -170,7 +246,8 @@ class PathDistancesTest {
 			// Phases of growing and of shrinking, so that emptied slots get cleared out too.
 			int placeShare = step / 1000 % 2 == 0 ? 85 : 30;
 			if (action < placeShare || ids.isEmpty()) {
-				set.place(random.nextInt(100), random.nextInt(100), random.nextInt(100), random.nextInt(40) == 0, rules,
+				set.place(random.nextInt(100) / grid * grid, grid == 1 ? random.nextInt(100) : 64 * random.nextInt(2),
+						random.nextInt(100) / grid * grid, random.nextInt(40) == 0, rules,
 						(ax, ay, az, bx, by, bz) -> random.nextInt(5) != 0);
 			} else if (action < 97) {
 				set.remove(ids.getInt(random.nextInt(ids.size())));
@@ -179,7 +256,7 @@ class PathDistancesTest {
 				set.setAnchor(id, !set.isAnchor(id));
 			}
 
-			double[] full = PathDistances.compute(set.snapshot()).distance;
+			PathDistances full = PathDistances.compute(set.snapshot());
 			if (!set.distancesStale()) {
 				currentWithoutRecomputing++;
 				assertArrayMatches(full);
@@ -195,8 +272,7 @@ class PathDistancesTest {
 			}
 		}
 		assertTrue(currentWithoutRecomputing > 1000);
-		assertArrayEquals(bellmanFord(set.snapshot()),
-				PathDistances.compute(set.snapshot()).distance);
+		assertIsRight(set.snapshot());
 	}
 
 	/**
@@ -227,8 +303,8 @@ class PathDistancesTest {
 		assertTrue(lowered[0] > 1000);
 
 		TetherSnapshot snapshot = farSet.snapshot();
+		assertIsRight(snapshot);
 		double[] full = PathDistances.compute(snapshot).distance;
-		assertArrayEquals(bellmanFord(snapshot), full);
 		Set<Double> exact = new HashSet<>();
 		Set<Float> rounded = new HashSet<>();
 		for (int pole = 0; pole < full.length; pole++) {
@@ -239,15 +315,17 @@ class PathDistancesTest {
 		assertTrue(rounded.size() * 10 < exact.size());
 	}
 
-	private void assertArrayMatches(double[] full) {
+	private void assertArrayMatches(PathDistances full) {
 		TetherSnapshot snapshot = set.snapshot();
-		for (int pole = 0; pole < full.length; pole++) {
-			assertEquals(full[pole], set.distance(snapshot.id(pole)));
+		for (int pole = 0; pole < full.distance.length; pole++) {
+			assertEquals(full.distance[pole], set.distance(snapshot.id(pole)));
+			assertEquals(full.hops[pole], set.hops(snapshot.id(pole)));
 		}
 	}
 
-	/** The definition of the distances, with no cleverness, to check the full computation itself. */
-	private static double[] bellmanFord(TetherSnapshot snapshot) {
+	/** Checks the full computation itself against the definition of both, with no cleverness: Bellman and Ford's way. */
+	private static void assertIsRight(TetherSnapshot snapshot) {
+		int[] hops = new int[snapshot.poleCount()];
 		double[] distance = new double[snapshot.poleCount()];
 		Arrays.setAll(distance, pole -> snapshot.isAnchor(pole) ? 0 : TetherSet.UNREACHABLE);
 		boolean changed = true;
@@ -257,29 +335,42 @@ class PathDistancesTest {
 				for (int link = snapshot.linkStart(pole); link < snapshot.linkStart(pole + 1); link++) {
 					int lower = snapshot.lowerPole(link);
 					double length = PathDistances.length(snapshot.x, snapshot.y, snapshot.z, pole, lower);
-					if (distance[lower] + length < distance[pole]) {
-						distance[pole] = distance[lower] + length;
-						changed = true;
-					}
-					if (distance[pole] + length < distance[lower]) {
-						distance[lower] = distance[pole] + length;
-						changed = true;
-					}
+					changed |= improve(distance, hops, lower, pole, length) | improve(distance, hops, pole, lower, length);
 				}
 			}
 		}
-		return distance;
+		PathDistances full = PathDistances.compute(snapshot);
+		assertArrayEquals(distance, full.distance);
+		assertArrayEquals(hops, full.hops);
+	}
+
+	private static boolean improve(double[] distance, int[] hops, int from, int to, double length) {
+		double through = distance[from] + length;
+		if (through < distance[to] || through == distance[to] && through < TetherSet.UNREACHABLE
+				&& hops[from] + 1 < hops[to]) {
+			distance[to] = through;
+			hops[to] = hops[from] + 1;
+			return true;
+		}
+		return false;
 	}
 
 	/** What a renderer would know: only what it was told. */
 	private static final class Mirror implements TetherListener {
 		private final TetherSet set;
-		private final Map<Integer, Double> distances = new HashMap<>();
+		private final Map<Integer, Way> distances = new HashMap<>();
 		private final Set<Integer> anchors = new HashSet<>();
 		private final Set<Long> links = new HashSet<>();
 
+		private record Way(double distance, int hops) {
+		}
+
 		private Mirror(TetherSet set) {
 			this.set = set;
+		}
+
+		private Way way(int id) {
+			return new Way(set.distance(id), set.hops(id));
 		}
 
 		private static long link(int lowerId, int higherId) {
@@ -289,7 +380,7 @@ class PathDistancesTest {
 
 		@Override
 		public void poleAdded(int id) {
-			distances.put(id, set.distance(id));
+			distances.put(id, way(id));
 			if (set.isAnchor(id)) {
 				anchors.add(id);
 			}
@@ -320,15 +411,15 @@ class PathDistancesTest {
 
 		@Override
 		public void distancesChanged(IntCollection ids) {
-			ids.forEach((int id) -> assertTrue(distances.put(id, set.distance(id)) != set.distance(id)));
+			ids.forEach((int id) -> assertNotEquals(distances.put(id, way(id)), way(id)));
 		}
 
 		private void assertAgrees() {
-			Map<Integer, Double> actualDistances = new HashMap<>();
+			Map<Integer, Way> actualDistances = new HashMap<>();
 			Set<Integer> actualAnchors = new HashSet<>();
 			Set<Long> actualLinks = new HashSet<>();
 			for (int id : TestSets.ids(set)) {
-				actualDistances.put(id, set.distance(id));
+				actualDistances.put(id, way(id));
 				if (set.isAnchor(id)) {
 					actualAnchors.add(id);
 				}

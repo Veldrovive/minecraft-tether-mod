@@ -29,7 +29,7 @@ public interface TetherListener {
 	}
 
 	/**
-	 * The path distance of these poles changed, which affects every link that ends at them.
+	 * The path distance of these poles changed, in blocks or in links, which affects every link that ends at them.
 	 *
 	 * @param ids each pole once, in no particular order; valid only during the call
 	 */
