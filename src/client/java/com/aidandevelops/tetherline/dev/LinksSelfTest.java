@@ -1,7 +1,6 @@
 package com.aidandevelops.tetherline.dev;
 
 import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_ARRIVE;
-import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_SHOW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -9,40 +8,26 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.minecraft.client.Minecraft;
 
 import com.aidandevelops.tetherline.Tetherline;
-import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.client.TetherActions;
 import com.aidandevelops.tetherline.client.TetherWorld;
 import com.aidandevelops.tetherline.core.PolePosition;
-import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.render.TetherStyle;
 
 /**
  * Lays poles in the arrangements that decide whether the links look right, with the real keys, checks which links they
  * have, and takes a picture of each from above. Quits at the end.
  */
-final class LinksSelfTest implements ClientTickEvents.EndTick {
-	private final Minecraft client = Minecraft.getInstance();
-	private final TetherlineConfig config = TetherlineConfig.get();
-	private final TetherWorld world;
-	private final TestTrail field;
-	private final Script script = new Script();
-	private final TestKeyboard keyboard = new TestKeyboard(script);
+final class LinksSelfTest extends TrailSelfTest {
 	/** Ids in the order in which the poles of an arrangement were placed, by which links are named. */
 	private final List<Integer> placed = new ArrayList<>();
 
 	LinksSelfTest(TetherWorld world, TetherActions actions) {
-		this.world = world;
-		field = new TestTrail(world, actions);
+		super(world, actions);
 
-		field.make(script);
-		script.run(() -> {
-			config.style = TetherStyle.ROPE;
-			config.save();
-		});
+		trail.make(script);
+		use(TetherStyle.ROPE);
 		cluster();
 		int[][] run = new int[12][];
 		for (int i = 0; i < run.length; i++) {
@@ -67,13 +52,6 @@ final class LinksSelfTest implements ClientTickEvents.EndTick {
 		poleInTheMiddle();
 		removal();
 		script.run(client::stop);
-	}
-
-	@Override
-	public void onEndTick(Minecraft client) {
-		if (TestWorld.isReady(client)) {
-			script.tick();
-		}
 	}
 
 	private void cluster() {
@@ -104,10 +82,7 @@ final class LinksSelfTest implements ClientTickEvents.EndTick {
 	}
 
 	private void linkDistance(int blocks) {
-		script.run(() -> {
-			config.linkDistance = blocks;
-			config.save();
-		}).waitTicks(TICKS_TO_ARRIVE);
+		script.run(() -> change(settings -> settings.linkDistance = blocks)).waitTicks(TICKS_TO_ARRIVE);
 	}
 
 	private void poleInTheMiddle() {
@@ -124,8 +99,7 @@ final class LinksSelfTest implements ClientTickEvents.EndTick {
 		place(new int[][] {{4, 0}, {11, 0}, {18, 0}, {25, 0}, {32, 0}});
 		check("trail", "0-1", "1-2", "2-3", "3-4");
 		picture("trail", 18, 0, 20);
-		script.run(() -> TestWorld.lookFrom(client, x(18), field.y(), z(2), x(18), field.y() + 0.5, z(0)))
-				.waitTicks(TICKS_TO_ARRIVE);
+		look(18.5, 2.5, 18.5, 0.5, 0.5);
 		keyboard.press(InputConstants.KEY_J, 'j');
 		script.waitFor("J removes the pole looked at", () -> !set().contains(placed.get(2)));
 		check("trail without its middle", "0-1", "1-3", "3-4");
@@ -142,14 +116,13 @@ final class LinksSelfTest implements ClientTickEvents.EndTick {
 	/** J where the player stands, who looks over the heads of the poles so as not to look at one. */
 	private void place(int[][] poles) {
 		for (int[] pole : poles) {
-			script.run(() -> TestWorld.lookFrom(client, x(pole[0]), field.y(), z(pole[1]), x(pole[0]), field.y() + 12.0,
-					z(pole[1]) + 9.0)).waitTicks(TICKS_TO_ARRIVE);
+			look(pole[0] + 0.5, pole[1] + 0.5, pole[0] + 0.5, 12.0, pole[1] + 9.5);
 			keyboard.press(InputConstants.KEY_J, 'j');
 			script.run(() -> {
 				int id = set().nextId() - 1;
 				Script.check("J places a pole at " + pole[0] + ", " + pole[1], set().contains(id) && !placed.contains(id)
-						&& set().position(id).equals(PolePosition.onFloor((int) Math.floor(x(pole[0])),
-								(int) field.y() * 16, (int) Math.floor(z(pole[1])))));
+						&& set().position(id).equals(PolePosition.onFloor(trail.originX() + pole[0],
+								(int) trail.y() * 16, trail.originZ() + pole[1])));
 				placed.add(id);
 			});
 		}
@@ -167,30 +140,14 @@ final class LinksSelfTest implements ClientTickEvents.EndTick {
 	}
 
 	private void picture(String name, int x, int z, int height) {
-		script.run(() -> {
-			TestWorld.command(client, "gamemode spectator @s");
-			client.gui.hud.toggle();
-			TestWorld.lookFrom(client, x(x), field.y() + height, z(z) + height * 0.2, x(x), field.y(), z(z));
-		}).waitTicks(TICKS_TO_ARRIVE).screenshot("links-" + name).run(() -> {
-			client.gui.hud.toggle();
-			TestWorld.command(client, "gamemode creative @s");
-		}).waitTicks(TICKS_TO_SHOW);
+		startViewing();
+		look(x + 0.5, height, z + 0.5 + height * 0.2, x + 0.5, 0.0, z + 0.5);
+		script.screenshot("links-" + name);
+		stopViewing();
 	}
 
 	private void clear() {
 		script.run(() -> client.player.connection.sendCommand("tetherline clear all"))
 				.waitFor("all poles are cleared", () -> set().poleCount() == 0).run(placed::clear);
-	}
-
-	private double x(int x) {
-		return field.x(0) + x;
-	}
-
-	private double z(int z) {
-		return field.z(0) + z;
-	}
-
-	private TetherSet set() {
-		return world.tethers();
 	}
 }

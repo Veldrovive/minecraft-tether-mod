@@ -5,7 +5,6 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
@@ -21,13 +20,11 @@ import com.aidandevelops.tetherline.io.TetherFiles;
  * same tethers are there again, clears them all with the command and quits. If there is a file of tethers for the save's
  * Nether from before the mod had a server side, also checks that they were moved into the save.
  */
-final class PlayVerifySelfTest implements ClientTickEvents.EndTick {
+final class PlayVerifySelfTest extends ScriptedSelfTest {
 	private static final int TICKS_FOR_CHUNKS = 200;
 
-	private final Script script = new Script();
-
 	PlayVerifySelfTest(TetherWorld world) {
-		Minecraft client = Minecraft.getInstance();
+		super(true);
 		script.waitFor("the tethers are loaded", () -> world.tethers() != null && !world.tethers().distancesStale()).run(() -> {
 			String loaded = TetherDump.of(world.tethers());
 			Tetherline.LOGGER.info("Self-test: loaded {} poles, {} links\n{}", world.tethers().poleCount(),
@@ -66,13 +63,6 @@ final class PlayVerifySelfTest implements ClientTickEvents.EndTick {
 			return Files.readString(client.gameDirectory.toPath().resolve(TetherDump.FILE));
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);
-		}
-	}
-
-	@Override
-	public void onEndTick(Minecraft client) {
-		if (TestWorld.isReady(client)) {
-			script.tick();
 		}
 	}
 }

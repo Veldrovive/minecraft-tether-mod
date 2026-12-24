@@ -10,8 +10,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
 
 import com.aidandevelops.tetherline.Tetherline;
@@ -32,7 +30,7 @@ import com.aidandevelops.tetherline.network.TetherPayloads;
  * locked settings, visits the Nether, leaves and joins again, lives through a restart of the server, and at last uploads so many tethers that they
  * need several of the game's packets. Says in the log when something has to be done on the server.
  */
-final class ServerSelfTest implements ClientTickEvents.EndTick {
+final class ServerSelfTest extends TrailSelfTest {
 	private static final String OVERWORLD = "minecraft:overworld";
 	/** Together more than a megabyte, the most that one packet to a client can hold. */
 	private static final int LARGE_UPLOADS = 14;
@@ -40,19 +38,12 @@ final class ServerSelfTest implements ClientTickEvents.EndTick {
 	private static final int LARGE_ROW_SPACING = 20;
 	private static final int LARGE_ROW_LENGTH = 1_000;
 
-	private final Minecraft client = Minecraft.getInstance();
-	private final TetherWorld world;
-	private final TetherActions actions;
-	private final TestTrail trail;
 	private final TestServer server;
-	private final Script script = new Script();
 	private TetherSnapshot own;
 	private String dumpBefore;
 
 	ServerSelfTest(TetherWorld world, TetherActions actions) {
-		this.world = world;
-		this.actions = actions;
-		trail = new TestTrail(world, actions);
+		super(world, actions, false);
 		server = new TestServer(world);
 
 		server.join(script, true);
@@ -70,11 +61,6 @@ final class ServerSelfTest implements ClientTickEvents.EndTick {
 		script.waitTicks(TICKS_FOR_CHUNKS).screenshot("server-04-after-restart");
 		uploadMany();
 		script.run(client::stop);
-	}
-
-	@Override
-	public void onEndTick(Minecraft client) {
-		script.tick();
 	}
 
 	private Path ownFile() {
@@ -195,9 +181,5 @@ final class ServerSelfTest implements ClientTickEvents.EndTick {
 			}
 		}
 		return rows.snapshot();
-	}
-
-	private TetherSet set() {
-		return world.tethers();
 	}
 }

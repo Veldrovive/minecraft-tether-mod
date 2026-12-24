@@ -9,13 +9,10 @@ import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_SHOW;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
-import java.util.Locale;
 import java.util.function.Consumer;
 
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
 
 import com.aidandevelops.tetherline.Tetherline;
@@ -38,7 +35,7 @@ import com.aidandevelops.tetherline.render.WaveAnimation;
  * does to the same view, by night for the light, and quits.
  * Expects the default settings and leaves others.
  */
-final class SettingsSelfTest implements ClientTickEvents.EndTick {
+final class SettingsSelfTest extends TrailSelfTest {
 	/** Beside the last link, in blocks: close enough to be connected. */
 	private static final double VIEW_DISTANCE = 7.0;
 	/** Within the default draw distance, but not within the shortest. */
@@ -49,22 +46,14 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 	/** For the light engine to notice and the world around the poles to be meshed again. */
 	private static final int TICKS_FOR_LIGHT = 60;
 
-	private final Minecraft client = Minecraft.getInstance();
-	private final TetherlineConfig config = TetherlineConfig.get();
 	private final TetherRenderer renderer;
-	private final TetherWorld world;
-	private final TetherActions actions;
 	private final PlayerConnection connection;
-	private final TestTrail trail;
-	private final Script script = new Script();
 	private int linksBefore;
 
 	SettingsSelfTest(TetherRenderer renderer, TetherWorld world, TetherActions actions, PlayerConnection connection) {
+		super(world, actions);
 		this.renderer = renderer;
-		this.world = world;
-		this.actions = actions;
 		this.connection = connection;
-		trail = new TestTrail(world, actions);
 
 		trail.lay(script);
 		script.run(() -> ClientPlayNetworking.send(new TetherPayloads.SwitchAnchor(trail.id(LAST))));
@@ -75,13 +64,6 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 		changeDrawDistance();
 		changeLight();
 		script.run(client::stop);
-	}
-
-	@Override
-	public void onEndTick(Minecraft client) {
-		if (TestWorld.isReady(client)) {
-			script.tick();
-		}
 	}
 
 	private void changeLook() {
@@ -118,7 +100,7 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 		script.screenshot("settings-08-no-player-ribbon");
 		for (TetherStyle style : new TetherStyle[] {TetherStyle.ROPE, TetherStyle.CHAIN, TetherStyle.GLOW}) {
 			change("the style " + style, settings -> settings.style = style);
-			script.screenshot("settings-style-" + style.name().toLowerCase(Locale.ROOT));
+			script.screenshot("settings-style-" + nameOf(style));
 		}
 	}
 
@@ -163,7 +145,7 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 
 	/** Dimming and wiggle at once, in two pictures a second apart. */
 	private void showBoth(TetherStyle style) {
-		String name = "settings-both-" + style.name().toLowerCase(Locale.ROOT);
+		String name = "settings-both-" + nameOf(style);
 		script.run(() -> TestSettingsScreen.open(client)).waitTicks(TICKS_TO_ARRIVE).run(() -> {
 			TestSettingsScreen.tabBar(client).selectTab(WAVES_TAB, false);
 			TestSettingsScreen.change(client, "style", style);
@@ -238,11 +220,11 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 					check("20 blocks are within reach", ConnectionProbe.State.CONNECTED);
 					Script.check("the spool goes by the new distance",
 							Math.abs(connection.spool().lineLeft() - (1.0 - 20.0 / 32.0)) < 0.01);
-					linksBefore = world.tethers().linkCount();
+					linksBefore = set().linkCount();
 					actions.placeOrRemoveTether(client.player);
 				}).waitTicks(TICKS_TO_SHOW).run(() -> {
-					Script.check("a new pole makes one link", world.tethers().poleCount() == POLE_COUNT + 1
-							&& world.tethers().linkCount() == linksBefore + 1);
+					Script.check("a new pole makes one link", set().poleCount() == POLE_COUNT + 1
+							&& set().linkCount() == linksBefore + 1);
 					trail.removePoleAtFeet();
 					TestWorld.command(client, "tetherline reload");
 				}).waitTicks(TICKS_TO_SHOW).run(() -> Script.check("the command to reload changes nothing",
@@ -288,7 +270,7 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 				.screenshot("settings-17-night-bright-poles");
 		trail.visitNether(script, () -> checkLit("no pole is lit in the nether", 0));
 		script.waitFor("the overworld's tethers come back", () -> client.level.dimension() == Level.OVERWORLD
-				&& world.tethers() != null && world.tethers().poleCount() == POLE_COUNT).waitTicks(TICKS_FOR_CHUNKS);
+				&& set() != null && set().poleCount() == POLE_COUNT).waitTicks(TICKS_FOR_CHUNKS);
 		// From the other side, so that poles that were behind the camera when they became lights are looked at.
 		script.run(() -> TestWorld.lookFrom(client, trail.x(LAST) + 6.0, trail.y() + 4.0, trail.z(LAST), trail.x(0),
 				trail.y(), trail.z(0))).waitTicks(TICKS_TO_ARRIVE).run(() -> checkLit("back in the overworld all "
@@ -310,8 +292,7 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 
 	private void change(String what, Consumer<TetherlineConfig> change) {
 		script.run(() -> {
-			change.accept(config);
-			config.save();
+			change(change);
 			Tetherline.LOGGER.info("Self-test: applied: {}", what);
 		}).waitTicks(TICKS_TO_SHOW);
 	}

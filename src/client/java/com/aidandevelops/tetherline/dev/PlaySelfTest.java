@@ -5,14 +5,9 @@ import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_FOR_CHUNKS;
 import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_ARRIVE;
 import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_SHOW;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.util.Locale;
 
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.CameraType;
-import net.minecraft.client.Minecraft;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.Level;
 
@@ -31,15 +26,10 @@ import com.aidandevelops.tetherline.core.TetherSet;
  * anchor from the inventory, uses the command and changes dimension, all through the code the keys and the chat use. Takes screenshots, checks the model on the way,
  * writes down what it left behind for {@link PlayVerifySelfTest} and quits.
  */
-final class PlaySelfTest implements ClientTickEvents.EndTick {
+final class PlaySelfTest extends TrailSelfTest {
 	private static final int TICKS_UNTIL_SPOOL_HIDES = 60;
 
-	private final Minecraft client = Minecraft.getInstance();
-	private final TetherWorld world;
-	private final TetherActions actions;
 	private final PlayerConnection connection;
-	private final TestTrail trail;
-	private final Script script = new Script();
 
 	private int polesBefore;
 	private int linksBefore;
@@ -47,28 +37,19 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 
 	PlaySelfTest(TetherWorld world, TetherActions actions, PlayerConnection connection, LookedAtPole lookedAt,
 			PoleHint hint) {
-		this.world = world;
-		this.actions = actions;
+		super(world, actions);
 		this.connection = connection;
 
-		trail = new TestTrail(world, actions);
 		trail.lay(script);
 		lookAtTrail();
 		walkAway();
 		goBehindWall();
 		switchAnchor();
 		removePole();
-		new InteractionSteps(script, trail, world, connection, lookedAt, hint).add();
+		new InteractionSteps(this, connection, lookedAt, hint).add();
 		useCommand();
 		changeDimension();
 		leaveUnsaved();
-	}
-
-	@Override
-	public void onEndTick(Minecraft client) {
-		if (TestWorld.isReady(client)) {
-			script.tick();
-		}
 	}
 
 	private void lookAtTrail() {
@@ -90,12 +71,12 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 	private void walkAway() {
 		trail.standPastLast(script, 1);
 		script.run(() -> checkLine("next to the pole", 1.0)).screenshot("play-03-spool-full");
-		atEveryGuiScale("full");
+		viewAtEveryGuiScale("full");
 		trail.standPastLast(script, 4);
 		script.run(() -> checkLine("four blocks away", 4.0)).screenshot("play-03-four-blocks");
 		trail.standPastLast(script, 8);
 		script.run(() -> checkLine("half way", 8.0)).screenshot("play-04-spool-half");
-		atEveryGuiScale("half");
+		viewAtEveryGuiScale("half");
 		script.run(() -> {
 			client.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 			// Turned halfway away from the pole, so that the player does not hide the ribbon.
@@ -105,7 +86,7 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 				.run(() -> client.options.setCameraType(CameraType.FIRST_PERSON));
 		trail.standPastLast(script, 14);
 		script.run(() -> checkLine("near the end of the line", 14.0)).screenshot("play-07-spool-near-end");
-		atEveryGuiScale("near-end");
+		viewAtEveryGuiScale("near-end");
 		trail.standPastLast(script, 20);
 		script.run(() -> {
 			log("out of range");
@@ -116,14 +97,9 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 		}).screenshot("play-09-spool-hidden");
 	}
 
-	/** The spool must be crisp and readable at each. Goes back to the automatic scale. */
-	private void atEveryGuiScale(String spool) {
-		for (int guiScale = 1; guiScale <= 4; guiScale++) {
-			int scale = guiScale;
-			script.run(() -> client.options.guiScale().set(scale)).waitTicks(TICKS_TO_SHOW)
-					.screenshot("play-05-spool-" + spool + "-gui-scale-" + scale);
-		}
-		script.run(() -> client.options.guiScale().set(0)).waitTicks(TICKS_TO_SHOW);
+	/** The spool must be crisp and readable at each. */
+	private void viewAtEveryGuiScale(String spool) {
+		atEveryGuiScale(scale -> script.screenshot("play-05-spool-" + spool + "-gui-scale-" + scale));
 	}
 
 	private void goBehindWall() {
@@ -133,7 +109,7 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 			Script.check("the wall blocks the connection", state() == ConnectionProbe.State.BLOCKED);
 			Script.check("the spool shows it", spoolState() == SpoolGauge.State.BLOCKED);
 		}).screenshot("play-10-spool-blocked");
-		atEveryGuiScale("blocked");
+		viewAtEveryGuiScale("blocked");
 		script.run(() -> {
 			remember();
 			actions.placeOrRemoveTether(client.player);
@@ -210,12 +186,7 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 			actions.placeOrSwitchAnchor(client.player);
 		}).waitFor("a last anchor stands", () -> set().poleCount() == polesBefore + 1).run(() -> {
 			log("quitting");
-			try {
-				Files.writeString(client.gameDirectory.toPath().resolve(TetherDump.FILE), TetherDump.of(set()));
-			} catch (IOException e) {
-				throw new UncheckedIOException(e);
-			}
-			client.stop();
+			writeDownAndQuit();
 		});
 	}
 
@@ -237,10 +208,6 @@ final class PlaySelfTest implements ClientTickEvents.EndTick {
 		Tetherline.LOGGER.info(String.format(Locale.ROOT, "Self-test: %s: %d poles, %d links, %s, spool %s with "
 				+ "%.2f of the line left%n%s", moment, set().poleCount(), set().linkCount(), probe, spoolState(),
 				connection.spool().lineLeft(), TetherDump.of(set())));
-	}
-
-	private TetherSet set() {
-		return world.tethers();
 	}
 
 	private ConnectionProbe.State state() {

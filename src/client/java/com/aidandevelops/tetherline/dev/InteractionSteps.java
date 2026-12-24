@@ -4,13 +4,9 @@ import static com.aidandevelops.tetherline.dev.TestTrail.LAST;
 import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_ARRIVE;
 import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_SHOW;
 
-import java.util.Arrays;
-
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.InputType;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -39,12 +35,11 @@ import com.aidandevelops.tetherline.client.LookedAtPole;
 import com.aidandevelops.tetherline.client.PlayerConnection;
 import com.aidandevelops.tetherline.client.PoleHint;
 import com.aidandevelops.tetherline.client.SpoolGauge;
-import com.aidandevelops.tetherline.client.TetherWorld;
 import com.aidandevelops.tetherline.core.TetherSet;
 
 /**
- * The part of {@link PlaySelfTest} about the pole looked at and the inventory button. Presses keys and buttons the way the
- * game's own input handlers do, so everything from the key mapping on is what a player's press goes through.
+ * The part of {@link PlaySelfTest} about the pole looked at and the inventory button. Keys and buttons go in by
+ * way of {@link TestKeyboard}.
  */
 final class InteractionSteps {
 	/** A pole away from the trail, on the same field: blocks from the last pole. */
@@ -57,11 +52,11 @@ final class InteractionSteps {
 	private static final String BLOCK = "stone";
 	private static final String GRASS = "short_grass";
 
-	private final Minecraft client = Minecraft.getInstance();
-	private final TetherlineConfig config = TetherlineConfig.get();
+	private final PlaySelfTest test;
+	private final Minecraft client;
 	private final Script script;
+	private final TestKeyboard keyboard;
 	private final TestTrail trail;
-	private final TetherWorld world;
 	private final PlayerConnection connection;
 	private final LookedAtPole lookedAt;
 	private final PoleHint hint;
@@ -69,11 +64,12 @@ final class InteractionSteps {
 	private int polesBefore;
 	private int recipeBookBefore;
 
-	InteractionSteps(Script script, TestTrail trail, TetherWorld world, PlayerConnection connection,
-			LookedAtPole lookedAt, PoleHint hint) {
-		this.script = script;
-		this.trail = trail;
-		this.world = world;
+	InteractionSteps(PlaySelfTest test, PlayerConnection connection, LookedAtPole lookedAt, PoleHint hint) {
+		this.test = test;
+		client = test.client;
+		script = test.script;
+		keyboard = test.keyboard;
+		trail = test.trail;
 		this.connection = connection;
 		this.lookedAt = lookedAt;
 		this.hint = hint;
@@ -93,19 +89,19 @@ final class InteractionSteps {
 	private void lookAndPressKeys() {
 		placeAndLook();
 		script.run(() -> checkHint("a pole", "Left Button or J: remove   K: make anchor"))
-				.screenshot("play-20-hint-pole").run(() -> press(ownKey("place_anchor"))).waitTicks(TICKS_TO_SHOW)
-				.run(() -> {
-					release(ownKey("place_anchor"));
-					Script.check("K makes the pole looked at an anchor", set().isAnchor(pole));
-					checkHint("an anchor", "Left Button or J: remove   K: make tether");
-				}).screenshot("play-21-hint-anchor").run(() -> client.gui.hud.toggle()).waitTicks(TICKS_TO_SHOW)
+				.screenshot("play-20-hint-pole");
+		keyboard.press(InputConstants.KEY_K, 'k');
+		script.run(() -> {
+			Script.check("K makes the pole looked at an anchor", set().isAnchor(pole));
+			checkHint("an anchor", "Left Button or J: remove   K: make tether");
+		}).screenshot("play-21-hint-anchor").run(() -> client.gui.hud.toggle()).waitTicks(TICKS_TO_SHOW)
 				.screenshot("play-22-hint-hud-hidden").run(() -> client.gui.hud.toggle());
 		lookAtSky();
 		script.run(() -> Script.check("looking elsewhere, there is no pole and no hint", nothingLookedAt()))
 				.screenshot("play-23-hint-gone");
 		lookAtPole();
-		script.run(() -> press(ownKey("place_tether"))).waitTicks(TICKS_TO_SHOW).run(() -> {
-			release(ownKey("place_tether"));
+		keyboard.press(InputConstants.KEY_J, 'j');
+		script.run(() -> {
 			Script.check("J removes the pole looked at", !set().contains(pole));
 			checkBlockBehind("J leaves the block behind alone", true);
 			Script.check("the hint is gone with the pole", nothingLookedAt());
@@ -114,7 +110,7 @@ final class InteractionSteps {
 
 	private void click() {
 		placeAndLook();
-		script.run(() -> press(client.options.keyAttack)).waitTicks(1).run(() -> {
+		script.run(() -> keyboard.hold(client.options.keyAttack)).waitTicks(1).run(() -> {
 			Script.check("a click on a pole does not swing the arm", !client.player.isSwinging());
 			// Without the mouse the game does not mine while the button is held, and the next check proves less.
 			Tetherline.LOGGER.info("Self-test: the game has the mouse: {}", client.mouseHandler.isMouseGrabbed());
@@ -122,10 +118,10 @@ final class InteractionSteps {
 			Script.check("but removes it", !set().contains(pole));
 			checkBlockBehind("the block behind stands, though the button is still down", true);
 			Script.check("and is not being mined", !client.gameMode.isDestroying());
-			release(client.options.keyAttack);
-			press(client.options.keyAttack);
+			keyboard.letGo(client.options.keyAttack);
+			keyboard.hold(client.options.keyAttack);
 		}).waitTicks(TICKS_TO_SHOW).run(() -> {
-			release(client.options.keyAttack);
+			keyboard.letGo(client.options.keyAttack);
 			checkBlockBehind("the next click hits it", false);
 		});
 	}
@@ -133,30 +129,26 @@ final class InteractionSteps {
 	private void hold() {
 		placeAndLook();
 		lookAtSky();
-		script.run(() -> press(client.options.keyAttack));
+		script.run(() -> keyboard.hold(client.options.keyAttack));
 		lookAtPole();
 		script.run(() -> {
-			release(client.options.keyAttack);
+			keyboard.letGo(client.options.keyAttack);
 			Script.check("a button held down since before does not remove the pole", lookedAt.id() == pole);
 		});
 		removePole();
 	}
 
 	private void clickWithSettingOff() {
-		script.run(() -> {
-			config.clickRemovesPole = false;
-			config.save();
-		});
+		script.run(() -> test.change(settings -> settings.clickRemovesPole = false));
 		placeAndLook();
 		script.run(() -> {
 			checkHint("a pole that cannot be clicked", "J: remove   K: make anchor");
-			press(client.options.keyAttack);
+			keyboard.hold(client.options.keyAttack);
 		}).screenshot("play-24-hint-without-click").waitTicks(TICKS_TO_SHOW).run(() -> {
-			release(client.options.keyAttack);
+			keyboard.letGo(client.options.keyAttack);
 			Script.check("with the setting off a click does nothing to the pole", set().contains(pole));
 			checkBlockBehind("but hits the block behind", false);
-			config.clickRemovesPole = true;
-			config.save();
+			test.change(settings -> settings.clickRemovesPole = true);
 		});
 		removePole();
 	}
@@ -192,11 +184,11 @@ final class InteractionSteps {
 							&& hit.getBlockPos().equals(blockAt(1, 0)) && isGrass(1));
 			Script.check("in grass the pole is looked at", lookedAt.id() == pole);
 			checkHint("a pole in grass", "Left Button or J: remove   K: make anchor");
-		}).screenshot("play-26-pole-in-grass").run(() -> press(client.options.keyAttack)).waitTicks(TICKS_TO_SHOW)
+		}).screenshot("play-26-pole-in-grass").run(() -> keyboard.hold(client.options.keyAttack)).waitTicks(TICKS_TO_SHOW)
 				.run(() -> {
 					Script.check("a click removes the pole in grass", !set().contains(pole));
 					Script.check("the grass still stands, though the button is still down", isGrass(0) && isGrass(1));
-					release(client.options.keyAttack);
+					keyboard.letGo(client.options.keyAttack);
 					setBlock(0, 0, "air");
 					setBlock(1, 0, "air");
 				}).waitTicks(TICKS_TO_SHOW);
@@ -227,16 +219,14 @@ final class InteractionSteps {
 		clickWithItemInHand();
 		script.run(() -> {
 			trail.remove(trail.poleAtFeet());
-			config.spoolCorner = TetherlineConfig.Corner.BOTTOM_LEFT;
-			config.save();
+			test.change(settings -> settings.spoolCorner = TetherlineConfig.Corner.BOTTOM_LEFT);
 		});
 		openInventory(InventoryScreen.class);
 		script.run(() -> checkButtonPlace("in the left corner")).run(this::clickRecipeBook).waitTicks(TICKS_TO_SHOW)
 				.run(() -> checkButtonPlace("in the left corner, recipe book open")).screenshot("play-42-left-corner")
 				.run(this::clickRecipeBook).run(() -> {
 					client.gui.screen().onClose();
-					config.spoolCorner = TetherlineConfig.Corner.BOTTOM_RIGHT;
-					config.save();
+					test.change(settings -> settings.spoolCorner = TetherlineConfig.Corner.BOTTOM_RIGHT);
 					TestWorld.command(client, "gamemode creative @s");
 				}).waitTicks(TICKS_TO_ARRIVE);
 		openInventory(CreativeModeInventoryScreen.class);
@@ -245,16 +235,14 @@ final class InteractionSteps {
 		}).waitTicks(TICKS_TO_SHOW).screenshot("play-44-creative-highlighted").run(() -> clickOn(button()))
 				.waitTicks(TICKS_TO_SHOW).run(() -> checkAnchorPlaced("a click in creative")).run(() -> {
 					trail.remove(trail.poleAtFeet());
-					config.showInventoryButton = false;
-					config.save();
+					test.change(settings -> settings.showInventoryButton = false);
 				});
 		openInventory(CreativeModeInventoryScreen.class);
 		script.run(() -> {
 			Script.check("with the setting off there is no button", button() == null);
 		}).screenshot("play-45-setting-off").run(() -> {
 			client.gui.screen().onClose();
-			config.showInventoryButton = true;
-			config.save();
+			test.change(settings -> settings.showInventoryButton = true);
 		}).waitTicks(TICKS_TO_SHOW);
 		removePole();
 	}
@@ -274,15 +262,10 @@ final class InteractionSteps {
 				.run(() -> Script.check("the Tab key comes to the button", focusWithTab())).waitTicks(TICKS_TO_SHOW)
 				.run(() -> Script.check("and lights it up", button().isHighlighted()))
 				.screenshot("play-33-inventory-tooltip");
-		for (int guiScale = 1; guiScale <= 4; guiScale++) {
-			int scale = guiScale;
-			script.run(() -> client.options.guiScale().set(scale)).waitTicks(TICKS_TO_SHOW)
-					.run(() -> checkButtonPlace("GUI scale " + scale)).screenshot("play-34-button-gui-scale-" + scale)
-					.run(this::focusWithTab).waitTicks(TICKS_TO_SHOW)
-					.screenshot("play-35-highlighted-gui-scale-" + scale);
-		}
-		script.run(() -> client.options.guiScale().set(0)).waitTicks(TICKS_TO_SHOW)
-				.run(() -> client.gui.screen().onClose()).waitTicks(TICKS_TO_SHOW);
+		test.atEveryGuiScale(scale -> script.run(() -> checkButtonPlace("GUI scale " + scale))
+				.screenshot("play-34-button-gui-scale-" + scale).run(this::focusWithTab).waitTicks(TICKS_TO_SHOW)
+				.screenshot("play-35-highlighted-gui-scale-" + scale));
+		script.run(() -> client.gui.screen().onClose()).waitTicks(TICKS_TO_SHOW);
 	}
 
 	/** Outside the panel a click throws what is held on the cursor. One on the button must not. */
@@ -312,9 +295,9 @@ final class InteractionSteps {
 				trail.z(LAST))).waitTicks(TICKS_TO_ARRIVE).run(() -> {
 			polesBefore = set().poleCount();
 			setBlock(-1, 0, BLOCK);
-			press(ownKey("place_tether"));
-		}).waitTicks(TICKS_TO_SHOW).run(() -> {
-			release(ownKey("place_tether"));
+		});
+		keyboard.press(InputConstants.KEY_J, 'j');
+		script.run(() -> {
 			Script.check("J places a pole", set().poleCount() == polesBefore + 1);
 			pole = trail.poleAtFeet();
 		});
@@ -337,9 +320,8 @@ final class InteractionSteps {
 	}
 
 	private void openInventory(Class<? extends Screen> expected) {
-		script.run(() -> press(client.options.keyInventory)).waitFor("the inventory opens",
-				() -> expected.isInstance(client.gui.screen())).waitTicks(TICKS_TO_SHOW)
-				.run(() -> release(client.options.keyInventory));
+		keyboard.press(InputConstants.KEY_E, 'e');
+		script.waitFor("the inventory opens", () -> expected.isInstance(client.gui.screen())).waitTicks(TICKS_TO_SHOW);
 	}
 
 	private void checkHint(String of, String expected) {
@@ -368,7 +350,7 @@ final class InteractionSteps {
 		ScreenRectangle place = button.getRectangle();
 		Tetherline.LOGGER.info("Self-test: the button, {}: {} on a screen of {} x {}", when, place, screen.width,
 				screen.height);
-		int left = config.spoolCorner.right ? screen.width - 4 - 12 : 4;
+		int left = test.config.spoolCorner.right ? screen.width - 4 - 12 : 4;
 		Script.check("the button is in the spool's place, " + when,
 				place.equals(new ScreenRectangle(left, screen.height - 4 - 14, 12, 14)));
 		boolean free = true;
@@ -435,21 +417,6 @@ final class InteractionSteps {
 				.findFirst().orElse(null);
 	}
 
-	private KeyMapping ownKey(String name) {
-		return Arrays.stream(client.options.keyMappings)
-				.filter(mapping -> mapping.getName().equals("key.tetherline." + name)).findFirst().orElseThrow();
-	}
-
-	private static void press(KeyMapping mapping) {
-		InputConstants.Key key = KeyMappingHelper.getBoundKeyOf(mapping);
-		KeyMapping.set(key, true);
-		KeyMapping.click(key);
-	}
-
-	private static void release(KeyMapping mapping) {
-		KeyMapping.set(KeyMappingHelper.getBoundKeyOf(mapping), false);
-	}
-
 	/** @param dx blocks from the pole toward the player */
 	private void setBlock(int dx, int dy, String block) {
 		BlockPos position = blockAt(dx, dy);
@@ -465,6 +432,6 @@ final class InteractionSteps {
 	}
 
 	private TetherSet set() {
-		return world.tethers();
+		return test.set();
 	}
 }

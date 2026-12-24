@@ -3,9 +3,7 @@ package com.aidandevelops.tetherline.dev;
 import java.util.Locale;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -17,7 +15,7 @@ import com.aidandevelops.tetherline.render.TetherStyle;
  * Opens the settings screen from the title screen, saves a screenshot of each of its tabs, clicks the style from one to the
  * next without saving, and quits.
  */
-final class ConfigScreenSelfTest implements ClientTickEvents.EndTick {
+final class ConfigScreenSelfTest extends ScriptedSelfTest {
 	private static final String[] TABS = {"tethers", "look", "waves", "screen", "light"};
 	private static final int LOOK_TAB = 1;
 	/** A place on the first option of a tab, in GUI pixels. */
@@ -26,10 +24,8 @@ final class ConfigScreenSelfTest implements ClientTickEvents.EndTick {
 	private static final int TICKS_TO_OPEN = 40;
 	private static final int TICKS_TO_SWITCH = 10;
 
-	private final Minecraft client = Minecraft.getInstance();
-	private final Script script = new Script();
-
 	ConfigScreenSelfTest() {
+		super(false);
 		if (FabricLoader.getInstance().isModLoaded("yet_another_config_lib_v3")) {
 			script.waitFor("the title screen shows",
 					() -> client.gui.overlay() == null && client.gui.screen() instanceof TitleScreen);
@@ -60,10 +56,5 @@ final class ConfigScreenSelfTest implements ClientTickEvents.EndTick {
 					new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)), false)).waitTicks(TICKS_TO_SWITCH)
 					.screenshot("config-style-" + next.name().toLowerCase(Locale.ROOT));
 		}
-	}
-
-	@Override
-	public void onEndTick(Minecraft client) {
-		script.tick();
 	}
 }

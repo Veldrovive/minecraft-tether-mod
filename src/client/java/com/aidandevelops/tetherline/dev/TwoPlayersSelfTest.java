@@ -5,15 +5,12 @@ import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_FOR_CHUNKS;
 import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_ARRIVE;
 import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_SHOW;
 
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.Minecraft;
 
 import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.client.TetherActions;
 import com.aidandevelops.tetherline.client.TetherWorld;
 import com.aidandevelops.tetherline.config.ServerRules.RemovePermission;
-import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.network.TetherPayloads;
 
 /**
@@ -21,23 +18,16 @@ import com.aidandevelops.tetherline.network.TetherPayloads;
  * second, which is none, joins late and must see the same poles, ids and links there and after every change. Then only
  * the placer may remove a pole. Each game runs its half and quits.
  */
-final class TwoPlayersSelfTest implements ClientTickEvents.EndTick {
+final class TwoPlayersSelfTest extends TrailSelfTest {
 	private static final String WATCHER = "TetherB";
 
-	private final Minecraft client = Minecraft.getInstance();
-	private final TetherWorld world;
-	private final TetherActions actions;
-	private final TestTrail trail;
 	private final Peer peer = new Peer();
-	private final Script script = new Script();
 	private int pole;
 	private int polesBefore;
 
 	/** @param lays whether this is the game that lays the trail */
 	TwoPlayersSelfTest(TetherWorld world, TetherActions actions, boolean lays) {
-		this.world = world;
-		this.actions = actions;
-		trail = new TestTrail(world, actions);
+		super(world, actions, false);
 		new TestServer(world).join(script, true);
 		if (lays) {
 			lay();
@@ -45,11 +35,6 @@ final class TwoPlayersSelfTest implements ClientTickEvents.EndTick {
 			watch();
 		}
 		script.run(client::stop);
-	}
-
-	@Override
-	public void onEndTick(Minecraft client) {
-		script.tick();
 	}
 
 	// The one who lays the trail
@@ -146,9 +131,5 @@ final class TwoPlayersSelfTest implements ClientTickEvents.EndTick {
 
 	private boolean onlyPlacersMayRemove() {
 		return world.serverRules().whoMayRemove() == RemovePermission.PLACER_AND_OPERATORS;
-	}
-
-	private TetherSet set() {
-		return world.tethers();
 	}
 }
