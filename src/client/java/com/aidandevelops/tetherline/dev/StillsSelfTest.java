@@ -57,9 +57,10 @@ final class StillsSelfTest extends TrailSelfTest {
 		script.run(client::stop);
 	}
 
-	/** The gauge is overwritten after each connection check and before the next frame. */
+	/** The gauge is overwritten after each connection check and before the next frame, and so is the flicker of torches. */
 	@Override
 	void tick() {
+		PerfProbe.set(PerfProbe.get(client.gameRenderer, "lightmapRenderStateExtractor"), "blockLightFlicker", 0.0F);
 		if (shown != SpoolGauge.State.HIDDEN) {
 			SpoolGauge spool = connection.spool();
 			PerfProbe.set(spool, "state", shown);
