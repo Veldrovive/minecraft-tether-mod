@@ -19,7 +19,7 @@ import com.aidandevelops.tetherline.network.Refusal;
 /** What a player may do to a set, apart from what {@link TetherSet#place} looks at itself. */
 final class TetherRequests {
 	/**
-	 * How far from the eyes a pole can be that is removed or switched, or the base of one that is placed on a surface, in
+	 * How far from the eyes a pole can be that is removed, switched or marked, or the base of one that is placed on a surface, in
 	 * blocks. A client goes by 6 and by the player's reach; it can be a little ahead of what the server knows of them.
 	 */
 	private static final double REACH = 8.0;
@@ -29,7 +29,7 @@ final class TetherRequests {
 	private TetherRequests() {
 	}
 
-	/** @return why a pole may not be removed or switched by this player, or null if it may */
+	/** @return why a pole may not be removed, switched or marked by this player, or null if it may */
 	static @Nullable Refusal checkChange(TetherSet tethers, int pole, UUID player, boolean operator, double eyeX,
 			double eyeY, double eyeZ, ServerRules rules) {
 		if (!tethers.contains(pole)) {
@@ -70,7 +70,7 @@ final class TetherRequests {
 
 	/**
 	 * Adds the poles of another set, as far as the rules let the player have them. One that would stand too close to a
-	 * pole that is there already is taken to be that pole, so doing it again adds nothing. Of the links those within the
+	 * pole that is there already is taken to be that pole, which stays as it is, so doing it again adds nothing. Of the links those within the
 	 * rules are kept; whether blocks are in their way is not looked at, because the land there need not be loaded.
 	 *
 	 * @param standing how many poles the player has already
@@ -103,8 +103,10 @@ final class TetherRequests {
 					links.add(there);
 				}
 			});
-			newIds.put(id, tethers.nextId());
-			tethers.add(tethers.nextId(), added.position(pole), added.isAnchor(pole), player, links);
+			int newId = tethers.nextId();
+			newIds.put(id, newId);
+			tethers.add(newId, added.position(pole), added.isAnchor(pole), player, links);
+			tethers.setMark(newId, added.mark(pole));
 			count++;
 		}
 		return count;

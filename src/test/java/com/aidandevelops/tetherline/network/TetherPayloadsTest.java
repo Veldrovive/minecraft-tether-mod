@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tetherline.config.ServerRules;
 import com.aidandevelops.tetherline.config.ServerRules.RemovePermission;
+import com.aidandevelops.tetherline.core.Marks;
 import com.aidandevelops.tetherline.core.Mount;
 import com.aidandevelops.tetherline.core.Placement;
 import com.aidandevelops.tetherline.core.PolePosition;
@@ -37,6 +38,8 @@ import com.aidandevelops.tetherline.network.TetherPayloads.PlaceAt;
 import com.aidandevelops.tetherline.network.TetherPayloads.PolePlaced;
 import com.aidandevelops.tetherline.network.TetherPayloads.PoleRemoved;
 import com.aidandevelops.tetherline.network.TetherPayloads.Refused;
+import com.aidandevelops.tetherline.network.TetherPayloads.Mark;
+import com.aidandevelops.tetherline.network.TetherPayloads.PoleMarked;
 import com.aidandevelops.tetherline.network.TetherPayloads.Remove;
 import com.aidandevelops.tetherline.network.TetherPayloads.SwitchAnchor;
 import com.aidandevelops.tetherline.network.TetherPayloads.Upload;
@@ -67,6 +70,10 @@ class TetherPayloadsTest {
 				false, ALEX, IntList.of(5, 0, Integer.MAX_VALUE - 2)), PolePlaced::write, PolePlaced::read);
 		assertArrives(new PoleRemoved(300), PoleRemoved::write, PoleRemoved::read);
 		assertArrives(new AnchorSwitched(7, true), AnchorSwitched::write, AnchorSwitched::read);
+		for (int mark = Marks.NONE; mark <= Marks.COLORS; mark++) {
+			assertArrives(new PoleMarked(300, mark), PoleMarked::write, PoleMarked::read);
+			assertArrives(new Mark(-1, mark), Mark::write, Mark::read);
+		}
 		assertArrives(new Place(true), Place::write, Place::read);
 		assertArrives(new Remove(-1), Remove::write, Remove::read);
 		assertArrives(new SwitchAnchor(9), SwitchAnchor::write, SwitchAnchor::read);
@@ -119,12 +126,26 @@ class TetherPayloadsTest {
 	}
 
 	@Test
-	void aSetOfAllMountsArrives() throws IOException {
+	void aMarkThatIsNoneIsNotTaken() {
+		for (int mark : new int[] {-1, Marks.COLORS + 1, Byte.MAX_VALUE, Byte.MIN_VALUE}) {
+			FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+			buffer.writeVarInt(0).writeByte(mark);
+			FriendlyByteBuf again = new FriendlyByteBuf(buffer.copy());
+			assertThrows(DecoderException.class, () -> Mark.read(buffer));
+			assertThrows(DecoderException.class, () -> PoleMarked.read(again));
+		}
+	}
+
+	@Test
+	void aSetOfAllMountsAndMarksArrives() throws IOException {
 		Random random = new Random(5);
 		TetherSet mixed = new TetherSet();
 		for (int i = 0; i < 3000; i++) {
 			mixed.place(TestSets.anyPosition(random, 120), i % 50 == 0, i % 3 == 0 ? ALEX : null, TetherRules.DEFAULT,
 					CLEAR);
+		}
+		for (int id = 0; id < mixed.nextId(); id++) {
+			mixed.setMark(id, random.nextInt(Marks.COLORS + 1));
 		}
 		WholeSet set = new WholeSet(mixed.snapshot());
 		TetherNbtTest.assertSame(set.tethers(), sent(set, WholeSet::write, WholeSet::read).tethers());

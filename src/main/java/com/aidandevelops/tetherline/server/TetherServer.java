@@ -81,6 +81,7 @@ public final class TetherServer {
 		receive(TetherPayloads.PlaceAt.TYPE, (player, request) -> placeAt(player, request.position(), request.anchor()));
 		receive(TetherPayloads.Remove.TYPE, (player, request) -> remove(player, request.id()));
 		receive(TetherPayloads.SwitchAnchor.TYPE, (player, request) -> switchAnchor(player, request.id()));
+		receive(TetherPayloads.Mark.TYPE, (player, request) -> mark(player, request.id(), request.mark()));
 		receive(TetherPayloads.Upload.TYPE, this::upload);
 		CommandRegistrationCallback.EVENT.register(
 				(dispatcher, buildContext, selection) -> new ServerTetherCommand(this).register(dispatcher, selection));
@@ -170,6 +171,13 @@ public final class TetherServer {
 			boolean anchor = !data.tethers().isAnchor(pole);
 			data.tethers().setAnchor(pole, anchor);
 			changed(player.level(), data, new TetherPayloads.AnchorSwitched(pole, anchor));
+		}
+	}
+
+	private void mark(ServerPlayer player, int pole, int mark) {
+		TetherData data = TetherData.of(player.level());
+		if (mayChange(player, data.tethers(), pole) && data.tethers().setMark(pole, mark)) {
+			changed(player.level(), data, new TetherPayloads.PoleMarked(pole, mark));
 		}
 	}
 

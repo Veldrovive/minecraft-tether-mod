@@ -11,20 +11,22 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 
+import com.aidandevelops.tetherline.core.Marks;
 import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherSnapshot;
 
 /**
  * The tether set as NBT, for files and the wire: a few arrays instead of a compound per pole, 13 bytes a pole and 4 a
- * link before compression, one more a pole if any is not on a floor. Positions are stored as steps from the
- * previous pole and links as how many poles back they reach, which makes a trail nearly the same few numbers over and
- * over and compresses well.
+ * link before compression, one more a pole if any is not on a floor, and one more if any is marked. Positions
+ * are stored as steps from the previous pole and links as how many poles back they reach, which makes a trail nearly
+ * the same few numbers over and over and compresses well.
  *
- * <p>Older formats are still read: format 2 has only poles on floors, and format 1, written before there was a server
+ * <p>Older formats are still read: format 2 has only poles on floors and without marks, and format 1, written before there was a server
  * side, no owners either.
  */
 public final class TetherNbt {
 	private static final int FORMAT = 3;
+	/** Nor marks. */
 	private static final int FORMAT_WITHOUT_MOUNTS = 2;
 	private static final int FORMAT_WITHOUT_OWNERS = 1;
 
@@ -38,6 +40,8 @@ public final class TetherNbt {
 	private static final String Z_STEPS = "z";
 	/** As {@link PolePosition#packedMount}, a byte a pole, or none at all if every pole is on a floor. */
 	private static final String MOUNTS = "mounts";
+	/** Each one of the {@link Marks}, a byte a pole, or none at all if no pole is marked. */
+	private static final String MARKS = "marks";
 	/** Pole numbers (not ids) of the anchors, which are few. */
 	private static final String ANCHORS = "anchors";
 	/** The players the poles belong to, as four numbers each. */
@@ -59,6 +63,8 @@ public final class TetherNbt {
 		int[] z = new int[poles];
 		byte[] mounts = new byte[poles];
 		boolean turned = false;
+		byte[] marks = new byte[poles];
+		boolean marked = false;
 		byte[] linkCounts = new byte[poles];
 		int[] linksBack = new int[snapshot.linkCount()];
 		IntArrayList anchors = new IntArrayList();
@@ -73,6 +79,8 @@ public final class TetherNbt {
 			z[pole] = snapshot.blockZ(pole) - (first ? 0 : snapshot.blockZ(pole - 1));
 			mounts[pole] = snapshot.packedMount(pole);
 			turned |= mounts[pole] != 0;
+			marks[pole] = snapshot.mark(pole);
+			marked |= marks[pole] != Marks.NONE;
 			if (snapshot.isAnchor(pole)) {
 				anchors.add(pole);
 			}
@@ -106,6 +114,7 @@ public final class TetherNbt {
 		tag.putIntArray(Y_STEPS, y);
 		tag.putIntArray(Z_STEPS, z);
 		tag.putByteArray(MOUNTS, turned ? mounts : ByteArrays.EMPTY_ARRAY);
+		tag.putByteArray(MARKS, marked ? marks : ByteArrays.EMPTY_ARRAY);
 		tag.putIntArray(ANCHORS, anchors.toIntArray());
 		tag.putIntArray(OWNERS, owners.toIntArray());
 		tag.putIntArray(OWNER_RUNS, ownerRuns.toIntArray());
@@ -123,10 +132,9 @@ public final class TetherNbt {
 		int[] z = runningSum(intArray(tag, Z_STEPS));
 		int poles = x.length;
 
-		byte[] mounts = format <= FORMAT_WITHOUT_MOUNTS ? ByteArrays.EMPTY_ARRAY : byteArray(tag, MOUNTS);
-		if (mounts.length == 0) {
-			mounts = new byte[poles];
-		}
+		boolean plain = format <= FORMAT_WITHOUT_MOUNTS;
+		byte[] mounts = plain ? new byte[poles] : bytesOrZeros(tag, MOUNTS, poles);
+		byte[] marks = plain ? new byte[poles] : bytesOrZeros(tag, MARKS, poles);
 
 		boolean[] anchor = new boolean[poles];
 		for (int pole : intArray(tag, ANCHORS)) {
@@ -160,7 +168,7 @@ public final class TetherNbt {
 		int[] ids = new int[poles];
 		fillRuns(ids, intArray(tag, ID_RUNS), 1);
 		try {
-			return TetherSnapshot.of(tag.getIntOr(NEXT_ID, 0), ids, x, y, z, mounts, anchor, owner, owners,
+			return TetherSnapshot.of(tag.getIntOr(NEXT_ID, 0), ids, x, y, z, mounts, anchor, marks, owner, owners,
 					linkStart, lowerPoles);
 		} catch (IllegalArgumentException e) {
 			throw new IOException(e.getMessage(), e);
@@ -209,6 +217,12 @@ public final class TetherNbt {
 
 	private static byte[] byteArray(CompoundTag tag, String key) throws IOException {
 		return tag.getByteArray(key).orElseThrow(() -> new IOException("Missing " + key)).clone();
+	}
+
+	/** One a pole, all 0 if the array is left empty. */
+	private static byte[] bytesOrZeros(CompoundTag tag, String key, int poles) throws IOException {
+		byte[] bytes = byteArray(tag, key);
+		return bytes.length == 0 ? new byte[poles] : bytes;
 	}
 
 	private static void require(boolean valid, String problem) throws IOException {

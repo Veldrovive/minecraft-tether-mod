@@ -18,6 +18,7 @@ import net.minecraft.nbt.NbtIo;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import com.aidandevelops.tetherline.core.Marks;
 import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TestSets;
 import com.aidandevelops.tetherline.core.TetherRules;
@@ -33,6 +34,7 @@ public class TetherNbtTest {
 			assertEquals(expected.id(pole), actual.id(pole));
 			assertEquals(expected.position(pole), actual.position(pole));
 			assertEquals(expected.isAnchor(pole), actual.isAnchor(pole));
+			assertEquals(expected.mark(pole), actual.mark(pole));
 			assertEquals(ownerOf(expected, pole), ownerOf(actual, pole));
 			assertEquals(expected.linkStart(pole), actual.linkStart(pole));
 		}
@@ -89,6 +91,23 @@ public class TetherNbtTest {
 		assertSame(set.snapshot(), TetherNbt.decode(TetherNbt.encode(set.snapshot())));
 	}
 
+	@Test
+	void marksSurvive() throws IOException {
+		TetherSet set = new TetherSet(sample(2000));
+		TetherSnapshot without = set.snapshot();
+		for (int id = 0; id < 2000; id += 3) {
+			if (set.contains(id)) {
+				set.setMark(id, id % (Marks.COLORS + 1));
+			}
+		}
+		TetherSnapshot marked = set.snapshot();
+		TetherSnapshot read = TetherNbt.decode(TetherNbt.encode(marked));
+		assertSame(marked, read);
+		assertEquals(3, new TetherSet(read).mark(3));
+		// A byte a pole, and nothing more than the empty array when there are none.
+		assertEquals(marked.poleCount(), sizes(TetherNbt.encode(marked))[0] - sizes(TetherNbt.encode(without))[0]);
+	}
+
 	/** What the mod wrote before poles had mounts: three poles in a row, 0, 1 and 3, the first an anchor. */
 	private static CompoundTag formatTwo() {
 		CompoundTag tag = new CompoundTag();
@@ -115,6 +134,7 @@ public class TetherNbtTest {
 		assertEquals(PolePosition.onFloor(3, 1024, 4), set.position(1));
 		assertEquals(PolePosition.onFloor(13, 1024, 3), set.position(3));
 		assertTrue(set.isAnchor(0));
+		assertEquals(Marks.NONE, set.mark(0));
 		assertEquals(owner, set.owner(1));
 	}
 
@@ -133,13 +153,14 @@ public class TetherNbtTest {
 	}
 
 	@Test
-	void aSetOnFloorsCostsAFewBytesMoreThanInTheFormatBefore() throws IOException {
+	void aSetOnFloorsWithoutMarksCostsAFewBytesMoreThanInTheFormatBefore() throws IOException {
 		CompoundTag tag = TetherNbt.encode(sample(5000));
 		int[] now = sizes(tag);
 		tag.putInt("format", 2);
 		tag.remove("mounts");
+		tag.remove("marks");
 		int[] before = sizes(tag);
-		assertTrue(now[0] - before[0] <= 16, now[0] - before[0] + " bytes more");
+		assertTrue(now[0] - before[0] <= 32, now[0] - before[0] + " bytes more");
 		assertTrue(now[1] - before[1] <= 32, now[1] - before[1] + " bytes more, compressed");
 	}
 
@@ -189,9 +210,13 @@ public class TetherNbtTest {
 		assertInvalid(tag -> tag.putInt("format", 0));
 		assertInvalid(tag -> tag.remove("mounts"));
 		assertInvalid(tag -> tag.putByteArray("mounts", new byte[3]));
-		assertInvalid(tag -> tag.putByteArray("mounts", mountsWith(6)));
-		assertInvalid(tag -> tag.putByteArray("mounts", mountsWith(8)));
-		assertInvalid(tag -> tag.putByteArray("mounts", mountsWith(-128)));
+		assertInvalid(tag -> tag.putByteArray("mounts", bytesWith(6)));
+		assertInvalid(tag -> tag.putByteArray("mounts", bytesWith(8)));
+		assertInvalid(tag -> tag.putByteArray("mounts", bytesWith(-128)));
+		assertInvalid(tag -> tag.remove("marks"));
+		assertInvalid(tag -> tag.putByteArray("marks", new byte[3]));
+		assertInvalid(tag -> tag.putByteArray("marks", bytesWith(17)));
+		assertInvalid(tag -> tag.putByteArray("marks", bytesWith(-1)));
 		assertInvalid(tag -> tag.remove("links"));
 		assertInvalid(tag -> tag.remove("ownerRuns"));
 		assertInvalid(tag -> tag.putIntArray("owners", new int[3]));
@@ -208,10 +233,11 @@ public class TetherNbtTest {
 		assertInvalid(tag -> tag.getByteArray("linkCounts").orElseThrow()[3]++);
 	}
 
-	private static byte[] mountsWith(int wrong) {
-		byte[] mounts = new byte[sample(50).poleCount()];
-		mounts[7] = (byte) wrong;
-		return mounts;
+	/** One a pole. */
+	private static byte[] bytesWith(int wrong) {
+		byte[] bytes = new byte[sample(50).poleCount()];
+		bytes[7] = (byte) wrong;
+		return bytes;
 	}
 
 	private static void assertInvalid(Consumer<CompoundTag> damage) {

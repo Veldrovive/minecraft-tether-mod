@@ -59,6 +59,8 @@ public final class TetherSet {
 	/** How many poles are not on a floor. */
 	private int turnedPoles;
 	private byte[] state;
+	/** One of the {@link Marks}. */
+	private byte[] mark;
 	private double[] distance;
 	/** Kept with the distance, always of the same way. */
 	private int[] hops;
@@ -106,6 +108,7 @@ public final class TetherSet {
 		y = snapshot.y.clone();
 		z = snapshot.z.clone();
 		mount = snapshot.mount.clone();
+		mark = snapshot.mark.clone();
 		turnedPoles = 0;
 		state = new byte[slotEnd];
 		distance = new double[slotEnd];
@@ -131,7 +134,7 @@ public final class TetherSet {
 		this.listener = listener;
 	}
 
-	/** Goes up with every change to poles, links or anchors, but not when distances are recomputed. */
+	/** Goes up with every change to poles, links, anchors or marks, but not when distances are recomputed. */
 	public long version() {
 		return version;
 	}
@@ -252,6 +255,7 @@ public final class TetherSet {
 		z = IntArrays.grow(z, slotEnd, slot);
 		mount = ByteArrays.grow(mount, slotEnd, slot);
 		state = ByteArrays.grow(state, slotEnd, slot);
+		mark = ByteArrays.grow(mark, slotEnd, slot);
 		distance = DoubleArrays.grow(distance, slotEnd, slot);
 		hops = IntArrays.grow(hops, slotEnd, slot);
 		owner = IntArrays.grow(owner, slotEnd, slot);
@@ -263,6 +267,7 @@ public final class TetherSet {
 		mount[slot] = position.packedMount();
 		countTurned(slot, 1);
 		state[slot] = anchor ? ANCHOR : PLAIN;
+		mark[slot] = Marks.NONE;
 		distance[slot] = anchor ? 0 : UNREACHABLE;
 		hops[slot] = 0;
 		owner[slot] = ownerIndex;
@@ -349,6 +354,26 @@ public final class TetherSet {
 		}
 		listener.anchorChanged(id, anchor);
 		reportDistances(changed);
+		return true;
+	}
+
+	/**
+	 * Marks a pole, or takes its mark away.
+	 *
+	 * @param newMark one of the {@link Marks}
+	 * @return false if there is no such pole or it already has this mark
+	 */
+	public boolean setMark(int id, int newMark) {
+		if (!Marks.isMark(newMark)) {
+			throw new IllegalArgumentException("Not a mark: " + newMark);
+		}
+		int slot = findSlot(id);
+		if (slot == NO_POLE || mark[slot] == newMark) {
+			return false;
+		}
+		mark[slot] = (byte) newMark;
+		version++;
+		listener.markChanged(id);
 		return true;
 	}
 
@@ -547,6 +572,11 @@ public final class TetherSet {
 		return state[slotOf(id)] == ANCHOR;
 	}
 
+	/** One of the {@link Marks}. */
+	public int mark(int id) {
+		return mark[slotOf(id)];
+	}
+
 	/** Who placed a pole, or null if that is not known. */
 	public @Nullable UUID owner(int id) {
 		int index = owner[slotOf(id)];
@@ -648,6 +678,7 @@ public final class TetherSet {
 		int[] snapshotZ = new int[poleCount];
 		byte[] snapshotMount = new byte[poleCount];
 		boolean[] anchor = new boolean[poleCount];
+		byte[] snapshotMark = new byte[poleCount];
 		int[] snapshotOwner = new int[poleCount];
 		int[] linkStart = new int[poleCount + 1];
 		int[] lowerPoles = new int[links.linkCount()];
@@ -664,6 +695,7 @@ public final class TetherSet {
 			snapshotZ[pole] = z[slot];
 			snapshotMount[pole] = mount[slot];
 			anchor[pole] = state[slot] == ANCHOR;
+			snapshotMark[pole] = mark[slot];
 			snapshotOwner[pole] = owner[slot];
 			for (int edge = links.first(slot); edge != LinkTable.END; edge = links.next(edge)) {
 				if (links.target(edge) < slot) {
@@ -674,6 +706,6 @@ public final class TetherSet {
 			linkStart[++pole] = link;
 		}
 		return new TetherSnapshot(version, nextId, snapshotIds, snapshotX, snapshotY, snapshotZ, snapshotMount, anchor,
-				snapshotOwner, List.copyOf(owners), linkStart, lowerPoles);
+				snapshotMark, snapshotOwner, List.copyOf(owners), linkStart, lowerPoles);
 	}
 }

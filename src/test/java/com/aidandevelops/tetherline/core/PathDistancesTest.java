@@ -283,7 +283,7 @@ class PathDistancesTest {
 	void distancesInTheMillionsAreExact() {
 		int far = 20_000_000;
 		TetherSnapshot longLink = TetherSnapshot.of(2, new int[] {0, 1}, new int[] {0, far}, new int[2], new int[2],
-				new byte[2], new boolean[] {true, false}, new int[2], List.of(TestSets.ALEX), new int[] {0, 0, 1},
+				new byte[2], new boolean[] {true, false}, new byte[2], new int[2], List.of(TestSets.ALEX), new int[] {0, 0, 1},
 						new int[] {0});
 		TetherSet farSet = new TetherSet(longLink);
 		farSet.recomputeDistances();

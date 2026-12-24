@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tetherline.config.ServerRules;
 import com.aidandevelops.tetherline.config.ServerRules.RemovePermission;
+import com.aidandevelops.tetherline.core.Marks;
 import com.aidandevelops.tetherline.core.Mount;
 import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherRules;
@@ -102,6 +103,19 @@ class TetherRequestsTest {
 		assertEquals(ceiling, tethers.position(1));
 		assertEquals(1, tethers.linkCount());
 		assertEquals(0, TetherRequests.merge(tethers, own.snapshot(), ALEX, 0, ANYONE));
+	}
+
+	@Test
+	void mergedPolesBringTheirMarksAndThoseThereKeepTheirs() {
+		TetherSet own = row(3);
+		own.setMark(0, 5);
+		own.setMark(1, 6);
+		tethers.add(0, own.position(0), false, STEVE, IntList.of());
+		tethers.setMark(0, 9);
+		assertEquals(2, TetherRequests.merge(tethers, own.snapshot(), ALEX, 0, ANYONE));
+		assertEquals(9, tethers.mark(0));
+		assertEquals(6, tethers.mark(1));
+		assertEquals(Marks.NONE, tethers.mark(2));
 	}
 
 	@Test
