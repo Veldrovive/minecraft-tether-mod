@@ -2,6 +2,7 @@ package com.aidandevelops.tetherline.dev;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.Level;
 
 import com.aidandevelops.tetherline.client.TetherActions;
@@ -63,7 +64,7 @@ final class TestTrail {
 			script.run(() -> {
 				// Back along the trail, over the heads of the poles so as not to look at one.
 				TestWorld.lookFrom(client, x(pole), y(), z(pole), x(pole) - 9.0, y() + 1.6, z(pole));
-			}).waitTicks(TICKS_TO_ARRIVE).run(() -> {
+			}).waitTicks(TICKS_TO_ARRIVE).waitFor("arrives where pole " + pole + " goes", () -> isPlayerAt(pole)).run(() -> {
 				if (pole == 0) {
 					actions.placeOrSwitchAnchor(client.player);
 				} else {
@@ -79,6 +80,10 @@ final class TestTrail {
 			Script.check("the anchor is an anchor", set.isAnchor(ids[0]) && set.distance(ids[0]) == 0.0);
 			Script.check("the whole trail reaches it", set.distance(ids[LAST]) < TetherSet.UNREACHABLE);
 		});
+	}
+
+	private boolean isPlayerAt(int pole) {
+		return client.player.position().distanceTo(new Vec3(x(pole), y(), z(pole))) < 0.1;
 	}
 
 	private void levelField() {

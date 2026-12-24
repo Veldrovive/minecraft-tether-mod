@@ -31,6 +31,7 @@ public final class DevSelfTest {
 			case "look" -> new LookSelfTest(renderer, world, actions);
 			case "play" -> new PlaySelfTest(world, actions, connection, lookedAt, hint);
 			case "play-verify" -> new PlayVerifySelfTest(world);
+			case "ribbon" -> new RibbonSelfTest(renderer, world, actions);
 			case "settings" -> new SettingsSelfTest(renderer, world, actions, connection);
 			case "server" -> new ServerSelfTest(world, actions);
 			case "server-without-mod" -> new ServerWithoutModSelfTest(world, actions);
