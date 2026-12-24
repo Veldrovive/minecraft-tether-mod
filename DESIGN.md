@@ -102,7 +102,8 @@ game's own targeting does not see them.
 **Bulk removal.** A client-side command: `/tetherline clear <radius>` (the poles left around it are linked again by
 the rule) and `/tetherline clear all` (this dimension),
 confirmed by repeating the command within 10 seconds. On a server with the mod, clearing is the server's decision
-(section 9).
+(section 9). Ids go on counting after `clear all`: a pole placed afterwards never gets the id of one that is
+gone, so a request still on its way for an old pole cannot hit a new one.
 
 Not in the first version: naming anchors, automatic placement, undo.
 
@@ -313,6 +314,16 @@ the pole's own cell and, because a link is meshed in the cell of its lower-id po
 Stale cells in range are rebuilt at most 8 per frame, nearest first, and a cell's old mesh is drawn until its
 replacement exists. Building a cell reads positions, flags, distances and links straight from the set; nothing
 per pole is kept outside it.
+
+**Filled exactly as counted.** A cell's buffer is sized by counting first and filled second, so the two must agree
+to the vertex. The number of segments of a link is therefore worked out in one place (`CellGeometry.Builder.segments`)
+and handed to both; until 2026-12-24 the count used the link's length in the world and the fill the length relative
+to the cell, the two could differ in the last bit when a length was a multiple of 1.5, and such a link (floor poles
+15 blocks apart in one column, for one) killed the game with a `BufferOverflowException` every time it came into
+range. A test fills 210,000 random links and every straight-up link from 2 to 16 blocks on every mount in every
+style and compares. Behind that, `MeshGuard`: if building one cell's geometry throws, or writes less than was
+counted, that cell has no mesh, the failure is logged once per cell, and the game goes on; the same for the ribbon
+to the player. Errors from the GPU itself are not caught, so a lost device still shows.
 
 **The ribbon** looks like a glowing cylinder and costs like a flat strip:
 
