@@ -143,6 +143,32 @@ it toward the anchor.
   `min(dA + s, dB + length - s)` at each vertex, so the bands part there and run to both sides. A group with no
   anchor has steady ribbons (a negative `d` in the vertex tells the shader).
 
+### The sway
+
+A second way to show the same direction (Aidan's idea, for the rope and the chain, where bands of dimming look out
+of place): the line itself moves up and down in a long, slow wave that travels toward the anchor. The setting "Wave
+animation" chooses: Dimming, Wiggle, or Auto (default), which dims Glow and sways Rope and Chain. A line either dims
+or sways, never both.
+
+- **Shape** (Aidan: "a large wavelength and low frequency... like a sway"): a continuous sine along `d`, 1.6 times the
+  wave spacing long (16 blocks at the default, about one full link) and travelling at 0.95 of the wave speed, which
+  gives a period of 5.6 seconds. Vertical only. Height is a setting, 2 to 30 cm, default 12 cm: 6 cm was barely
+  visible from 12 blocks away in stills, 20 cm is plain.
+- **The ends stay on the poles.** The lift is multiplied by a "freedom" that is 0 at a pole's head and reaches 1
+  four blocks along the link (or at the middle of a shorter one), so the line never slides off a pole and there is
+  no kink beside it.
+- **The line turns with its slope** (Aidan: "we do have to angle the segments"): the vertex shader adds the slope of
+  the lift to the resting tangent before it works out the strip's width direction, so the rope's twist and the
+  chain's links stay square to the line instead of being sheared. The extra length, under 2% at the greatest
+  height, is ignored.
+- **In the vertex shader only.** Nothing is re-meshed and nothing is computed per tether: the per-frame block
+  carries the height (0 while dimming is in force) and the one wave phase, which is advanced with the speed and
+  length of the animation in force, so switching between the two does not jump. Cell bounds allow for the greatest
+  height, so nothing is culled wrongly.
+- **Known limits:** line segments are 1.5 blocks long, so at 30 cm with the smallest spacing the sway shows corners;
+  where `d` peaks inside a link the wave folds back on itself there; world light is not recomputed for the moved
+  line; a height above about 6 cm can dip into level ground under a link with the greatest droop.
+
 ## 5. The spool
 
 The warning for "the line is about to break" is a HUD element, because the ribbon to the pole behind you is out of
@@ -260,11 +286,13 @@ line's surface, and whether the line glows or is lit by the world.
   lights behave as for blocks. The game does not say where light changed, so the cells within 48 blocks of the
   player take turns to be re-meshed, one every 10 ticks; a new torch can take a few seconds to show. Farther cells
   keep the light they were meshed with. Glow ignores world light.
-- **Vertices:** line 28 bytes (was 20: light as 2 shorts, the along-link float), pole 20 (was 16). Glow carries
-  the bytes unused, so there is one mesh format.
+- **Vertices:** line 28 bytes: position, tangent with the side of the strip (the sign of its fourth byte, whose
+  size is the sway's freedom), path distance, cell origin, two bytes for the sway (how fast the freedom grows, and
+  whether `d` rises along the link), light as two bytes, the along-link float. Pole 20. Glow carries the light and
+  along-link bytes unused, so there is one mesh format.
 - All styles keep the attach height, pole heights and the widest radius, so placing, linking and looking at a
   pole are the same.
-- The waves dim the line in every style. The tether colour tints Glow only and is greyed out otherwise. The
+- The waves dim or sway the line in every style (section 4). The tether colour tints Glow only and is greyed out otherwise. The
   spool's thread takes the style's line colour. Pole light is governed by its own settings in every style.
 
 Known weak points, seen in the look test: a rope is a plain brown line beyond about 20 blocks and shows less on
@@ -414,7 +442,7 @@ at once, values baked into meshes (droop, pole colours, draw distance) re-mesh t
 | --- | --- |
 | Tethers | Link distance (8 to 48, default 16), links per pole (1 to 8, default 4), draw distance (64 to 512, default 256), click a pole to remove it |
 | Look | Style (Glow, Rope, Chain), tether colour, anchor colour, ribbon width (0.04 to 0.30 block, default 0.10), droop (0 to 8%, default 5%) |
-| Waves | On/off, speed (0.5 to 16 blocks/s, default 3), spacing (4 to 40 blocks, default 10), depth (5 to 80%, default 30%) |
+| Waves | On/off, animation (Auto, Dimming, Wiggle), speed (0.5 to 16 blocks/s, default 3), spacing (4 to 40 blocks, default 10), depth (5 to 80%, default 30%), wiggle height (2 to 30 cm, default 12) |
 | On screen | Spool on/off, corner, offsets, size (50 to 300%); ribbon to the player on/off; hint when looking at a pole; inventory button |
 | Light | Poles cast light, pole brightness (default 8), anchor brightness (default 12) |
 
@@ -462,6 +490,8 @@ its phase is advanced frame by frame.
    key or mouse press yet.
 6b. Styles: Rope and Chain beside Glow. **Done**, seen in stills by day, by night, by a torch and in a dark room;
    not yet in motion or under water.
+6c. The sway as a second wave animation. **Done**, seen in stills only (two a known time apart gave the direction
+   and 2.9 blocks a second); not yet seen in motion.
 7. Server side. **Done**: one shared set per dimension in the world save, rules, commands, upload and import of
    older local tethers; checked by scripted clients on a throwaway dedicated server (section 9).
 8. Install into `instances/fabric-26.4/mods`. **Done** on 2026-12-23 with Aidan's go-ahead; the file there is
