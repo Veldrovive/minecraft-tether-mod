@@ -142,14 +142,14 @@ final class MarksSelfTest implements ClientTickEvents.EndTick {
 		script.run(() -> Script.check("the colour is remembered", config.lastMarkColor == DyeColor.LIME));
 
 		pressMark();
-		hover(nameOf(DyeColor.RED));
-		script.screenshot("marks-menu");
 		for (int guiScale = 1; guiScale <= 4; guiScale++) {
 			int scale = guiScale;
 			script.run(() -> client.options.guiScale().set(scale)).waitTicks(TICKS_TO_SHOW)
 					.screenshot("marks-menu-gui-scale-" + scale);
 		}
 		script.run(() -> client.options.guiScale().set(0)).waitTicks(TICKS_TO_SHOW);
+		hover(nameOf(DyeColor.RED));
+		script.screenshot("marks-menu");
 		click();
 		checkMark("another colour replaces it", TETHER, MarkColors.markOf(DyeColor.RED));
 
