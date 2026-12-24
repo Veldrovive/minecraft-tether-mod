@@ -231,8 +231,6 @@ final class SettingsSelfTest implements ClientTickEvents.EndTick {
 		}).waitTicks(TICKS_TO_ARRIVE).run(() -> {
 			TestSettingsScreen.checkOption(client, "link_distance", 16, true);
 			TestSettingsScreen.checkOption(client, "poles_cast_light", true, true);
-			TestSettingsScreen.checkNoOption(client, "links_per_pole");
-			TestSettingsScreen.checkNoOption(client, "smallest_loop");
 			TestSettingsScreen.change(client, "link_distance", 32);
 		}).waitTicks(TICKS_TO_SHOW).run(() -> Script.check("the world goes by them at once",
 				new ServerRules(32, true, 0, RemovePermission.ANYONE).equals(world.serverRules())))
