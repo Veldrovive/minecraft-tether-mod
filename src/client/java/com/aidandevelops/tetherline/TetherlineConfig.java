@@ -12,6 +12,7 @@ import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.world.item.DyeColor;
 import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.config.JsonFile;
@@ -129,6 +130,9 @@ public final class TetherlineConfig {
 	public int poleBrightness = 8;
 	public int anchorBrightness = 12;
 
+	/** The colour a pole was last marked with, or null if none ever was. Not a setting: it is kept here to be remembered. */
+	public @Nullable DyeColor lastMarkColor;
+
 	private final transient List<Runnable> listeners = new ArrayList<>();
 
 	/** The settings in use. A {@code new TetherlineConfig()} has the defaults. */
@@ -165,6 +169,14 @@ public final class TetherlineConfig {
 		listeners.forEach(Runnable::run);
 	}
 
+	/** Writes it to the file at once. No setting has changed, so nobody has to hear of it. */
+	public void rememberMarkColor(DyeColor color) {
+		if (color != lastMarkColor) {
+			lastMarkColor = color;
+			JsonFile.write(file(), this);
+		}
+	}
+
 	/** Always gives usable settings, whatever is in the file and also if there is none. */
 	static TetherlineConfig read(Path file) {
 		TetherlineConfig config = JsonFile.read(file, TetherlineConfig.class);
@@ -176,8 +188,8 @@ public final class TetherlineConfig {
 	}
 
 	/**
-	 * Brings every value into its range, because the file can be edited by hand. Gson makes null of a style, a corner or
-	 * an animation it does not know.
+	 * Brings every value into its range, because the file can be edited by hand. Gson makes null of a style, a corner,
+	 * an animation or a dye it does not know.
 	 */
 	private void clamp() {
 		TetherlineConfig defaults = new TetherlineConfig();

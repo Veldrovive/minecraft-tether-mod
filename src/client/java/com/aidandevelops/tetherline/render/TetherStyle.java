@@ -34,6 +34,8 @@ public enum TetherStyle {
 	private final ToIntFunction<TetherlineConfig> lineColor;
 	private final PoleShape pole;
 	private final PoleShape anchor;
+	/** Added to the shape of a pole that is marked, in the colour of the mark. */
+	final PoleShape flag;
 
 	TetherStyle(boolean lit, float lineWidth, ToIntFunction<TetherlineConfig> lineColor, PoleShape pole,
 			PoleShape anchor) {
@@ -42,6 +44,8 @@ public enum TetherStyle {
 		this.lineColor = lineColor;
 		this.pole = pole;
 		this.anchor = anchor;
+		// Where the pole's own colours shine, so does the mark.
+		flag = PoleShape.flag(!lit);
 	}
 
 	/** The one colour that stands for the line where it is drawn without its surface, as on the spool. */

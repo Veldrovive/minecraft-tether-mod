@@ -10,6 +10,7 @@ import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import net.minecraft.world.item.DyeColor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -91,6 +92,7 @@ class TetherlineConfigTest {
 		config.polesCastLight = false;
 		config.poleBrightness = 1;
 		config.anchorBrightness = 15;
+		config.lastMarkColor = DyeColor.LIGHT_BLUE;
 		JsonFile.write(file, config);
 		assertSameSettings(config, TetherlineConfig.read(file));
 	}
@@ -128,7 +130,8 @@ class TetherlineConfigTest {
 	void nullsAndUnknownNamesAreDefaults() throws IOException {
 		assertSameSettings(new TetherlineConfig(), read("""
 				{"linkDistance": null, "tetherColor": null, "ribbonWidth": null, "waves": null, "spoolCorner": "MIDDLE",
-				"style": "SPAGHETTI", "waveAnimation": "JUMP", "wiggleHeightCm": null, "wiggleLength": null}
+				"style": "SPAGHETTI", "waveAnimation": "JUMP", "wiggleHeightCm": null, "wiggleLength": null,
+				"lastMarkColor": "TURQUOISE"}
 				"""));
 		assertEquals(Corner.BOTTOM_RIGHT, read("{\"spoolCorner\": null}").spoolCorner);
 		assertEquals(TetherStyle.GLOW, read("{\"style\": null}").style);

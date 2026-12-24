@@ -8,10 +8,12 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tetherline.TetherlineConfig;
+import com.aidandevelops.tetherline.core.Marks;
 import com.aidandevelops.tetherline.core.Mount;
 import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TestSets;
@@ -286,6 +288,60 @@ class CellGeometryTest {
 			assertEquals(4.14F, geometry.data.getFloat(last + 4), 1e-5);
 			assertEquals(0.5F, geometry.data.getFloat(last + 8), 1e-5);
 		}
+	}
+
+	/** For both kinds of pole on every mount: below the head, in the mark's colour, lit as the style is. */
+	@Test
+	void aMarkedPoleHasAFlagOfItsColour() {
+		int color = MarkColors.rgb(MarkColors.markOf(DyeColor.MAGENTA));
+		for (TetherStyle style : TetherStyle.values()) {
+			config.style = style;
+			for (boolean anchor : new boolean[] {false, true}) {
+				for (Mount mount : Mount.values()) {
+					String what = style + " " + mount;
+					PolePosition pole = new PolePosition(5, 70, 6, mount, 0);
+					TetherSet single = new TetherSet();
+					single.place(pole, anchor, TetherRules.DEFAULT, TestSets.CLEAR);
+					single.setMark(0, MarkColors.markOf(DyeColor.MAGENTA));
+					try (CellGeometry geometry = CellGeometry.build(single, single.cellOf(0), config, LIGHT)) {
+						int plain = style.shape(anchor).vertices();
+						assertEquals(plain + style.flag.vertices(), geometry.poleVertices, what);
+						int brightest = 0;
+						double farthest = 0;
+						for (int vertex = plain; vertex < geometry.poleVertices; vertex++) {
+							int start = CellGeometry.ORIGIN_BYTES + vertex * PoleShape.VERTEX_BYTES;
+							double x = geometry.data.getFloat(start) - pole.baseX();
+							double y = geometry.data.getFloat(start + 4) - pole.baseY();
+							double z = geometry.data.getFloat(start + 8) - pole.baseZ();
+							double up = x * mount.x + y * mount.y + z * mount.z;
+							assertTrue(up > 0.3 && up < 0.7, what);
+							farthest = Math.max(farthest, Math.sqrt(x * x + y * y + z * z - up * up));
+							assertTrue(geometry.bounds.inflate(1e-6).contains(x + pole.baseX(), y + pole.baseY(),
+									z + pole.baseZ()), what);
+							brightest = Math.max(brightest, geometry.data.get(start + 12) & 0xFF);
+							assertEquals(style.lit, geometry.data.getInt(start + 16) != 0, what);
+						}
+						assertEquals(color >> 16, brightest, what);
+						assertEquals(PoleShape.FLAG_RADIUS, farthest, 0.01, what);
+					}
+					single.setMark(0, Marks.NONE);
+					try (CellGeometry geometry = CellGeometry.build(single, single.cellOf(0), config, LIGHT)) {
+						assertEquals(style.shape(anchor).vertices(), geometry.poleVertices, what);
+					}
+				}
+			}
+		}
+	}
+
+	@Test
+	void everyMarkIsADyeOfItsOwn() {
+		for (DyeColor dye : DyeColor.VALUES) {
+			int mark = MarkColors.markOf(dye);
+			assertTrue(mark != Marks.NONE && Marks.isMark(mark));
+		}
+		assertEquals(Marks.COLORS, DyeColor.VALUES.size());
+		assertEquals(Marks.COLORS, DyeColor.VALUES.stream().mapToInt(MarkColors::markOf).map(MarkColors::rgb).distinct()
+				.count());
 	}
 
 	private static int ribbonVertex(int vertex) {

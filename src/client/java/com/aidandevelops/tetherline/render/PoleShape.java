@@ -15,13 +15,21 @@ import com.aidandevelops.tetherline.core.PolePosition;
 public final class PoleShape {
 	/** Position (3 floats), colour (4 bytes), light (2 shorts). */
 	static final int VERTEX_BYTES = 20;
-	/** No part of a pole is farther out than this. */
+	/** No part of a pole is farther out than this, except for the flag of a marked one. */
 	public static final double MAX_RADIUS = 0.22;
+	/** How far out the flag of a marked pole goes: not out of the block it stands in. */
+	static final double FLAG_RADIUS = 0.44;
 	static final double POLE_HEIGHT = 1.0;
 	/** Well below the eyes of someone who has just placed it where they stand. */
 	static final double ANCHOR_HEIGHT = 1.32;
 	/** In place of a colour: the one from the settings. */
 	static final int ACCENT = -1;
+
+	private static final double FLAG_BOTTOM = 0.36;
+	private static final double FLAG_TOP = 0.66;
+	private static final double FLAG_THICKNESS = 0.04;
+	/** Inside the thinnest post. */
+	private static final double FLAG_START = 0.03;
 
 	private static final int FACES_PER_BOX = 6;
 
@@ -65,6 +73,16 @@ public final class PoleShape {
 
 	static Box glowingPost(double bottom, double top, double radius, int color) {
 		return new Box(-radius, bottom, -radius, radius, top, radius, color, true);
+	}
+
+	/**
+	 * A flag for a mark: two cloths at a right angle, so that from every side at least one is seen broadside. It is under
+	 * the head, and low enough for a line, however much it droops, to leave the head above it.
+	 */
+	static PoleShape flag(boolean glowing) {
+		return new PoleShape(
+				new Box(FLAG_START, FLAG_BOTTOM, -FLAG_THICKNESS / 2, FLAG_RADIUS, FLAG_TOP, FLAG_THICKNESS / 2, ACCENT, glowing),
+				new Box(-FLAG_THICKNESS / 2, FLAG_BOTTOM, FLAG_START, FLAG_THICKNESS / 2, FLAG_TOP, FLAG_RADIUS, ACCENT, glowing));
 	}
 
 	/** The same with more boxes. */

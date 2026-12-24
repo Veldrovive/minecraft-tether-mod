@@ -11,18 +11,18 @@ import org.jspecify.annotations.Nullable;
 import com.aidandevelops.tetherline.Tetherline;
 
 /**
- * The mod's keys, in a category of their own on the Controls screen. With Shift held they place a pole on the block
- * looked at.
+ * The mod's keys, in a category of their own on the Controls screen. Each does something else
+ * with Shift held: the first two place a pole on the block looked at, the third marks with the last colour used.
  */
 public final class TetherKeys {
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
 			Identifier.fromNamespaceAndPath(Tetherline.MOD_ID, "tethers"));
 
 	/** Notes whether Shift is down when the key goes down, because it can be up again when the next tick asks. */
-	private static final class PlacingKey extends KeyMapping {
+	private static final class ShiftableKey extends KeyMapping {
 		private boolean withShift;
 
-		PlacingKey(String name, int key, int order) {
+		ShiftableKey(String name, int key, int order) {
 			super("key." + Tetherline.MOD_ID + "." + name, InputConstants.Type.KEYBOARD, key, CATEGORY, order);
 		}
 
@@ -36,16 +36,19 @@ public final class TetherKeys {
 	}
 
 	private final TetherActions actions;
-	private final PlacingKey placeTether = register("place_tether", InputConstants.KEY_J, 0);
-	private final PlacingKey placeAnchor = register("place_anchor", InputConstants.KEY_K, 1);
+	private final PoleMarking marking;
+	private final ShiftableKey placeTether = register("place_tether", InputConstants.KEY_J, 0);
+	private final ShiftableKey placeAnchor = register("place_anchor", InputConstants.KEY_K, 1);
+	private final ShiftableKey mark = register("mark", InputConstants.KEY_M, 2);
 
-	public TetherKeys(TetherActions actions) {
+	public TetherKeys(TetherActions actions, PoleMarking marking) {
 		this.actions = actions;
+		this.marking = marking;
 	}
 
 	/** @param order the key's place in the category */
-	private static PlacingKey register(String name, int key, int order) {
-		PlacingKey mapping = new PlacingKey(name, key, order);
+	private static ShiftableKey register(String name, int key, int order) {
+		ShiftableKey mapping = new ShiftableKey(name, key, order);
 		KeyMappingHelper.registerKeyMapping(mapping);
 		return mapping;
 	}
@@ -61,6 +64,10 @@ public final class TetherKeys {
 
 	@Nullable Component anchorKeyName() {
 		return nameOf(placeAnchor);
+	}
+
+	@Nullable Component markKeyName() {
+		return nameOf(mark);
 	}
 
 	public void tick(Minecraft client) {
@@ -80,6 +87,9 @@ public final class TetherKeys {
 			} else {
 				actions.placeOrSwitchAnchor(client.player);
 			}
+		}
+		while (mark.consumeClick()) {
+			marking.markLookedAt(client.player, mark, mark.withShift);
 		}
 	}
 }

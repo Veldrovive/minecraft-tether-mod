@@ -14,6 +14,7 @@ import com.aidandevelops.tetherline.client.PlayerConnection;
 import com.aidandevelops.tetherline.client.PoleClick;
 import com.aidandevelops.tetherline.client.PoleHint;
 import com.aidandevelops.tetherline.client.PoleLighting;
+import com.aidandevelops.tetherline.client.PoleMarking;
 import com.aidandevelops.tetherline.client.ServerTethers;
 import com.aidandevelops.tetherline.client.SingleplayerImport;
 import com.aidandevelops.tetherline.client.SpoolHud;
@@ -49,7 +50,7 @@ public final class TetherlineClient implements ClientModInitializer {
 		SingleplayerImport.register();
 		LookedAtPole lookedAt = new LookedAtPole(WORLD);
 		TetherActions actions = new TetherActions(WORLD, lookedAt);
-		TetherKeys keys = new TetherKeys(actions);
+		TetherKeys keys = new TetherKeys(actions, new PoleMarking(WORLD, lookedAt, actions));
 		PoleHint hint = new PoleHint(WORLD, lookedAt, keys);
 		hint.register();
 		InventoryButton inventoryButton = new InventoryButton(actions, keys);

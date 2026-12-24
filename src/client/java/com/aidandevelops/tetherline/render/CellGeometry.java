@@ -7,6 +7,7 @@ import net.minecraft.world.phys.AABB;
 import org.lwjgl.system.MemoryUtil;
 
 import com.aidandevelops.tetherline.TetherlineConfig;
+import com.aidandevelops.tetherline.core.Marks;
 import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherCell;
 import com.aidandevelops.tetherline.core.TetherSet;
@@ -92,6 +93,9 @@ public final class CellGeometry implements AutoCloseable {
 
 		void countPole(int id) {
 			poleVertices += style.shape(set.isAnchor(id)).vertices();
+			if (set.mark(id) != Marks.NONE) {
+				poleVertices += style.flag.vertices();
+			}
 		}
 
 		void allocate() {
@@ -127,9 +131,17 @@ public final class CellGeometry implements AutoCloseable {
 		void addPole(int id) {
 			PolePosition pole = set.position(id);
 			boolean anchor = set.isAnchor(id);
-			style.shape(anchor).write(data, pole.baseX() - originX, pole.baseY() - originY, pole.baseZ() - originZ,
-					pole.mount(), anchor ? anchorColor : bandColor, light.at(pole.headX(), pole.headY(), pole.headZ()));
-			AABB box = PoleShape.bounds(pole, anchor, PoleShape.MAX_RADIUS).move(-originX, -originY, -originZ);
+			double x = pole.baseX() - originX;
+			double y = pole.baseY() - originY;
+			double z = pole.baseZ() - originZ;
+			int lightAtHead = light.at(pole.headX(), pole.headY(), pole.headZ());
+			style.shape(anchor).write(data, x, y, z, pole.mount(), anchor ? anchorColor : bandColor, lightAtHead);
+			int mark = set.mark(id);
+			if (mark != Marks.NONE) {
+				style.flag.write(data, x, y, z, pole.mount(), MarkColors.rgb(mark), lightAtHead);
+			}
+			double radius = mark == Marks.NONE ? PoleShape.MAX_RADIUS : PoleShape.FLAG_RADIUS;
+			AABB box = PoleShape.bounds(pole, anchor, radius).move(-originX, -originY, -originZ);
 			include(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
 		}
 

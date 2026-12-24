@@ -34,6 +34,8 @@ public final class ServerTethers {
 				(pole, context) -> change(tethers -> tethers.remove(pole.id())));
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.AnchorSwitched.TYPE,
 				(pole, context) -> change(tethers -> tethers.setAnchor(pole.id(), pole.anchor())));
+		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.PoleMarked.TYPE,
+				(pole, context) -> change(tethers -> tethers.setMark(pole.id(), pole.mark())));
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.Refused.TYPE,
 				(refused, context) -> context.player().sendOverlayMessage(refused.reason().message()));
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.UploadWanted.TYPE,

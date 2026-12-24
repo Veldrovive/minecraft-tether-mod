@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 
+import com.aidandevelops.tetherline.core.Marks;
 import com.aidandevelops.tetherline.core.Placement;
 import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherSet;
@@ -60,6 +61,15 @@ public final class TetherActions {
 			world.tethers().remove(pole);
 		}
 		return true;
+	}
+
+	/** @param mark one of the {@link Marks} */
+	void mark(int pole, int mark) {
+		if (world.keptByServer()) {
+			ClientPlayNetworking.send(new TetherPayloads.Mark(pole, mark));
+		} else if (world.tethers() != null) {
+			world.tethers().setMark(pole, mark);
+		}
 	}
 
 	private void place(LocalPlayer player, boolean anchor) {
