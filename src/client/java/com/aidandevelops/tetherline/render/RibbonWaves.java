@@ -3,9 +3,9 @@ package com.aidandevelops.tetherline.render;
 import com.aidandevelops.tetherline.core.TetherSet;
 
 /**
- * What the CPU works out for the waves, of dimming or of the wiggle: their clock, and the distance to the anchor at each
- * point of a ribbon, in blocks for the dimming and in links for the wiggle. Where a wave is on the ribbon is worked out
- * from them in {@code waves.glsl} and {@code ribbon.vsh}.
+ * What the CPU works out for the waves, of dimming or of the wiggle: the distance to the anchor at each point of a
+ * ribbon, in blocks for the dimming and in links for the wiggle. Their clock is {@link WaveClock}. Where
+ * a wave is on the ribbon is worked out from them in {@code waves.glsl} and {@code ribbon.vsh}.
  */
 public final class RibbonWaves {
 	/** In place of a path distance: no anchor can be reached, so no waves. The shader takes any negative value so. */

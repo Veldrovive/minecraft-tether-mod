@@ -1,7 +1,8 @@
 package com.aidandevelops.tetherline.core;
 
 /**
- * The adjustable part of the connection and placing rules. A value, because a server can override the client's.
+ * The numbers that the connection and placing rules go by. A value, because a server can override the client's. Only the
+ * link distance is adjustable; the others are always those of {@link #DEFAULT}, but for unit tests.
  *
  * @param linkDistance the longest link, in blocks between two pole heads (inclusive)
  * @param minSpacing   a pole is refused when another stands nearer than this, base to base in blocks

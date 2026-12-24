@@ -17,7 +17,7 @@ import com.aidandevelops.tetherline.core.TetherRules;
  * @param linkDistance     in blocks
  * @param polesCastLight   whether players may have poles light up their surroundings; it is their own setting if so
  * @param tethersPerPlayer the most poles someone can have standing, in all dimensions together; 0 for any number
- * @param whoMayRemove     also decides who may switch a pole between tether and anchor
+ * @param whoMayRemove     also decides who may mark a pole or switch it between tether and anchor
  */
 public record ServerRules(int linkDistance, boolean polesCastLight, int tethersPerPlayer,
 		RemovePermission whoMayRemove) {
@@ -73,7 +73,7 @@ public record ServerRules(int linkDistance, boolean polesCastLight, int tethersP
 		return tethersPerPlayer == 0 || standing < tethersPerPlayer;
 	}
 
-	/** Whether a player may remove or switch a pole. One without a known owner is left to the operators. */
+	/** Whether a player may remove, mark or switch a pole. One without a known owner is left to the operators. */
 	public boolean allowChange(@Nullable UUID owner, UUID player, boolean operator) {
 		return whoMayRemove == RemovePermission.ANYONE || operator || player.equals(owner);
 	}

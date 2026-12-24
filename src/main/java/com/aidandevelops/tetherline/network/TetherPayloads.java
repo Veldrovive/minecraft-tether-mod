@@ -42,9 +42,9 @@ public final class TetherPayloads {
 	private static final int MAX_SET_BYTES = 64 << 20;
 	/** How many poles a player may add at once from their own file. */
 	public static final int MAX_UPLOADED_POLES = 5000;
-	/** Enough for that many poles, even with eight links each. */
+	/** Enough for that many poles, even with several times the links that the rule gives them. */
 	static final int MAX_UPLOAD_BYTES = 512 << 10;
-	/** No rules let a pole have more links than a byte can count. */
+	/** For a new pole. Several times what the rule gives one, and little enough to make room for. */
 	private static final int MAX_LINKS = 255;
 	/** Two for each link: far more than change with one pole anywhere but among thousands within reach of each other. */
 	private static final int MAX_CHANGED_IDS = 4096;
