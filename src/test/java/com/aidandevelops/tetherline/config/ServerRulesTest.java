@@ -17,7 +17,7 @@ import com.aidandevelops.tetherline.config.ServerRules.RemovePermission;
 import com.aidandevelops.tetherline.core.TetherRules;
 
 class ServerRulesTest {
-	private static final ServerRules DEFAULTS = new ServerRules(16, 4, 5, true, 0, RemovePermission.ANYONE);
+	private static final ServerRules DEFAULTS = new ServerRules(16, true, 0, RemovePermission.ANYONE);
 	private static final UUID ALEX = new UUID(1, 2);
 	private static final UUID STEVE = new UUID(3, 4);
 
@@ -40,25 +40,32 @@ class ServerRulesTest {
 	void theFirstStartWritesTheDefaults() throws IOException {
 		assertEquals(DEFAULTS, ServerRules.read(file));
 		assertTrue(Files.readString(file).contains("\"whoMayRemove\": \"anyone\""));
-		assertTrue(Files.readString(file).contains("\"smallestLoop\": 5"));
 		assertEquals(DEFAULTS, ServerRules.read(file));
 		assertEquals(TetherRules.DEFAULT, DEFAULTS.placing());
 	}
 
 	@Test
 	void readsEveryRule() throws IOException {
-		assertEquals(new ServerRules(32, 2, 7, false, 100, RemovePermission.PLACER_AND_OPERATORS), read("""
-				{"linkDistance": 32, "linksPerPole": 2, "smallestLoop": 7, "polesCastLight": false, "tethersPerPlayer": 100,
+		assertEquals(new ServerRules(32, false, 100, RemovePermission.PLACER_AND_OPERATORS), read("""
+				{"linkDistance": 32, "polesCastLight": false, "tethersPerPlayer": 100,
 				"whoMayRemove": "placer_and_operators"}
 				"""));
 	}
 
+	/** From before links were made by the present rule. */
+	@Test
+	void rulesThatAreGoneAreIgnored() throws IOException {
+		String old = "{\"linkDistance\": 20, \"linksPerPole\": 4, \"smallestLoop\": \"any\", \"polesCastLight\": false}";
+		assertEquals(new ServerRules(20, false, 0, RemovePermission.ANYONE), read(old));
+		assertEquals(old, Files.readString(file));
+	}
+
 	@Test
 	void valuesAreBroughtIntoRange() throws IOException {
-		assertEquals(new ServerRules(8, 1, 3, true, 0, RemovePermission.ANYONE),
-				read("{\"linkDistance\": -5, \"linksPerPole\": 0, \"smallestLoop\": 2, \"tethersPerPlayer\": -1}"));
-		assertEquals(new ServerRules(48, 8, 8, true, 1_000_000, RemovePermission.ANYONE),
-				read("{\"linkDistance\": 1000, \"linksPerPole\": 1000, \"smallestLoop\": 9, \"tethersPerPlayer\": 2000000000}"));
+		assertEquals(new ServerRules(8, true, 0, RemovePermission.ANYONE),
+				read("{\"linkDistance\": -5, \"tethersPerPlayer\": -1}"));
+		assertEquals(new ServerRules(48, true, 1_000_000, RemovePermission.ANYONE),
+				read("{\"linkDistance\": 1000, \"tethersPerPlayer\": 2000000000}"));
 	}
 
 	@Test
@@ -74,7 +81,7 @@ class ServerRulesTest {
 	@Test
 	void zeroMeansAnyNumberOfTethers() {
 		assertTrue(DEFAULTS.allowAnother(1_000_000));
-		ServerRules three = new ServerRules(16, 4, 5, true, 3, RemovePermission.ANYONE);
+		ServerRules three = new ServerRules(16, true, 3, RemovePermission.ANYONE);
 		assertTrue(three.allowAnother(2));
 		assertFalse(three.allowAnother(3));
 	}
@@ -83,7 +90,7 @@ class ServerRulesTest {
 	void whoMayRemove() {
 		assertTrue(DEFAULTS.allowChange(ALEX, STEVE, false));
 		assertTrue(DEFAULTS.allowChange(null, STEVE, false));
-		ServerRules strict = new ServerRules(16, 4, 5, true, 0, RemovePermission.PLACER_AND_OPERATORS);
+		ServerRules strict = new ServerRules(16, true, 0, RemovePermission.PLACER_AND_OPERATORS);
 		assertTrue(strict.allowChange(ALEX, ALEX, false));
 		assertFalse(strict.allowChange(ALEX, STEVE, false));
 		assertFalse(strict.allowChange(null, STEVE, false));

@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tetherline.core.Marks;
 import com.aidandevelops.tetherline.core.PolePosition;
+import com.aidandevelops.tetherline.core.SightTest;
 import com.aidandevelops.tetherline.core.TestSets;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
@@ -194,26 +195,39 @@ public class TetherNbtTest {
 	/** Where links were chosen again, they lead from any pole to any other, not only from new ones to older ones. */
 	@Test
 	void linksThatWereChosenAgainSurvive() throws IOException {
-		TetherRules oneLink = TetherRules.of(16, 1, 5);
 		TetherSet set = new TetherSet();
-		int hub = TestSets.place(set, 0, 0, 0, false, oneLink).id();
+		int hub = TestSets.place(set, 0, 0, 0, false, TetherRules.DEFAULT).id();
 		int[][] around = {{12, 0}, {-12, 0}, {0, 12}, {0, -12}};
 		for (int[] at : around) {
-			TestSets.place(set, at[0], 0, at[1], false, oneLink);
+			TestSets.place(set, at[0], 0, at[1], false, TetherRules.DEFAULT);
 		}
 		int[] later = {0};
 		set.forEachNeighbour(hub, id -> later[0] += id > hub ? 1 : 0);
 		assertEquals(4, later[0]);
-		TestSets.place(set, 6, 0, 0, false, oneLink);
-		set.remove(2, oneLink, TestSets.CLEAR);
+		TestSets.place(set, 6, 0, 0, false, TetherRules.DEFAULT);
+		set.remove(2, TetherRules.DEFAULT, TestSets.CLEAR);
 		assertSame(set.snapshot(), TetherNbt.decode(TetherNbt.encode(set.snapshot())));
 
 		TetherSet world = TestSets.world(2000, 5);
 		for (int id = 0; id < 2000; id += 7) {
 			world.remove(id, TetherRules.DEFAULT, TestSets.CLEAR);
 		}
-		world.relink(0, 0, 0, 1e6, TetherRules.of(16, 2, 7), TestSets.CLEAR);
+		world.relink(0, 0, 0, 1e6, TetherRules.of(10), TestSets.CLEAR);
 		assertSame(world.snapshot(), TetherNbt.decode(TetherNbt.encode(world.snapshot())));
+	}
+
+	/** One more would be written as a negative number. */
+	@Test
+	void theMostLinksThatAPoleGetsSurvive() throws IOException {
+		SightTest onlyToHub = (ax, ay, az, bx, by, bz) -> ay > 5 || by > 5;
+		TetherSet set = new TetherSet();
+		for (int i = 0; i < 225; i++) {
+			set.place(PolePosition.onFloor(i % 15, 0, i / 15), false, TetherRules.DEFAULT, onlyToHub);
+		}
+		set.place(PolePosition.onFloor(7, 5 * 16, 7), false, TetherRules.DEFAULT, onlyToHub);
+		set.relink(7, 5, 7, 1, TetherRules.DEFAULT, onlyToHub);
+		assertEquals(TetherSet.MAX_LINKS_TO_LOWER, set.linkCount());
+		assertSame(set.snapshot(), TetherNbt.decode(TetherNbt.encode(set.snapshot())));
 	}
 
 	@Test

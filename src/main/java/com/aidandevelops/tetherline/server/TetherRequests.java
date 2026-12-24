@@ -98,7 +98,7 @@ final class TetherRequests {
 			IntList links = new IntArrayList();
 			source.forEachNeighbour(id, neighbour -> {
 				int there = newIds.get(neighbour);
-				if (there != TetherSet.NO_POLE && links.size() < rules.linksPerPole() && !links.contains(there)
+				if (there != TetherSet.NO_POLE && links.size() < TetherSet.MAX_LINKS_TO_LOWER && !links.contains(there)
 						&& source.length(id, neighbour) <= rules.linkDistance()) {
 					links.add(there);
 				}

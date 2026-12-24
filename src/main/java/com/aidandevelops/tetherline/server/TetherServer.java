@@ -153,7 +153,7 @@ public final class TetherServer {
 		TetherData data = TetherData.of(level);
 		switch (data.tethers().place(position, anchor, player.getUUID(), rules.placing(), new BlockSight(level))) {
 			case Placement.TooClose tooClose -> refuse(player, Refusal.TOO_CLOSE);
-			case Placement.Placed placed -> changed(level, data, new TetherPayloads.PolePlaced(placed.id(),
+			case Placement.Placed placed -> changed(level, data, placed.others(), new TetherPayloads.PolePlaced(placed.id(),
 					position, anchor, player.getUUID(), placed.linkedTo(), placed.others()));
 		}
 	}
@@ -162,7 +162,7 @@ public final class TetherServer {
 		TetherData data = TetherData.of(player.level());
 		if (mayChange(player, data.tethers(), pole)) {
 			LinkChanges others = data.tethers().remove(pole, rules.placing(), new BlockSight(player.level()));
-			changed(player.level(), data, new TetherPayloads.PoleRemoved(pole, others));
+			changed(player.level(), data, others, new TetherPayloads.PoleRemoved(pole, others));
 		}
 	}
 
@@ -273,7 +273,7 @@ public final class TetherServer {
 		return found.size();
 	}
 
-	/** Chooses the links again among the poles within a radius, by the rules as they are now. */
+	/** Decides anew about the links of the poles within a radius, by the rules as they are now. */
 	LinkChanges relink(ServerLevel level, double x, double y, double z, int radius) {
 		TetherData data = TetherData.of(level);
 		LinkChanges changes = data.tethers().relink(x, y, z, radius, rules.placing(), new BlockSight(level));
@@ -295,6 +295,15 @@ public final class TetherServer {
 	}
 
 	// Telling players
+
+	private void changed(ServerLevel level, TetherData data, LinkChanges others, CustomPacketPayload change) {
+		if (TetherPayloads.canTell(others)) {
+			changed(level, data, change);
+		} else {
+			data.setDirty();
+			sendTethersToAll(level);
+		}
+	}
 
 	private void changed(ServerLevel level, TetherData data, CustomPacketPayload change) {
 		data.setDirty();

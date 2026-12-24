@@ -14,6 +14,9 @@ import java.util.Random;
 import org.junit.jupiter.api.Test;
 
 class ConnectionProbeTest {
+	/** A new pole is linked to the nearest so many at most. */
+	private static final int MOST_LINKS = 48;
+
 	private final TetherSet set = new TetherSet();
 
 	private ConnectionProbe probe(SightTest sight) {
@@ -21,7 +24,7 @@ class ConnectionProbeTest {
 	}
 
 	private ConnectionProbe probe(SightTest sight, int sightTests) {
-		return set.probe(PolePosition.onFloor(0, 0, 0), new TetherRules(16, 4, 5, 1, sightTests), sight);
+		return set.probe(PolePosition.onFloor(0, 0, 0), new TetherRules(16, 1, sightTests), sight);
 	}
 
 	@Test
@@ -78,7 +81,10 @@ class ConnectionProbeTest {
 		};
 	}
 
-	/** What the spool promises: connected means that a pole placed now will link, and to which pole first. */
+	/**
+	 * What the spool promises: connected means that a pole placed now will link, and to which pole first. Not connected
+	 * means that it will not, unless the first pole in sight comes after those that were tested.
+	 */
 	@Test
 	void agreesWithPlacing() {
 		Random random = new Random(21);
@@ -88,8 +94,7 @@ class ConnectionProbeTest {
 		int cutShort = 0;
 		for (int world = 0; world < 300; world++) {
 			TetherSet randomSet = new TetherSet();
-			TetherRules rules = new TetherRules(4 + random.nextInt(13), 1 + random.nextInt(5), 3 + random.nextInt(6), 1,
-					1 + random.nextInt(10));
+			TetherRules rules = new TetherRules(4 + random.nextInt(13), 1, 1 + random.nextInt(10));
 			SightTest first = wallWithOpening(random.nextInt(40), random.nextInt(40), random.nextInt(40));
 			SightTest second = wallWithOpening(random.nextInt(40), random.nextInt(40), random.nextInt(40));
 			SightTest sight = (ax, ay, az, bx, by, bz) ->
@@ -99,14 +104,15 @@ class ConnectionProbeTest {
 				int y = random.nextInt(64);
 				int z = random.nextInt(40);
 				ConnectionProbe probe = randomSet.probe(PolePosition.onFloor(x, y, z), rules, sight);
-				TetherRules everyTest = new TetherRules(rules.linkDistance(), 1, 5, 1, TetherRules.MAX_SIGHT_TESTS);
-				if (probe.state() == BLOCKED && randomSet.probe(PolePosition.onFloor(x, y, z), everyTest, sight).state() == CONNECTED) {
+				TetherRules everyTest = new TetherRules(rules.linkDistance(), 1, MOST_LINKS);
+				boolean links = randomSet.probe(PolePosition.onFloor(x, y, z), everyTest, sight).state() == CONNECTED;
+				if (probe.state() == BLOCKED && links) {
 					cutShort++;
 				}
 				if (!(randomSet.place(PolePosition.onFloor(x, y, z), false, rules, sight) instanceof Placement.Placed placed)) {
 					continue;
 				}
-				assertEquals(probe.state() == CONNECTED, !placed.linkedTo().isEmpty());
+				assertEquals(links, !placed.linkedTo().isEmpty());
 				switch (probe.state()) {
 					case CONNECTED -> {
 						connected++;

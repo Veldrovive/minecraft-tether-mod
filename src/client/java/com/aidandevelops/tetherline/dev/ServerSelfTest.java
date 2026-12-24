@@ -129,17 +129,15 @@ final class ServerSelfTest implements ClientTickEvents.EndTick {
 
 	/** What the server decides is shown as it is and cannot be changed, and the rest can. */
 	private void seeLockedSettings() {
-		TestServer.waitForSomeone(script, "set linkDistance to 32, linksPerPole to 1, polesCastLight to false and reload",
-				() -> world.serverRules().linkDistance() == 32 && world.serverRules().linksPerPole() == 1
+		TestServer.waitForSomeone(script, "set linkDistance to 32, polesCastLight to false and reload",
+				() -> world.serverRules().linkDistance() == 32
 						&& !world.serverRules().polesCastLight());
 		script.run(() -> TestSettingsScreen.open(client)).waitTicks(TICKS_TO_ARRIVE).run(() -> {
 			TetherlineConfig own = TetherlineConfig.get();
 			TestSettingsScreen.checkOption(client, "link_distance", 32, false);
-			TestSettingsScreen.checkOption(client, "links_per_pole", 1, false);
-			TestSettingsScreen.checkOption(client, "smallest_loop", 5, false);
 			TestSettingsScreen.checkOption(client, "poles_cast_light", false, false);
 			TestSettingsScreen.checkOption(client, "draw_distance", own.drawDistance, true);
-			Script.check("the player's own settings are kept", own.linkDistance == 16 && own.linksPerPole == 4
+			Script.check("the player's own settings are kept", own.linkDistance == 16
 					&& own.polesCastLight);
 		}).screenshot("server-02-locked").run(() -> client.gui.screen().onClose())
 				.waitFor("where the server does not allow light no pole is lit",

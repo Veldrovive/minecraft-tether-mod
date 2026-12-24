@@ -183,10 +183,8 @@ final class RibbonSelfTest implements ClientTickEvents.EndTick {
 	/** The branch is only in this client's copy of the set, which will do for looking at. */
 	private void crossBetweenBranches() {
 		script.run(() -> {
-			TetherRules oneLink = new TetherRules(config.linkDistance, 1, config.smallestLoop, TetherRules.DEFAULT.minSpacing(),
-					TetherRules.DEFAULT.sightTests());
 			world.tethers().place(PolePosition.onFloor((int) Math.floor(trail.x(0)) + BRANCH_X, (int) (trail.y() * 16.0),
-					(int) Math.floor(trail.z(0)) + BRANCH_Z), false, oneLink, (ax, ay, az, bx, by, bz) -> true);
+					(int) Math.floor(trail.z(0)) + BRANCH_Z), false, config.rules(), (ax, ay, az, bx, by, bz) -> true);
 			Script.check("the branch leaves the third pole", hasLink(trail.id(2), world.tethers().nextId() - 1));
 		});
 		for (double z = -7.0; z <= 2.0; z += 1.5) {

@@ -64,7 +64,7 @@ class TetherPayloadsTest {
 
 	@Test
 	void smallOnesArriveAsTheyWere() {
-		assertArrives(new Hello(TetherPayloads.VERSION, new ServerRules(48, 8, 7, false, 1_000_000,
+		assertArrives(new Hello(TetherPayloads.VERSION, new ServerRules(48, false, 1_000_000,
 				RemovePermission.PLACER_AND_OPERATORS)), Hello::write, Hello::read);
 		assertArrives(new PolePlaced(0, PolePosition.onFloor(0, 0, 0), true, null, IntList.of(), LinkChanges.NONE), PolePlaced::write,
 				PolePlaced::read);
@@ -180,17 +180,17 @@ class TetherPayloadsTest {
 		TetherSet dense = new TetherSet();
 		for (int i = 0; i < TetherPayloads.MAX_UPLOADED_POLES; i++) {
 			dense.place(new PolePosition(i % 70 * 3 - 20_000_000, i, i / 70 * 3, Mount.EAST, i % 16), i % 2 == 0,
-					TetherRules.of(48, 8, 5), CLEAR);
+					TetherRules.of(48), CLEAR);
 		}
 		FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
 		new Upload(TetherNbt.encode(dense.snapshot())).write(buffer);
 		assertTrue(buffer.readableBytes() < TetherPayloads.MAX_UPLOAD_BYTES, buffer.readableBytes() + " bytes");
 	}
 
-	/** Pairs that are none, or more of them than one pole can change. */
+	/** Pairs that are none, or more of them than are told one by one. */
 	@Test
 	void linkChangesThatAreNoneAreNotTaken() {
-		int[] tooMany = new int[48 * 47 + 2];
+		int[] tooMany = new int[4098];
 		for (int i = 0; i < tooMany.length; i++) {
 			tooMany[i] = i;
 		}

@@ -19,7 +19,6 @@ import com.aidandevelops.tetherline.config.ServerRules;
 import com.aidandevelops.tetherline.core.LinkChanges;
 import com.aidandevelops.tetherline.core.Marks;
 import com.aidandevelops.tetherline.core.PolePosition;
-import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.core.TetherSnapshot;
 import com.aidandevelops.tetherline.io.TetherNbt;
 
@@ -47,8 +46,8 @@ public final class TetherPayloads {
 	static final int MAX_UPLOAD_BYTES = 512 << 10;
 	/** No rules let a pole have more links than a byte can count. */
 	private static final int MAX_LINKS = 255;
-	/** One pole coming or going cannot change more pairs than there are among those around it, and a pair is two ids. */
-	private static final int MAX_CHANGED_IDS = TetherSet.REGION_POLES * (TetherSet.REGION_POLES - 1);
+	/** Two for each link: far more than change with one pole anywhere but among thousands within reach of each other. */
+	private static final int MAX_CHANGED_IDS = 4096;
 
 	private TetherPayloads() {
 	}
@@ -104,8 +103,6 @@ public final class TetherPayloads {
 		void write(FriendlyByteBuf out) {
 			out.writeVarInt(version);
 			out.writeVarInt(rules.linkDistance());
-			out.writeVarInt(rules.linksPerPole());
-			out.writeVarInt(rules.smallestLoop());
 			out.writeBoolean(rules.polesCastLight());
 			out.writeVarInt(rules.tethersPerPlayer());
 			out.writeEnum(rules.whoMayRemove());
@@ -117,8 +114,8 @@ public final class TetherPayloads {
 				in.skipBytes(in.readableBytes());
 				return new Hello(version, null);
 			}
-			return new Hello(version, new ServerRules(in.readVarInt(), in.readVarInt(), in.readVarInt(), in.readBoolean(),
-					in.readVarInt(), in.readEnum(ServerRules.RemovePermission.class)));
+			return new Hello(version, new ServerRules(in.readVarInt(), in.readBoolean(), in.readVarInt(),
+					in.readEnum(ServerRules.RemovePermission.class)));
 		}
 
 		@Override
@@ -394,6 +391,11 @@ public final class TetherPayloads {
 		} catch (IllegalArgumentException e) {
 			throw new DecoderException(e);
 		}
+	}
+
+	/** Whether a pole's coming or going can be told with these other changes, or only by sending the whole set. */
+	public static boolean canTell(LinkChanges others) {
+		return Math.max(others.removed().size(), others.added().size()) <= MAX_CHANGED_IDS;
 	}
 
 	private static void writeChanges(FriendlyByteBuf out, LinkChanges changes) {

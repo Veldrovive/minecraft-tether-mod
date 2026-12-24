@@ -26,7 +26,7 @@ class TetherRequestsTest {
 	private final TetherSet tethers = new TetherSet();
 
 	private static ServerRules rules(int tethersPerPlayer, RemovePermission whoMayRemove) {
-		return new ServerRules(16, 4, 5, true, tethersPerPlayer, whoMayRemove);
+		return new ServerRules(16, true, tethersPerPlayer, whoMayRemove);
 	}
 
 	/** Poles in a row, ten blocks apart, so that each links to the one before. */
@@ -163,7 +163,7 @@ class TetherRequestsTest {
 
 	@Test
 	void linksBeyondTheRulesAreLeftOut() {
-		TetherRules far = TetherRules.of(48, 8, 3);
+		TetherRules far = TetherRules.of(48);
 		TetherSet wide = new TetherSet();
 		wide.place(PolePosition.onFloor(0, 0, 0), true, far, CLEAR);
 		wide.place(PolePosition.onFloor(40, 0, 0), false, far, CLEAR);
@@ -176,7 +176,6 @@ class TetherRequestsTest {
 			dense.place(PolePosition.onFloor(1000 + i % 3 * 3, 0, i / 3 * 3), false, far, CLEAR);
 		}
 		TetherRequests.merge(tethers, dense.snapshot(), ALEX, 0, ANYONE);
-		// The first poles have fewer than four before them to link to, the other five have four.
-		assertEquals(0 + 1 + 2 + 3 + 5 * 4, tethers.linkCount());
+		assertEquals(12, tethers.linkCount());
 	}
 }

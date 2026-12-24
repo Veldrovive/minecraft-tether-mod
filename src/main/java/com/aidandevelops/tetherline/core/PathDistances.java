@@ -88,7 +88,7 @@ public final class PathDistances {
 		return Math.sqrt(squaredLength(ax, ay, az, aMount, bx, by, bz, bMount));
 	}
 
-	private static double squaredLength(int ax, int ay, int az, byte aMount, int bx, int by, int bz, byte bMount) {
+	static double squaredLength(int ax, int ay, int az, byte aMount, int bx, int by, int bz, byte bMount) {
 		double dx = (double) ax - bx;
 		double dy = ((double) ay - by) / 16;
 		double dz = (double) az - bz;

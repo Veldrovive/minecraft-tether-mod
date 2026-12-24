@@ -74,13 +74,12 @@ class PathDistancesTest {
 	@Test
 	void linksAreCountedOnTheShortestWayNotOnThatWithTheFewest() {
 		anchor(set, 0, 0);
-		pole(set, 5, 0);
-		TetherRules anyLoop = TetherRules.of(16, 4, 3);
-		TestSets.place(set, 10, 0, 0, false, anyLoop);
+		add(1, 5, 0, 0);
+		add(2, 10, 0, 0, 1);
 		assertDistances(0, 5, 10);
 		// Straight to the anchor is as long as by way of pole 1, and one link instead of two.
 		assertHops(0, 1, 1);
-		TestSets.place(set, 14, 0, 3, false, anyLoop);
+		add(3, 14, 3, 0, 1, 2);
 		assertDistances(0, 5, 10, Math.sqrt(205));
 		assertHops(0, 1, 1, 1);
 	}
@@ -237,7 +236,7 @@ class PathDistancesTest {
 	void incrementalDistancesEqualAFullRecomputation(long seed) {
 		Random random = new Random(seed);
 		int grid = seed % 2 == 0 ? 1 : 4;
-		TetherRules rules = new TetherRules(8, 3, 5, 1, 8);
+		TetherRules rules = new TetherRules(8, 1, 8);
 		Mirror mirror = new Mirror(set);
 		set.setListener(mirror);
 		int currentWithoutRecomputing = 0;
@@ -298,7 +297,7 @@ class PathDistancesTest {
 			}
 		});
 		Random random = new Random(31);
-		TetherRules rules = new TetherRules(5, 3, 5, 1, 8);
+		TetherRules rules = new TetherRules(5, 1, 8);
 		for (int i = 0; i < 3000; i++) {
 			farSet.place(PolePosition.onFloor(far + random.nextInt(50), random.nextInt(300), random.nextInt(50)),
 					false, rules, TestSets.CLEAR);

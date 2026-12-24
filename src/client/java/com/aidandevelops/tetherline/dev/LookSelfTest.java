@@ -14,7 +14,6 @@ import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.client.TetherActions;
 import com.aidandevelops.tetherline.client.TetherWorld;
 import com.aidandevelops.tetherline.core.PolePosition;
-import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.render.TetherRenderer;
 import com.aidandevelops.tetherline.render.TetherStyle;
 import com.aidandevelops.tetherline.render.WaveAnimation;
@@ -269,10 +268,8 @@ final class LookSelfTest implements ClientTickEvents.EndTick {
 
 	/** Links only to the pole before; coordinates are relative to the first pole of the trail. */
 	private void placeInRow(int x, int z, boolean anchor) {
-		TetherRules oneLink = new TetherRules(config.linkDistance, 1, config.smallestLoop, TetherRules.DEFAULT.minSpacing(),
-				TetherRules.DEFAULT.sightTests());
 		world.tethers().place(PolePosition.onFloor((int) Math.floor(trail.x(0)) + x, (int) (trail.y() * 16.0),
-				(int) Math.floor(trail.z(0)) + z), anchor, oneLink, (ax, ay, az, bx, by, bz) -> true);
+				(int) Math.floor(trail.z(0)) + z), anchor, config.rules(), (ax, ay, az, bx, by, bz) -> true);
 	}
 
 	private void inEveryStyle(String view) {
