@@ -17,7 +17,7 @@ import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.core.TetherSnapshot;
 
-class TetherNbtTest {
+public class TetherNbtTest {
 	public static void assertSame(TetherSnapshot expected, TetherSnapshot actual) {
 		assertEquals(expected.nextId(), actual.nextId());
 		assertEquals(expected.poleCount(), actual.poleCount());

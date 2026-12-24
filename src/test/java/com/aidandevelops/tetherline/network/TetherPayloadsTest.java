@@ -1,0 +1,149 @@
+package com.aidandevelops.tetherline.network;
+
+import static com.aidandevelops.tetherline.core.TestSets.ALEX;
+import static com.aidandevelops.tetherline.core.TestSets.CLEAR;
+import static com.aidandevelops.tetherline.core.TestSets.STEVE;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.util.Random;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+
+import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
+import it.unimi.dsi.fastutil.ints.IntList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+import org.junit.jupiter.api.Test;
+
+import com.aidandevelops.tetherline.config.ServerRules;
+import com.aidandevelops.tetherline.config.ServerRules.RemovePermission;
+import com.aidandevelops.tetherline.core.Placement;
+import com.aidandevelops.tetherline.core.TetherRules;
+import com.aidandevelops.tetherline.core.TetherSet;
+import com.aidandevelops.tetherline.io.TetherNbt;
+import com.aidandevelops.tetherline.io.TetherNbtTest;
+import com.aidandevelops.tetherline.network.TetherPayloads.AnchorSwitched;
+import com.aidandevelops.tetherline.network.TetherPayloads.Hello;
+import com.aidandevelops.tetherline.network.TetherPayloads.Place;
+import com.aidandevelops.tetherline.network.TetherPayloads.PolePlaced;
+import com.aidandevelops.tetherline.network.TetherPayloads.PoleRemoved;
+import com.aidandevelops.tetherline.network.TetherPayloads.Refused;
+import com.aidandevelops.tetherline.network.TetherPayloads.Remove;
+import com.aidandevelops.tetherline.network.TetherPayloads.SwitchAnchor;
+import com.aidandevelops.tetherline.network.TetherPayloads.Upload;
+import com.aidandevelops.tetherline.network.TetherPayloads.WholeSet;
+
+/** Written and read, which the game does not do with these in the world of a single player. */
+class TetherPayloadsTest {
+	private static <T> T sent(T payload, BiConsumer<T, FriendlyByteBuf> write, Function<FriendlyByteBuf, T> read) {
+		FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+		write.accept(payload, buffer);
+		T received = read.apply(buffer);
+		assertEquals(0, buffer.readableBytes(), "bytes left over make the game disconnect");
+		return received;
+	}
+
+	private static <T> void assertArrives(T payload, BiConsumer<T, FriendlyByteBuf> write,
+			Function<FriendlyByteBuf, T> read) {
+		assertEquals(payload, sent(payload, write, read));
+	}
+
+	@Test
+	void smallOnesArriveAsTheyWere() {
+		assertArrives(new Hello(TetherPayloads.VERSION, new ServerRules(48, 8, false, 1_000_000,
+				RemovePermission.PLACER_AND_OPERATORS)), Hello::write, Hello::read);
+		assertArrives(new PolePlaced(0, 0, 0, 0, true, null, IntList.of()), PolePlaced::write, PolePlaced::read);
+		assertArrives(new PolePlaced(Integer.MAX_VALUE - 1, -29_999_999, -1024, 29_999_999, false, ALEX,
+				IntList.of(5, 0, Integer.MAX_VALUE - 2)), PolePlaced::write, PolePlaced::read);
+		assertArrives(new PoleRemoved(300), PoleRemoved::write, PoleRemoved::read);
+		assertArrives(new AnchorSwitched(7, true), AnchorSwitched::write, AnchorSwitched::read);
+		assertArrives(new Place(true), Place::write, Place::read);
+		assertArrives(new Remove(-1), Remove::write, Remove::read);
+		assertArrives(new SwitchAnchor(9), SwitchAnchor::write, SwitchAnchor::read);
+		for (Refusal reason : Refusal.values()) {
+			assertArrives(new Refused(reason), Refused::write, Refused::read);
+		}
+	}
+
+	@Test
+	void anotherVersionIsRecognizedWhateverFollowsIt() {
+		FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+		buffer.writeVarInt(TetherPayloads.VERSION + 1);
+		buffer.writeUtf("something new");
+		Hello hello = Hello.read(buffer);
+		assertEquals(TetherPayloads.VERSION + 1, hello.version());
+		assertNull(hello.rules());
+		assertEquals(0, buffer.readableBytes());
+	}
+
+	@Test
+	void setsArriveAsTheyWere() throws IOException {
+		WholeSet set = new WholeSet(TetherNbtTest.sample(5000));
+		TetherNbtTest.assertSame(set.tethers(), sent(set, WholeSet::write, WholeSet::read).tethers());
+		Upload upload = new Upload(TetherNbt.encode(set.tethers()));
+		TetherNbtTest.assertSame(set.tethers(), TetherNbt.decode(sent(upload, Upload::write, Upload::read).tethers()));
+	}
+
+	@Test
+	void theLargestUploadFits() {
+		TetherSet dense = new TetherSet();
+		for (int i = 0; i < TetherPayloads.MAX_UPLOADED_POLES; i++) {
+			dense.place(i % 70 * 3 - 20_000_000, i, i / 70 * 3, i % 2 == 0, TetherRules.of(48, 8), CLEAR);
+		}
+		FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+		new Upload(TetherNbt.encode(dense.snapshot())).write(buffer);
+		assertTrue(buffer.readableBytes() < TetherPayloads.MAX_UPLOAD_BYTES, buffer.readableBytes() + " bytes");
+	}
+
+	@Test
+	void damagedSetsAreNotTaken() {
+		FriendlyByteBuf notASet = new FriendlyByteBuf(Unpooled.buffer());
+		notASet.writeNbt(new CompoundTag());
+		assertThrows(DecoderException.class, () -> WholeSet.read(notASet));
+		FriendlyByteBuf nothing = new FriendlyByteBuf(Unpooled.buffer());
+		nothing.writeNbt(null);
+		assertThrows(DecoderException.class, () -> Upload.read(nothing));
+	}
+
+	/** What a client has after any sequence of changes is what the server has, whenever it joined. */
+	@Test
+	void theMirrorEqualsTheServersSet() {
+		Random random = new Random(26);
+		TetherSet server = new TetherSet();
+		TetherSet mirror = new TetherSet();
+		for (int step = 0; step < 5000; step++) {
+			if (step % 1000 == 500) {
+				mirror = new TetherSet(sent(new WholeSet(server.snapshot()), WholeSet::write, WholeSet::read).tethers());
+			}
+			int id = random.nextInt(server.nextId() + 1);
+			int action = random.nextInt(10);
+			if (action < 6) {
+				int x = random.nextInt(300);
+				int y = random.nextInt(100);
+				int z = random.nextInt(300);
+				if (server.place(x, y, z, action == 0, action < 4 ? ALEX : STEVE, TetherRules.DEFAULT,
+						CLEAR) instanceof Placement.Placed placed) {
+					PolePlaced told = sent(new PolePlaced(placed.id(), x, y, z, action == 0, server.owner(placed.id()),
+							placed.linkedTo()), PolePlaced::write, PolePlaced::read);
+					mirror.add(told.id(), told.blockX(), told.ySixteenths(), told.blockZ(), told.anchor(), told.owner(),
+							told.linkedTo());
+				}
+			} else if (server.contains(id) && action < 9) {
+				server.remove(id);
+				mirror.remove(id);
+			} else if (server.contains(id)) {
+				boolean anchor = !server.isAnchor(id);
+				server.setAnchor(id, anchor);
+				mirror.setAnchor(id, anchor);
+			}
+			if (step % 100 == 99) {
+				TetherNbtTest.assertSame(server.snapshot(), mirror.snapshot());
+			}
+		}
+	}
+}

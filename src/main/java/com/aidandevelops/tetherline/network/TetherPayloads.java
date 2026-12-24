@@ -1,0 +1,314 @@
+package com.aidandevelops.tetherline.network;
+
+import java.io.IOException;
+import java.util.UUID;
+
+import io.netty.handler.codec.DecoderException;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
+
+import com.aidandevelops.tetherline.Tetherline;
+import com.aidandevelops.tetherline.config.ServerRules;
+import com.aidandevelops.tetherline.core.TetherSnapshot;
+import com.aidandevelops.tetherline.io.TetherNbt;
+
+/**
+ * What a server and a client with the mod tell each other. The client asks, the server decides and tells everyone in
+ * the dimension, in the order in which things happened there.
+ *
+ * <p>{@link Hello} keeps its name and its beginning for ever, so that two versions of the mod can at least tell that
+ * they do not understand each other. The names of all others contain {@link #VERSION}: a change to any of them needs
+ * the next number, and then nobody is sent anything they would misread.
+ *
+ * <p>In the world of a single player these objects are handed over as they are, without being written and read, so
+ * nothing may be changed that has been put into one.
+ */
+public final class TetherPayloads {
+	public static final int VERSION = 1;
+	/**
+	 * How many bytes a dimension's tethers may take: about 3 million poles. Whatever does not fit in one packet of the
+	 * game, 1 MiB to a client, Fabric's networking takes apart and puts together again.
+	 */
+	private static final int MAX_SET_BYTES = 64 << 20;
+	/** How many poles a player may add at once from their own file. */
+	public static final int MAX_UPLOADED_POLES = 5000;
+	/** Enough for that many poles, even with eight links each. */
+	static final int MAX_UPLOAD_BYTES = 512 << 10;
+	/** No rules let a pole have more links than a byte can count. */
+	private static final int MAX_LINKS = 255;
+
+	private TetherPayloads() {
+	}
+
+	/** Must run on both sides before anyone connects. */
+	public static void register() {
+		PayloadTypeRegistry.clientboundPlay().register(Hello.TYPE, CustomPacketPayload.codec(Hello::write, Hello::read));
+		PayloadTypeRegistry.clientboundPlay().registerLarge(WholeSet.TYPE,
+				CustomPacketPayload.codec(WholeSet::write, WholeSet::read), MAX_SET_BYTES);
+		PayloadTypeRegistry.clientboundPlay().register(PolePlaced.TYPE,
+				CustomPacketPayload.codec(PolePlaced::write, PolePlaced::read));
+		PayloadTypeRegistry.clientboundPlay().register(PoleRemoved.TYPE,
+				CustomPacketPayload.codec(PoleRemoved::write, PoleRemoved::read));
+		PayloadTypeRegistry.clientboundPlay().register(AnchorSwitched.TYPE,
+				CustomPacketPayload.codec(AnchorSwitched::write, AnchorSwitched::read));
+		PayloadTypeRegistry.clientboundPlay().register(Refused.TYPE,
+				CustomPacketPayload.codec(Refused::write, Refused::read));
+		PayloadTypeRegistry.clientboundPlay().register(UploadWanted.TYPE,
+				CustomPacketPayload.codec((payload, out) -> { }, in -> new UploadWanted()));
+
+		PayloadTypeRegistry.serverboundPlay().register(Place.TYPE, CustomPacketPayload.codec(Place::write, Place::read));
+		PayloadTypeRegistry.serverboundPlay().register(Remove.TYPE,
+				CustomPacketPayload.codec(Remove::write, Remove::read));
+		PayloadTypeRegistry.serverboundPlay().register(SwitchAnchor.TYPE,
+				CustomPacketPayload.codec(SwitchAnchor::write, SwitchAnchor::read));
+		PayloadTypeRegistry.serverboundPlay().registerLarge(Upload.TYPE,
+				CustomPacketPayload.codec(Upload::write, Upload::read), MAX_UPLOAD_BYTES);
+	}
+
+	private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> versioned(String name) {
+		return typeOf("v" + VERSION + "/" + name);
+	}
+
+	private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> typeOf(String path) {
+		return new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(Tetherline.MOD_ID, path));
+	}
+
+	// Server to client
+
+	/**
+	 * The first thing a client hears, and again when the rules change.
+	 *
+	 * @param rules null if the version is not {@link #VERSION}: what follows it is then not known
+	 */
+	public record Hello(int version, @Nullable ServerRules rules) implements CustomPacketPayload {
+		public static final Type<Hello> TYPE = typeOf("hello");
+
+		void write(FriendlyByteBuf out) {
+			out.writeVarInt(version);
+			out.writeVarInt(rules.linkDistance());
+			out.writeVarInt(rules.linksPerPole());
+			out.writeBoolean(rules.polesCastLight());
+			out.writeVarInt(rules.tethersPerPlayer());
+			out.writeEnum(rules.whoMayRemove());
+		}
+
+		static Hello read(FriendlyByteBuf in) {
+			int version = in.readVarInt();
+			if (version != VERSION) {
+				in.skipBytes(in.readableBytes());
+				return new Hello(version, null);
+			}
+			return new Hello(version, new ServerRules(in.readVarInt(), in.readVarInt(), in.readBoolean(), in.readVarInt(),
+					in.readEnum(ServerRules.RemovePermission.class)));
+		}
+
+		@Override
+		public Type<Hello> type() {
+			return TYPE;
+		}
+	}
+
+	/** All tethers of the dimension the player is in. Changes that follow are changes to these. */
+	public record WholeSet(TetherSnapshot tethers) implements CustomPacketPayload {
+		public static final Type<WholeSet> TYPE = versioned("set");
+
+		void write(FriendlyByteBuf out) {
+			out.writeNbt(TetherNbt.encode(tethers));
+		}
+
+		static WholeSet read(FriendlyByteBuf in) {
+			try {
+				return new WholeSet(TetherNbt.decode(readCompound(in)));
+			} catch (IOException e) {
+				throw new DecoderException(e);
+			}
+		}
+
+		@Override
+		public Type<WholeSet> type() {
+			return TYPE;
+		}
+	}
+
+	/** @param linkedTo ids of poles that stand */
+	public record PolePlaced(int id, int blockX, int ySixteenths, int blockZ, boolean anchor, @Nullable UUID owner,
+			IntList linkedTo) implements CustomPacketPayload {
+		public static final Type<PolePlaced> TYPE = versioned("pole_placed");
+
+		void write(FriendlyByteBuf out) {
+			out.writeVarInt(id);
+			out.writeInt(blockX);
+			out.writeInt(ySixteenths);
+			out.writeInt(blockZ);
+			out.writeBoolean(anchor);
+			out.writeNullable(owner, (buffer, player) -> buffer.writeUUID(player));
+			out.writeVarIntArray(linkedTo.toIntArray());
+		}
+
+		static PolePlaced read(FriendlyByteBuf in) {
+			return new PolePlaced(in.readVarInt(), in.readInt(), in.readInt(), in.readInt(), in.readBoolean(),
+					in.readNullable(buffer -> buffer.readUUID()), IntArrayList.wrap(in.readVarIntArray(MAX_LINKS)));
+		}
+
+		@Override
+		public Type<PolePlaced> type() {
+			return TYPE;
+		}
+	}
+
+	public record PoleRemoved(int id) implements CustomPacketPayload {
+		public static final Type<PoleRemoved> TYPE = versioned("pole_removed");
+
+		void write(FriendlyByteBuf out) {
+			out.writeVarInt(id);
+		}
+
+		static PoleRemoved read(FriendlyByteBuf in) {
+			return new PoleRemoved(in.readVarInt());
+		}
+
+		@Override
+		public Type<PoleRemoved> type() {
+			return TYPE;
+		}
+	}
+
+	/** @param anchor what the pole is now */
+	public record AnchorSwitched(int id, boolean anchor) implements CustomPacketPayload {
+		public static final Type<AnchorSwitched> TYPE = versioned("anchor_switched");
+
+		void write(FriendlyByteBuf out) {
+			out.writeVarInt(id);
+			out.writeBoolean(anchor);
+		}
+
+		static AnchorSwitched read(FriendlyByteBuf in) {
+			return new AnchorSwitched(in.readVarInt(), in.readBoolean());
+		}
+
+		@Override
+		public Type<AnchorSwitched> type() {
+			return TYPE;
+		}
+	}
+
+	/** Only to the player who asked. */
+	public record Refused(Refusal reason) implements CustomPacketPayload {
+		public static final Type<Refused> TYPE = versioned("refused");
+
+		void write(FriendlyByteBuf out) {
+			out.writeEnum(reason);
+		}
+
+		static Refused read(FriendlyByteBuf in) {
+			return new Refused(in.readEnum(Refusal.class));
+		}
+
+		@Override
+		public Type<Refused> type() {
+			return TYPE;
+		}
+	}
+
+	/** The player gave the command to upload, which only the server sees: now the client is to send its {@link Upload}. */
+	public record UploadWanted() implements CustomPacketPayload {
+		public static final Type<UploadWanted> TYPE = versioned("upload_wanted");
+
+		@Override
+		public Type<UploadWanted> type() {
+			return TYPE;
+		}
+	}
+
+	// Client to server
+
+	/** A pole where the player stands. Where that is, the server knows itself. */
+	public record Place(boolean anchor) implements CustomPacketPayload {
+		public static final Type<Place> TYPE = versioned("place");
+
+		void write(FriendlyByteBuf out) {
+			out.writeBoolean(anchor);
+		}
+
+		static Place read(FriendlyByteBuf in) {
+			return new Place(in.readBoolean());
+		}
+
+		@Override
+		public Type<Place> type() {
+			return TYPE;
+		}
+	}
+
+	public record Remove(int id) implements CustomPacketPayload {
+		public static final Type<Remove> TYPE = versioned("remove");
+
+		void write(FriendlyByteBuf out) {
+			out.writeVarInt(id);
+		}
+
+		static Remove read(FriendlyByteBuf in) {
+			return new Remove(in.readVarInt());
+		}
+
+		@Override
+		public Type<Remove> type() {
+			return TYPE;
+		}
+	}
+
+	/** Makes an anchor of a tether and a tether of an anchor. */
+	public record SwitchAnchor(int id) implements CustomPacketPayload {
+		public static final Type<SwitchAnchor> TYPE = versioned("switch_anchor");
+
+		void write(FriendlyByteBuf out) {
+			out.writeVarInt(id);
+		}
+
+		static SwitchAnchor read(FriendlyByteBuf in) {
+			return new SwitchAnchor(in.readVarInt());
+		}
+
+		@Override
+		public Type<SwitchAnchor> type() {
+			return TYPE;
+		}
+	}
+
+	/**
+	 * The tethers this player has in a file of their own for this dimension.
+	 *
+	 * @param tethers in the format of {@link TetherNbt}, not yet checked: that is for whoever handles it to do, who can
+	 *                answer
+	 */
+	public record Upload(CompoundTag tethers) implements CustomPacketPayload {
+		public static final Type<Upload> TYPE = versioned("upload");
+
+		void write(FriendlyByteBuf out) {
+			out.writeNbt(tethers);
+		}
+
+		static Upload read(FriendlyByteBuf in) {
+			return new Upload(readCompound(in));
+		}
+
+		@Override
+		public Type<Upload> type() {
+			return TYPE;
+		}
+	}
+
+	private static CompoundTag readCompound(FriendlyByteBuf in) {
+		if (in.readNbt(NbtAccounter.uncompressedQuota()) instanceof CompoundTag tag) {
+			return tag;
+		}
+		throw new DecoderException("Not a compound tag");
+	}
+}

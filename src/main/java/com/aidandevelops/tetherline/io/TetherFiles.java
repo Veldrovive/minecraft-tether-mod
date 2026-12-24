@@ -7,9 +7,8 @@ import java.nio.file.StandardCopyOption;
 
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
+import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.core.TetherSnapshot;
 
 /**
@@ -17,7 +16,6 @@ import com.aidandevelops.tetherline.core.TetherSnapshot;
  * one file is not saved from two threads at once.
  */
 public final class TetherFiles {
-	private static final Logger LOGGER = LoggerFactory.getLogger("tetherline");
 	private static final String FOLDER = "tetherline";
 
 	private TetherFiles() {
@@ -69,20 +67,21 @@ public final class TetherFiles {
 				return TetherNbt.decode(NbtIo.readCompressed(candidate, NbtAccounter.uncompressedQuota()));
 			} catch (IOException | RuntimeException e) {
 				// Minecraft reports some kinds of malformed NBT with unchecked exceptions.
-				LOGGER.warn("Could not read tethers from {}", candidate, e);
+				Tetherline.LOGGER.warn("Could not read tethers from {}", candidate, e);
 				moveAside(candidate);
 			}
 		}
 		return TetherSnapshot.EMPTY;
 	}
 
-	private static void moveAside(Path unreadable) {
+	/** Renames a file to end in {@code .unreadable}. */
+	public static void moveAside(Path unreadable) {
 		Path aside = unreadable.resolveSibling(unreadable.getFileName() + ".unreadable");
 		try {
 			Files.move(unreadable, aside, StandardCopyOption.REPLACE_EXISTING);
-			LOGGER.warn("Kept the unreadable file as {}", aside);
+			Tetherline.LOGGER.warn("Kept the unreadable file as {}", aside);
 		} catch (IOException e) {
-			LOGGER.error("Could not move the unreadable file {} aside; saving will replace it", unreadable, e);
+			Tetherline.LOGGER.error("Could not move the unreadable file {} aside; saving will replace it", unreadable, e);
 		}
 	}
 
@@ -98,6 +97,15 @@ public final class TetherFiles {
 			Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE);
 		} finally {
 			Files.deleteIfExists(temporary);
+		}
+	}
+
+	/** Renames a file and its backup to end in {@code .imported}, because their tethers are now kept somewhere else. */
+	public static void retire(Path file) throws IOException {
+		for (Path old : new Path[] {file, backupOf(file)}) {
+			if (Files.exists(old)) {
+				Files.move(old, old.resolveSibling(old.getFileName() + ".imported"), StandardCopyOption.REPLACE_EXISTING);
+			}
 		}
 	}
 

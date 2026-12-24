@@ -1,0 +1,265 @@
+package com.aidandevelops.tetherline.server;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.BiConsumer;
+
+import it.unimi.dsi.fastutil.ints.IntList;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permissions;
+import net.minecraft.util.Util;
+
+import com.aidandevelops.tetherline.Tetherline;
+import com.aidandevelops.tetherline.config.ServerRules;
+import com.aidandevelops.tetherline.core.Placement;
+import com.aidandevelops.tetherline.core.TetherSet;
+import com.aidandevelops.tetherline.core.TetherSnapshot;
+import com.aidandevelops.tetherline.io.TetherNbt;
+import com.aidandevelops.tetherline.network.Refusal;
+import com.aidandevelops.tetherline.network.TetherPayloads;
+import com.aidandevelops.tetherline.world.BlockSight;
+import com.aidandevelops.tetherline.world.PolePosition;
+
+/**
+ * Keeps the tethers of a server: does what players ask for if the rules allow it, and tells everyone in the dimension
+ * who has the mod. Players without it are sent nothing. Does nothing by itself between requests. Server thread only.
+ */
+public final class TetherServer {
+	private final Path rulesFile = FabricLoader.getInstance().getConfigDir().resolve("tetherline-server.json");
+	private final Map<UUID, RateLimit> rateLimits = new HashMap<>();
+	/** Who gave the command to upload and has not sent anything yet. */
+	private final Set<UUID> uploading = new HashSet<>();
+	/** Read before anyone can join. */
+	private ServerRules rules;
+
+	public void register() {
+		ServerLifecycleEvents.SERVER_STARTED.register(this::start);
+		ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> server.getAllLevels().forEach(
+				level -> TetherData.of(level).reportSave(level)));
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+			sendRules(handler.player);
+			sendTethers(handler.player, handler.player.level());
+		});
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			rateLimits.remove(handler.player.getUUID());
+			uploading.remove(handler.player.getUUID());
+		});
+		// Also when someone who died in one dimension comes back in another.
+		ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
+				(player, origin, destination) -> sendTethers(player, destination));
+		receive(TetherPayloads.Place.TYPE, (player, request) -> place(player, request.anchor()));
+		receive(TetherPayloads.Remove.TYPE, (player, request) -> remove(player, request.id()));
+		receive(TetherPayloads.SwitchAnchor.TYPE, (player, request) -> switchAnchor(player, request.id()));
+		receive(TetherPayloads.Upload.TYPE, this::upload);
+		CommandRegistrationCallback.EVENT.register(
+				(dispatcher, buildContext, selection) -> new ServerTetherCommand(this).register(dispatcher));
+	}
+
+	private void start(MinecraftServer server) {
+		rules = ServerRules.read(rulesFile);
+		Tetherline.LOGGER.info("This server keeps the tethers for everyone. {}", rules);
+		for (ServerLevel level : server.getAllLevels()) {
+			Tetherline.LOGGER.info("Loaded tethers in {}: {}", level.dimension().identifier(),
+					TetherData.of(level).tethers().poleCount());
+		}
+	}
+
+	private <T extends CustomPacketPayload> void receive(CustomPacketPayload.Type<T> type,
+			BiConsumer<ServerPlayer, T> handler) {
+		ServerPlayNetworking.registerGlobalReceiver(type, (request, context) -> {
+			ServerPlayer player = context.player();
+			long now = Util.getMillis();
+			if (rateLimits.computeIfAbsent(player.getUUID(), id -> new RateLimit(now)).allow(now)) {
+				handler.accept(player, request);
+			} else {
+				Tetherline.LOGGER.debug("Ignored {} from {}: too many requests", type.id(), player.getPlainTextName());
+			}
+		});
+	}
+
+	// Requests
+
+	private void place(ServerPlayer player, boolean anchor) {
+		if (!rules.allowAnother(standing(player))) {
+			refuse(player, Refusal.TOO_MANY);
+			return;
+		}
+		ServerLevel level = player.level();
+		TetherData data = TetherData.of(level);
+		BlockSight sight = new BlockSight(level);
+		PolePosition position = sight.polePosition(player);
+		switch (data.tethers().place(position.blockX(), position.ySixteenths(), position.blockZ(), anchor,
+				player.getUUID(), rules.placing(), sight)) {
+			case Placement.TooClose tooClose -> refuse(player, Refusal.TOO_CLOSE);
+			case Placement.Placed placed -> changed(level, data, new TetherPayloads.PolePlaced(placed.id(),
+					position.blockX(), position.ySixteenths(), position.blockZ(), anchor, player.getUUID(),
+					placed.linkedTo()));
+		}
+	}
+
+	private void remove(ServerPlayer player, int pole) {
+		TetherData data = TetherData.of(player.level());
+		if (mayChange(player, data.tethers(), pole)) {
+			data.tethers().remove(pole);
+			changed(player.level(), data, new TetherPayloads.PoleRemoved(pole));
+		}
+	}
+
+	private void switchAnchor(ServerPlayer player, int pole) {
+		TetherData data = TetherData.of(player.level());
+		if (mayChange(player, data.tethers(), pole)) {
+			boolean anchor = !data.tethers().isAnchor(pole);
+			data.tethers().setAnchor(pole, anchor);
+			changed(player.level(), data, new TetherPayloads.AnchorSwitched(pole, anchor));
+		}
+	}
+
+	private boolean mayChange(ServerPlayer player, TetherSet tethers, int pole) {
+		Refusal refusal = TetherRequests.checkChange(tethers, pole, player.getUUID(), isOperator(player), player.getX(),
+				player.getEyeY(), player.getZ(), rules);
+		if (refusal != null) {
+			refuse(player, refusal);
+		}
+		return refusal == null;
+	}
+
+	private void upload(ServerPlayer player, TetherPayloads.Upload request) {
+		if (!uploading.remove(player.getUUID())) {
+			Tetherline.LOGGER.debug("Ignored an upload from {}: not asked for", player.getPlainTextName());
+			return;
+		}
+		TetherSnapshot uploaded;
+		try {
+			uploaded = TetherNbt.decode(request.tethers());
+		} catch (IOException e) {
+			Tetherline.LOGGER.debug("An upload is not in order", e);
+			refuse(player, Refusal.UPLOAD_UNREADABLE);
+			return;
+		}
+		if (uploaded.poleCount() > TetherPayloads.MAX_UPLOADED_POLES) {
+			refuse(player, Refusal.UPLOAD_TOO_LARGE);
+			return;
+		}
+		ServerLevel level = player.level();
+		TetherData data = TetherData.of(level);
+		int added = TetherRequests.merge(data.tethers(), uploaded, player.getUUID(), standing(player), rules);
+		if (added > 0) {
+			data.setDirty();
+			sendTethersToAll(level);
+		}
+		Tetherline.LOGGER.info("{} uploaded {} tethers to {}, of which {} were added", player.getPlainTextName(),
+				uploaded.poleCount(), level.dimension().identifier(), added);
+		player.sendSystemMessage(Component.translatable("tetherline.command.upload.done", added, uploaded.poleCount()));
+	}
+
+	/** How many poles a player has in all dimensions, or 0 if the rules do not ask. */
+	private int standing(ServerPlayer player) {
+		int count = 0;
+		if (rules.tethersPerPlayer() > 0) {
+			for (ServerLevel level : player.level().getServer().getAllLevels()) {
+				count += TetherData.of(level).tethers().countOwnedBy(player.getUUID());
+			}
+		}
+		return count;
+	}
+
+	/** Whether someone may do what operators may, as the player whose own world it is always can. */
+	static boolean isOperator(ServerPlayer player) {
+		return player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)
+				|| player.level().getServer().isSingleplayerOwner(player.nameAndId());
+	}
+
+	// What the commands do
+
+	ServerRules rules() {
+		return rules;
+	}
+
+	void reloadRules(MinecraftServer server) {
+		rules = ServerRules.read(rulesFile);
+		Tetherline.LOGGER.info("Read the rules again. {}", rules);
+		PlayerLookup.all(server).forEach(this::sendRules);
+	}
+
+	/** @return how many poles there were */
+	int clearAll(ServerLevel level) {
+		TetherData data = TetherData.of(level);
+		int count = data.tethers().poleCount();
+		if (count > 0) {
+			data.replace(new TetherSet());
+			sendTethersToAll(level);
+		}
+		return count;
+	}
+
+	/** @return how many poles were within the radius and are gone */
+	int clear(ServerLevel level, double x, double y, double z, int radius) {
+		TetherData data = TetherData.of(level);
+		IntList found = data.tethers().nearestPoles(x, y, z, radius, Integer.MAX_VALUE);
+		if (!found.isEmpty()) {
+			found.forEach(data.tethers()::remove);
+			data.setDirty();
+			sendTethersToAll(level);
+		}
+		return found.size();
+	}
+
+	/** @return whether the player has the mod, which will now send its tethers */
+	boolean askForUpload(ServerPlayer player) {
+		if (!ServerPlayNetworking.canSend(player, TetherPayloads.UploadWanted.TYPE)) {
+			return false;
+		}
+		uploading.add(player.getUUID());
+		send(player, new TetherPayloads.UploadWanted());
+		return true;
+	}
+
+	// Telling players
+
+	private void changed(ServerLevel level, TetherData data, CustomPacketPayload change) {
+		data.setDirty();
+		PlayerLookup.level(level).forEach(player -> send(player, change));
+	}
+
+	private void refuse(ServerPlayer player, Refusal reason) {
+		Tetherline.LOGGER.debug("Refused {}: {}", player.getPlainTextName(), reason);
+		send(player, new TetherPayloads.Refused(reason));
+	}
+
+	private void sendRules(ServerPlayer player) {
+		send(player, new TetherPayloads.Hello(TetherPayloads.VERSION, rules));
+	}
+
+	private void sendTethers(ServerPlayer player, ServerLevel level) {
+		send(player, new TetherPayloads.WholeSet(TetherData.of(level).tethers().snapshot()));
+	}
+
+	/** After much has changed at once, which is rare and simpler to tell this way than change by change. */
+	private void sendTethersToAll(ServerLevel level) {
+		TetherPayloads.WholeSet all = new TetherPayloads.WholeSet(TetherData.of(level).tethers().snapshot());
+		PlayerLookup.level(level).forEach(player -> send(player, all));
+	}
+
+	/** Only to those who have the mod, in a version that knows the payload. */
+	private static void send(ServerPlayer player, CustomPacketPayload payload) {
+		if (ServerPlayNetworking.canSend(player, payload.type())) {
+			ServerPlayNetworking.send(player, payload);
+		}
+	}
+}
