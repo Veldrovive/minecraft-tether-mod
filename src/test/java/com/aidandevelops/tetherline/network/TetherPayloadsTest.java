@@ -140,6 +140,24 @@ class TetherPayloadsTest {
 	}
 
 	@Test
+	void aReasonOrAPermissionThatIsNoneIsNotTaken() {
+		for (int none : new int[] {-1, Integer.MIN_VALUE, Integer.MAX_VALUE}) {
+			assertUnknown(none, none);
+		}
+		assertUnknown(Refusal.values().length, RemovePermission.values().length);
+	}
+
+	private static void assertUnknown(int reason, int permission) {
+		FriendlyByteBuf refused = new FriendlyByteBuf(Unpooled.buffer());
+		refused.writeVarInt(reason);
+		assertThrows(DecoderException.class, () -> Refused.read(refused));
+		FriendlyByteBuf hello = new FriendlyByteBuf(Unpooled.buffer());
+		hello.writeVarInt(TetherPayloads.VERSION).writeVarInt(16).writeBoolean(true).writeByte(0);
+		hello.writeVarInt(permission);
+		assertThrows(DecoderException.class, () -> Hello.read(hello));
+	}
+
+	@Test
 	void aSetOfAllMountsAndMarksArrives() throws IOException {
 		Random random = new Random(5);
 		TetherSet mixed = new TetherSet();

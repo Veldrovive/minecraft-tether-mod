@@ -105,7 +105,7 @@ public final class TetherPayloads {
 			out.writeVarInt(rules.linkDistance());
 			out.writeBoolean(rules.polesCastLight());
 			out.writeVarInt(rules.tethersPerPlayer());
-			out.writeEnum(rules.whoMayRemove());
+			writeEnum(out, rules.whoMayRemove());
 		}
 
 		static Hello read(FriendlyByteBuf in) {
@@ -115,7 +115,7 @@ public final class TetherPayloads {
 				return new Hello(version, null);
 			}
 			return new Hello(version, ServerRules.told(in.readVarInt(), in.readBoolean(), in.readVarInt(),
-					in.readEnum(ServerRules.RemovePermission.class)));
+					readEnum(in, ServerRules.RemovePermission.values())));
 		}
 
 		@Override
@@ -239,11 +239,11 @@ public final class TetherPayloads {
 		public static final Type<Refused> TYPE = versioned("refused");
 
 		void write(FriendlyByteBuf out) {
-			out.writeEnum(reason);
+			writeEnum(out, reason);
 		}
 
 		static Refused read(FriendlyByteBuf in) {
-			return new Refused(in.readEnum(Refusal.class));
+			return new Refused(readEnum(in, Refusal.values()));
 		}
 
 		@Override
@@ -410,6 +410,18 @@ public final class TetherPayloads {
 		} catch (IllegalArgumentException e) {
 			throw new DecoderException(e);
 		}
+	}
+
+	private static void writeEnum(FriendlyByteBuf out, Enum<?> value) {
+		out.writeVarInt(value.ordinal());
+	}
+
+	private static <E extends Enum<E>> E readEnum(FriendlyByteBuf in, E[] values) {
+		int ordinal = in.readVarInt();
+		if (ordinal < 0 || ordinal >= values.length) {
+			throw new DecoderException("Not one of " + values.length + " values: " + ordinal);
+		}
+		return values[ordinal];
 	}
 
 	private static int readMark(FriendlyByteBuf in) {
