@@ -471,18 +471,41 @@ public final class TetherSet {
 	 * rules. Those of poles where nothing is known about the blocks stay as they are.
 	 */
 	public LinkChanges relink(double px, double py, double pz, double radius, TetherRules rules, SightTest sight) {
-		findNear(px, py, pz, radius);
-		IntArrayList poles = new IntArrayList();
-		while (!near.isEmpty()) {
-			int slot = SlotQueue.slot(near.pop());
-			if (isKnown(slot, sight)) {
-				poles.add(slot);
-			}
-		}
+		IntArrayList poles = slotsNear(px, py, pz, radius);
+		poles.removeIf((int slot) -> !isKnown(slot, sight));
 		// Lists of its own, because they can become large and this is rare.
 		LinkRule rule = new LinkRule(this, links, rules.linkDistance(), sight, new LinkRule.Scratch());
 		rule.relink(poles);
 		return carryOut(rule);
+	}
+
+	/**
+	 * Removes all poles whose base is within a radius of a point, and then decides anew about the links around them, as
+	 * {@link #relink} does within the link distance of that radius: what is left is linked as if the others had never stood.
+	 *
+	 * @return how many poles were removed
+	 */
+	public int clear(double px, double py, double pz, double radius, TetherRules rules, SightTest sight) {
+		IntArrayList poles = slotsNear(px, py, pz, radius);
+		if (poles.isEmpty()) {
+			return 0;
+		}
+		// Links go by the heads, and the bases of poles that are not on a floor can be farther apart than those.
+		double around = radius + rules.linkDistance() + (turnedPoles == 0 ? 0.0 : PolePoints.HEADS.reach);
+		poles.forEach((int slot) -> takeAway(slot));
+		relink(px, py, pz, around, rules, sight);
+		compactIfEmpty();
+		return poles.size();
+	}
+
+	/** The poles whose base is within a radius of a point, nearest first. */
+	private IntArrayList slotsNear(double px, double py, double pz, double radius) {
+		findNear(px, py, pz, radius);
+		IntArrayList slots = new IntArrayList();
+		while (!near.isEmpty()) {
+			slots.add(SlotQueue.slot(near.pop()));
+		}
+		return slots;
 	}
 
 	/** Leaves an empty slot, where the position can still be read. */

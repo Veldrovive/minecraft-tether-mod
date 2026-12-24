@@ -9,7 +9,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 
-import it.unimi.dsi.fastutil.ints.IntList;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -261,16 +260,19 @@ public final class TetherServer {
 		return count;
 	}
 
-	/** @return how many poles were within the radius and are gone */
+	/**
+	 * Links what is left around them anew.
+	 *
+	 * @return how many poles were within the radius and are gone
+	 */
 	int clear(ServerLevel level, double x, double y, double z, int radius) {
 		TetherData data = TetherData.of(level);
-		IntList found = data.tethers().nearestPoles(x, y, z, radius, Integer.MAX_VALUE);
-		if (!found.isEmpty()) {
-			found.forEach(data.tethers()::remove);
+		int count = data.tethers().clear(x, y, z, radius, rules.placing(), new BlockSight(level));
+		if (count > 0) {
 			data.setDirty();
 			sendTethersToAll(level);
 		}
-		return found.size();
+		return count;
 	}
 
 	/** Decides anew about the links of the poles within a radius, by the rules as they are now. */
