@@ -20,11 +20,11 @@ public final class TestSets {
 	}
 
 	/** A wall over the whole plane at this x. */
-	static SightTest wallAt(double wallX) {
+	public static SightTest wallAt(double wallX) {
 		return (ax, ay, az, bx, by, bz) -> ax < wallX == bx < wallX;
 	}
 
-	static Placement.Placed place(TetherSet set, int x, int y, int z, boolean anchor, TetherRules rules) {
+	public static Placement.Placed place(TetherSet set, int x, int y, int z, boolean anchor, TetherRules rules) {
 		return assertInstanceOf(Placement.Placed.class, set.place(PolePosition.onFloor(x, y * 16, z), anchor, rules,
 				CLEAR));
 	}

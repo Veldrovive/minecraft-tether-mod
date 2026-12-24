@@ -76,11 +76,19 @@ public final class PathDistances {
 
 	/** Head to head, in blocks. The same in both directions to the last bit. */
 	static double length(int[] x, int[] y, int[] z, byte[] mount, int a, int b) {
-		return length(x[a], y[a], z[a], mount[a], x[b], y[b], z[b], mount[b]);
+		return Math.sqrt(squaredLength(x, y, z, mount, a, b));
+	}
+
+	static double squaredLength(int[] x, int[] y, int[] z, byte[] mount, int a, int b) {
+		return squaredLength(x[a], y[a], z[a], mount[a], x[b], y[b], z[b], mount[b]);
 	}
 
 	/** The mounts are packed, see {@link PolePosition#packedMount}. */
 	static double length(int ax, int ay, int az, byte aMount, int bx, int by, int bz, byte bMount) {
+		return Math.sqrt(squaredLength(ax, ay, az, aMount, bx, by, bz, bMount));
+	}
+
+	private static double squaredLength(int ax, int ay, int az, byte aMount, int bx, int by, int bz, byte bMount) {
 		double dx = (double) ax - bx;
 		double dy = ((double) ay - by) / 16;
 		double dz = (double) az - bz;
@@ -91,6 +99,6 @@ public final class PathDistances {
 			dy += heads.y[aMount] - heads.y[bMount];
 			dz += heads.z[aMount] - heads.z[bMount];
 		}
-		return Math.sqrt(dx * dx + dy * dy + dz * dz);
+		return dx * dx + dy * dy + dz * dz;
 	}
 }

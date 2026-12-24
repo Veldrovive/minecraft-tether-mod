@@ -21,7 +21,7 @@ class ConnectionProbeTest {
 	}
 
 	private ConnectionProbe probe(SightTest sight, int sightTests) {
-		return set.probe(PolePosition.onFloor(0, 0, 0), new TetherRules(16, 4, 1, sightTests), sight);
+		return set.probe(PolePosition.onFloor(0, 0, 0), new TetherRules(16, 4, 5, 1, sightTests), sight);
 	}
 
 	@Test
@@ -88,7 +88,8 @@ class ConnectionProbeTest {
 		int cutShort = 0;
 		for (int world = 0; world < 300; world++) {
 			TetherSet randomSet = new TetherSet();
-			TetherRules rules = new TetherRules(4 + random.nextInt(13), 1 + random.nextInt(5), 1, 1 + random.nextInt(10));
+			TetherRules rules = new TetherRules(4 + random.nextInt(13), 1 + random.nextInt(5), 3 + random.nextInt(6), 1,
+					1 + random.nextInt(10));
 			SightTest first = wallWithOpening(random.nextInt(40), random.nextInt(40), random.nextInt(40));
 			SightTest second = wallWithOpening(random.nextInt(40), random.nextInt(40), random.nextInt(40));
 			SightTest sight = (ax, ay, az, bx, by, bz) ->
@@ -98,7 +99,7 @@ class ConnectionProbeTest {
 				int y = random.nextInt(64);
 				int z = random.nextInt(40);
 				ConnectionProbe probe = randomSet.probe(PolePosition.onFloor(x, y, z), rules, sight);
-				TetherRules everyTest = new TetherRules(rules.linkDistance(), 1, 1, TetherRules.MAX_SIGHT_TESTS);
+				TetherRules everyTest = new TetherRules(rules.linkDistance(), 1, 5, 1, TetherRules.MAX_SIGHT_TESTS);
 				if (probe.state() == BLOCKED && randomSet.probe(PolePosition.onFloor(x, y, z), everyTest, sight).state() == CONNECTED) {
 					cutShort++;
 				}

@@ -108,7 +108,7 @@ class MountedPolesTest {
 	@ValueSource(booleans = {false, true})
 	void theNearestHeadIsFoundWhereverTheBasesAre(boolean onlyFloors) {
 		Random random = new Random(41);
-		TetherRules rules = new TetherRules(3, 1, 0, 64);
+		TetherRules rules = new TetherRules(3, 1, 5, 0, 64);
 		int found = 0;
 		for (int i = 0; i < 4000; i++) {
 			// More poles than the search looks at cells, so that it goes by the cells.

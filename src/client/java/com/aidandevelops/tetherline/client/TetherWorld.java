@@ -75,6 +75,11 @@ public final class TetherWorld {
 		return current == null ? null : current.tethers;
 	}
 
+	/** The level these tethers are in. Only to be asked for if there are any. */
+	public ClientLevel level() {
+		return current.level;
+	}
+
 	/** Whether the tethers can only be changed by asking the server. */
 	public boolean keptByServer() {
 		return keptByServer;

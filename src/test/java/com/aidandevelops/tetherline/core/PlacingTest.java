@@ -30,21 +30,21 @@ class PlacingTest {
 	}
 
 	@Test
-	void linksToTheNearestPolesUpToTheCap() {
-		TetherRules noLinksBetweenTargets = new TetherRules(1.5, 4, 1, 8);
+	void linksToTheNearestAndToOneFarEnoughAlongTheLine() {
+		// They are linked in a line, and the fourth of them from the new pole is the first to make a loop of five with it.
+		TetherRules noLinksBetweenTargets = new TetherRules(1.5, 4, 5, 1, 8);
 		int[] targets = new int[6];
 		for (int i = 0; i < 6; i++) {
 			// 12, 10, 8, 6, 4 and 2 blocks from the origin
 			targets[i] = place(set, 12 - 2 * i, 0, 0, false, noLinksBetweenTargets).id();
 		}
 		Placement.Placed placed = place(set, 0, 0, 0, false, TetherRules.DEFAULT);
-		assertEquals(IntList.of(targets[5], targets[4], targets[3], targets[2]), placed.linkedTo());
-		assertEquals(4, set.linkCount());
+		assertEquals(IntList.of(targets[5], targets[2]), placed.linkedTo());
 	}
 
 	@Test
 	void anExistingPoleMayExceedTheCap() {
-		TetherRules oneLink = new TetherRules(5, 1, 1, 8);
+		TetherRules oneLink = new TetherRules(5, 1, 5, 1, 8);
 		int hub = place(set, 0, 0, 0, false, oneLink).id();
 		int[][] around = {{4, 0}, {-4, 0}, {0, 4}, {0, -4}};
 		for (int[] position : around) {
@@ -59,7 +59,7 @@ class PlacingTest {
 		assertEquals(IntList.of(origin), place(set, 16, 0, 0, false, TetherRules.DEFAULT).linkedTo());
 
 		TetherSet above = new TetherSet();
-		TetherRules five = new TetherRules(5, 4, 1, 8);
+		TetherRules five = new TetherRules(5, 4, 5, 1, 8);
 		above.place(PolePosition.onFloor(0, 0, 0), false, five, CLEAR);
 		assertEquals(IntList.of(), linkedTo(above.place(PolePosition.onFloor(3, 4 * 16 + 1, 0), false, five, CLEAR)));
 		assertEquals(1, linkedTo(above.place(PolePosition.onFloor(-3, 4 * 16, 0), false, five, CLEAR)).size());
@@ -110,7 +110,7 @@ class PlacingTest {
 			tests[0]++;
 			return false;
 		};
-		set.place(PolePosition.onFloor(0, 0, 0), false, new TetherRules(16, 4, 1, 5), counting);
+		set.place(PolePosition.onFloor(0, 0, 0), false, new TetherRules(16, 4, 5, 1, 5), counting);
 		assertEquals(5, tests[0]);
 	}
 
@@ -176,11 +176,13 @@ class PlacingTest {
 
 	@Test
 	void rulesRejectNonsense() {
-		assertThrows(IllegalArgumentException.class, () -> new TetherRules(Double.NaN, 4, 1, 8));
-		assertThrows(IllegalArgumentException.class, () -> new TetherRules(1000, 4, 1, 8));
-		assertThrows(IllegalArgumentException.class, () -> new TetherRules(16, 0, 1, 8));
-		assertThrows(IllegalArgumentException.class, () -> new TetherRules(16, 4, -1, 8));
-		assertThrows(IllegalArgumentException.class, () -> new TetherRules(16, 4, 1, 0));
-		assertThrows(IllegalArgumentException.class, () -> new TetherRules(16, 4, 1, 65));
+		assertThrows(IllegalArgumentException.class, () -> new TetherRules(Double.NaN, 4, 5, 1, 8));
+		assertThrows(IllegalArgumentException.class, () -> new TetherRules(1000, 4, 5, 1, 8));
+		assertThrows(IllegalArgumentException.class, () -> new TetherRules(16, 0, 5, 1, 8));
+		assertThrows(IllegalArgumentException.class, () -> new TetherRules(16, 4, 5, -1, 8));
+		assertThrows(IllegalArgumentException.class, () -> new TetherRules(16, 4, 5, 1, 0));
+		assertThrows(IllegalArgumentException.class, () -> new TetherRules(16, 4, 5, 1, 65));
+		assertThrows(IllegalArgumentException.class, () -> new TetherRules(16, 4, 2, 1, 8));
+		assertThrows(IllegalArgumentException.class, () -> new TetherRules(16, 4, 9, 1, 8));
 	}
 }

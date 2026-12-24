@@ -15,14 +15,16 @@ import com.aidandevelops.tetherline.core.TetherRules;
  * player's own world, also when it is open to others, they come from that player's settings.
  *
  * @param linkDistance     in blocks
+ * @param smallestLoop     no link closes a loop of fewer poles
  * @param polesCastLight   whether players may have poles light up their surroundings; it is their own setting if so
  * @param tethersPerPlayer the most poles someone can have standing, in all dimensions together; 0 for any number
  * @param whoMayRemove     also decides who may switch a pole between tether and anchor
  */
-public record ServerRules(int linkDistance, int linksPerPole, boolean polesCastLight, int tethersPerPlayer,
-		RemovePermission whoMayRemove) {
+public record ServerRules(int linkDistance, int linksPerPole, int smallestLoop, boolean polesCastLight,
+		int tethersPerPlayer, RemovePermission whoMayRemove) {
 	public static final Range LINK_DISTANCE = new Range(8, 48, 1);
 	public static final Range LINKS_PER_POLE = new Range(1, 8, 1);
+	public static final Range SMALLEST_LOOP = new Range(TetherRules.MIN_SMALLEST_LOOP, TetherRules.MAX_SMALLEST_LOOP, 1);
 	private static final Range TETHERS_PER_PLAYER = new Range(0, 1_000_000, 1);
 
 	public enum RemovePermission {
@@ -36,6 +38,7 @@ public record ServerRules(int linkDistance, int linksPerPole, boolean polesCastL
 	private static final class Content {
 		int linkDistance = (int) TetherRules.DEFAULT.linkDistance();
 		int linksPerPole = TetherRules.DEFAULT.maxLinksPerPole();
+		int smallestLoop = TetherRules.DEFAULT.smallestLoop();
 		boolean polesCastLight = true;
 		int tethersPerPlayer = 0;
 		RemovePermission whoMayRemove = RemovePermission.ANYONE;
@@ -52,13 +55,14 @@ public record ServerRules(int linkDistance, int linksPerPole, boolean polesCastL
 		}
 		// Gson makes null of a permission it does not know.
 		return new ServerRules(LINK_DISTANCE.clamp(content.linkDistance), LINKS_PER_POLE.clamp(content.linksPerPole),
-				content.polesCastLight, TETHERS_PER_PLAYER.clamp(content.tethersPerPlayer),
+				SMALLEST_LOOP.clamp(content.smallestLoop), content.polesCastLight,
+				TETHERS_PER_PLAYER.clamp(content.tethersPerPlayer),
 				Objects.requireNonNullElse(content.whoMayRemove, RemovePermission.ANYONE));
 	}
 
 	/** What they mean for placing and connecting. */
 	public TetherRules placing() {
-		return TetherRules.of(linkDistance, linksPerPole);
+		return TetherRules.of(linkDistance, linksPerPole, smallestLoop);
 	}
 
 	/** @param standing how many poles the player has already */

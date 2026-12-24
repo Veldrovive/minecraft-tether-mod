@@ -191,11 +191,37 @@ public class TetherNbtTest {
 		assertSame(set.snapshot(), TetherNbt.decode(TetherNbt.encode(set.snapshot())));
 	}
 
+	/** Where links were chosen again, they lead from any pole to any other, not only from new ones to older ones. */
+	@Test
+	void linksThatWereChosenAgainSurvive() throws IOException {
+		TetherRules oneLink = TetherRules.of(16, 1, 5);
+		TetherSet set = new TetherSet();
+		int hub = TestSets.place(set, 0, 0, 0, false, oneLink).id();
+		int[][] around = {{12, 0}, {-12, 0}, {0, 12}, {0, -12}};
+		for (int[] at : around) {
+			TestSets.place(set, at[0], 0, at[1], false, oneLink);
+		}
+		int[] later = {0};
+		set.forEachNeighbour(hub, id -> later[0] += id > hub ? 1 : 0);
+		assertEquals(4, later[0]);
+		TestSets.place(set, 6, 0, 0, false, oneLink);
+		set.remove(2, oneLink, TestSets.CLEAR);
+		assertSame(set.snapshot(), TetherNbt.decode(TetherNbt.encode(set.snapshot())));
+
+		TetherSet world = TestSets.world(2000, 5);
+		for (int id = 0; id < 2000; id += 7) {
+			world.remove(id, TetherRules.DEFAULT, TestSets.CLEAR);
+		}
+		world.relink(0, 0, 0, 1e6, TetherRules.of(16, 2, 7), TestSets.CLEAR);
+		assertSame(world.snapshot(), TetherNbt.decode(TetherNbt.encode(world.snapshot())));
+	}
+
 	@Test
 	void aRestoredSetBehavesLikeTheOriginal() throws IOException {
 		TetherSet original = TestSets.world(2000, 12);
 		TetherSet restored = new TetherSet(TetherNbt.decode(TetherNbt.encode(original.snapshot())));
 		restored.recomputeDistances();
+		original.recomputeDistances();
 		for (int id = 0; id < 2000; id++) {
 			assertEquals(original.distance(id), restored.distance(id));
 		}

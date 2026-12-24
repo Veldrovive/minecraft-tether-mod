@@ -22,10 +22,12 @@ import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tetherline.config.ServerRules;
 import com.aidandevelops.tetherline.config.ServerRules.RemovePermission;
+import com.aidandevelops.tetherline.core.LinkChanges;
 import com.aidandevelops.tetherline.core.Marks;
 import com.aidandevelops.tetherline.core.Mount;
 import com.aidandevelops.tetherline.core.Placement;
 import com.aidandevelops.tetherline.core.PolePosition;
+import com.aidandevelops.tetherline.core.SightTest;
 import com.aidandevelops.tetherline.core.TestSets;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
@@ -62,13 +64,14 @@ class TetherPayloadsTest {
 
 	@Test
 	void smallOnesArriveAsTheyWere() {
-		assertArrives(new Hello(TetherPayloads.VERSION, new ServerRules(48, 8, false, 1_000_000,
+		assertArrives(new Hello(TetherPayloads.VERSION, new ServerRules(48, 8, 7, false, 1_000_000,
 				RemovePermission.PLACER_AND_OPERATORS)), Hello::write, Hello::read);
-		assertArrives(new PolePlaced(0, PolePosition.onFloor(0, 0, 0), true, null, IntList.of()), PolePlaced::write,
+		assertArrives(new PolePlaced(0, PolePosition.onFloor(0, 0, 0), true, null, IntList.of(), LinkChanges.NONE), PolePlaced::write,
 				PolePlaced::read);
 		assertArrives(new PolePlaced(Integer.MAX_VALUE - 1, PolePosition.onFloor(-29_999_999, -1024, 29_999_999),
-				false, ALEX, IntList.of(5, 0, Integer.MAX_VALUE - 2)), PolePlaced::write, PolePlaced::read);
-		assertArrives(new PoleRemoved(300), PoleRemoved::write, PoleRemoved::read);
+				false, ALEX, IntList.of(5, 0, Integer.MAX_VALUE - 2),
+				new LinkChanges(IntList.of(0, 5, 5, 9), IntList.of(0, Integer.MAX_VALUE - 2))), PolePlaced::write, PolePlaced::read);
+		assertArrives(new PoleRemoved(300, new LinkChanges(IntList.of(), IntList.of(299, 301))), PoleRemoved::write, PoleRemoved::read);
 		assertArrives(new AnchorSwitched(7, true), AnchorSwitched::write, AnchorSwitched::read);
 		for (int mark = Marks.NONE; mark <= Marks.COLORS; mark++) {
 			assertArrives(new PoleMarked(300, mark), PoleMarked::write, PoleMarked::read);
@@ -99,9 +102,9 @@ class TetherPayloadsTest {
 			for (PolePosition position : positions) {
 				assertArrives(new PlaceAt(position, false), PlaceAt::write, PlaceAt::read);
 				assertArrives(new PlaceAt(position, true), PlaceAt::write, PlaceAt::read);
-				assertArrives(new PolePlaced(8, position, false, STEVE, IntList.of(7, 1)), PolePlaced::write,
+				assertArrives(new PolePlaced(8, position, false, STEVE, IntList.of(7, 1), LinkChanges.NONE), PolePlaced::write,
 						PolePlaced::read);
-				assertArrives(new PolePlaced(0, position, true, null, IntList.of()), PolePlaced::write, PolePlaced::read);
+				assertArrives(new PolePlaced(0, position, true, null, IntList.of(), LinkChanges.NONE), PolePlaced::write, PolePlaced::read);
 			}
 			count++;
 		}
@@ -177,11 +180,28 @@ class TetherPayloadsTest {
 		TetherSet dense = new TetherSet();
 		for (int i = 0; i < TetherPayloads.MAX_UPLOADED_POLES; i++) {
 			dense.place(new PolePosition(i % 70 * 3 - 20_000_000, i, i / 70 * 3, Mount.EAST, i % 16), i % 2 == 0,
-					TetherRules.of(48, 8), CLEAR);
+					TetherRules.of(48, 8, 5), CLEAR);
 		}
 		FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
 		new Upload(TetherNbt.encode(dense.snapshot())).write(buffer);
 		assertTrue(buffer.readableBytes() < TetherPayloads.MAX_UPLOAD_BYTES, buffer.readableBytes() + " bytes");
+	}
+
+	/** Pairs that are none, or more of them than one pole can change. */
+	@Test
+	void linkChangesThatAreNoneAreNotTaken() {
+		int[] tooMany = new int[48 * 47 + 2];
+		for (int i = 0; i < tooMany.length; i++) {
+			tooMany[i] = i;
+		}
+		for (int[] pairs : new int[][] {{1}, {1, 1}, {2, 1}, {-1, 1}, {1, 2, 1, 2}, tooMany}) {
+			for (boolean removed : new boolean[] {true, false}) {
+				FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+				buffer.writeVarInt(300).writeVarIntArray(removed ? pairs : new int[0]);
+				buffer.writeVarIntArray(removed ? new int[0] : pairs);
+				assertThrows(DecoderException.class, () -> PoleRemoved.read(buffer));
+			}
+		}
 	}
 
 	@Test
@@ -200,6 +220,7 @@ class TetherPayloadsTest {
 		Random random = new Random(26);
 		TetherSet server = new TetherSet();
 		TetherSet mirror = new TetherSet();
+		SightTest sight = TestSets.wallAt(3);
 		for (int step = 0; step < 5000; step++) {
 			if (step % 1000 == 500) {
 				mirror = new TetherSet(sent(new WholeSet(server.snapshot()), WholeSet::write, WholeSet::read).tethers());
@@ -209,14 +230,15 @@ class TetherPayloadsTest {
 			if (action < 6) {
 				PolePosition position = TestSets.anyPosition(random, 100);
 				if (server.place(position, action == 0, action < 4 ? ALEX : STEVE,
-						TetherRules.DEFAULT, CLEAR) instanceof Placement.Placed placed) {
+						TetherRules.DEFAULT, sight) instanceof Placement.Placed placed) {
 					PolePlaced told = sent(new PolePlaced(placed.id(), position, action == 0, server.owner(placed.id()),
-							placed.linkedTo()), PolePlaced::write, PolePlaced::read);
-					mirror.add(told.id(), told.position(), told.anchor(), told.owner(), told.linkedTo());
+							placed.linkedTo(), placed.others()), PolePlaced::write, PolePlaced::read);
+					mirror.add(told.id(), told.position(), told.anchor(), told.owner(), told.linkedTo(), told.others());
 				}
 			} else if (server.contains(id) && action < 9) {
-				server.remove(id);
-				mirror.remove(id);
+				PoleRemoved told = sent(new PoleRemoved(id, server.remove(id, TetherRules.DEFAULT, sight)), PoleRemoved::write,
+						PoleRemoved::read);
+				mirror.remove(told.id(), told.others());
 			} else if (server.contains(id)) {
 				boolean anchor = !server.isAnchor(id);
 				server.setAnchor(id, anchor);

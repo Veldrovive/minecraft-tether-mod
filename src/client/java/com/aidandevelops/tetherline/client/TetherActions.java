@@ -58,7 +58,7 @@ public final class TetherActions {
 		if (world.keptByServer()) {
 			ClientPlayNetworking.send(new TetherPayloads.Remove(pole));
 		} else {
-			world.tethers().remove(pole);
+			world.tethers().remove(pole, world.rules(), new BlockSight(world.level()));
 		}
 		return true;
 	}

@@ -24,6 +24,11 @@ public record BlockSight(Level level) implements SightTest {
 				&& clip(new Vec3(ax, ay, az), new Vec3(bx, by, bz)).getType() == HitResult.Type.MISS;
 	}
 
+	@Override
+	public boolean isKnown(double x, double z) {
+		return isLoaded(x, z, x, z);
+	}
+
 	/** The first obstacle on a line, or a miss at its end. On a server the chunks it passes through must be loaded. */
 	public HitResult clip(Vec3 from, Vec3 to) {
 		// Without an entity, so that the answer depends on the blocks only.

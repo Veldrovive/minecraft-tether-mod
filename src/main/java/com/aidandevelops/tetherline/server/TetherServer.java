@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.config.ServerRules;
+import com.aidandevelops.tetherline.core.LinkChanges;
 import com.aidandevelops.tetherline.core.Placement;
 import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherSet;
@@ -153,15 +154,15 @@ public final class TetherServer {
 		switch (data.tethers().place(position, anchor, player.getUUID(), rules.placing(), new BlockSight(level))) {
 			case Placement.TooClose tooClose -> refuse(player, Refusal.TOO_CLOSE);
 			case Placement.Placed placed -> changed(level, data, new TetherPayloads.PolePlaced(placed.id(),
-					position, anchor, player.getUUID(), placed.linkedTo()));
+					position, anchor, player.getUUID(), placed.linkedTo(), placed.others()));
 		}
 	}
 
 	private void remove(ServerPlayer player, int pole) {
 		TetherData data = TetherData.of(player.level());
 		if (mayChange(player, data.tethers(), pole)) {
-			data.tethers().remove(pole);
-			changed(player.level(), data, new TetherPayloads.PoleRemoved(pole));
+			LinkChanges others = data.tethers().remove(pole, rules.placing(), new BlockSight(player.level()));
+			changed(player.level(), data, new TetherPayloads.PoleRemoved(pole, others));
 		}
 	}
 
@@ -270,6 +271,17 @@ public final class TetherServer {
 			sendTethersToAll(level);
 		}
 		return found.size();
+	}
+
+	/** Chooses the links again among the poles within a radius, by the rules as they are now. */
+	LinkChanges relink(ServerLevel level, double x, double y, double z, int radius) {
+		TetherData data = TetherData.of(level);
+		LinkChanges changes = data.tethers().relink(x, y, z, radius, rules.placing(), new BlockSight(level));
+		if (!changes.isEmpty()) {
+			data.setDirty();
+			sendTethersToAll(level);
+		}
+		return changes;
 	}
 
 	/** @return whether the player has the mod, which will now send its tethers */

@@ -59,6 +59,28 @@ final class LinkTable {
 		firstEdge[slot] = END;
 	}
 
+	/** The two must be linked. */
+	void unlink(int a, int b) {
+		int edge = firstEdge[a];
+		while (target[edge] != b) {
+			edge = nextEdge[edge];
+		}
+		detach(edge, a);
+		detach(edge ^ 1, b);
+		int pair = edge & ~1;
+		nextEdge[pair] = firstFree;
+		firstFree = pair;
+		linkCount--;
+	}
+
+	boolean areLinked(int a, int b) {
+		int edge = firstEdge[a];
+		while (edge != END && target[edge] != b) {
+			edge = nextEdge[edge];
+		}
+		return edge != END;
+	}
+
 	private void detach(int edge, int from) {
 		if (firstEdge[from] == edge) {
 			firstEdge[from] = nextEdge[edge];

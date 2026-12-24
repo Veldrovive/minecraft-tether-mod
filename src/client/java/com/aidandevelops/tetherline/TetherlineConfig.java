@@ -85,6 +85,8 @@ public final class TetherlineConfig {
 	/** In blocks, as are all lengths here. */
 	public int linkDistance = (int) TetherRules.DEFAULT.linkDistance();
 	public int linksPerPole = TetherRules.DEFAULT.maxLinksPerPole();
+	/** No link closes a loop of fewer poles. */
+	public int smallestLoop = TetherRules.DEFAULT.smallestLoop();
 	public int drawDistance = TetherLook.DEFAULT_DRAW_DISTANCE;
 	public boolean clickRemovesPole = true;
 
@@ -149,12 +151,12 @@ public final class TetherlineConfig {
 
 	/** What the settings mean for placing and connecting. */
 	public TetherRules rules() {
-		return TetherRules.of(linkDistance, linksPerPole);
+		return TetherRules.of(linkDistance, linksPerPole, smallestLoop);
 	}
 
 	/** The rules of this player's own world, for whoever joins it as well. Whether poles cast light is up to each player. */
 	public ServerRules hostRules() {
-		return new ServerRules(linkDistance, linksPerPole, true, 0, RemovePermission.ANYONE);
+		return new ServerRules(linkDistance, linksPerPole, smallestLoop, true, 0, RemovePermission.ANYONE);
 	}
 
 	/** Has something run after every change, to bring up to date what is derived from the settings and kept. */
@@ -195,6 +197,7 @@ public final class TetherlineConfig {
 		TetherlineConfig defaults = new TetherlineConfig();
 		linkDistance = ServerRules.LINK_DISTANCE.clamp(linkDistance);
 		linksPerPole = ServerRules.LINKS_PER_POLE.clamp(linksPerPole);
+		smallestLoop = ServerRules.SMALLEST_LOOP.clamp(smallestLoop);
 		drawDistance = DRAW_DISTANCE.clamp(drawDistance);
 		style = Objects.requireNonNullElse(style, defaults.style);
 		tetherColor &= 0xFFFFFF;

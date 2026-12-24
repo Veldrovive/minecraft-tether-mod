@@ -16,8 +16,10 @@ import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.config.ServerRules;
+import com.aidandevelops.tetherline.core.LinkChanges;
 import com.aidandevelops.tetherline.core.Marks;
 import com.aidandevelops.tetherline.core.PolePosition;
+import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.core.TetherSnapshot;
 import com.aidandevelops.tetherline.io.TetherNbt;
 
@@ -45,6 +47,8 @@ public final class TetherPayloads {
 	static final int MAX_UPLOAD_BYTES = 512 << 10;
 	/** No rules let a pole have more links than a byte can count. */
 	private static final int MAX_LINKS = 255;
+	/** One pole coming or going cannot change more pairs than there are among those around it, and a pair is two ids. */
+	private static final int MAX_CHANGED_IDS = TetherSet.REGION_POLES * (TetherSet.REGION_POLES - 1);
 
 	private TetherPayloads() {
 	}
@@ -101,6 +105,7 @@ public final class TetherPayloads {
 			out.writeVarInt(version);
 			out.writeVarInt(rules.linkDistance());
 			out.writeVarInt(rules.linksPerPole());
+			out.writeVarInt(rules.smallestLoop());
 			out.writeBoolean(rules.polesCastLight());
 			out.writeVarInt(rules.tethersPerPlayer());
 			out.writeEnum(rules.whoMayRemove());
@@ -112,8 +117,8 @@ public final class TetherPayloads {
 				in.skipBytes(in.readableBytes());
 				return new Hello(version, null);
 			}
-			return new Hello(version, new ServerRules(in.readVarInt(), in.readVarInt(), in.readBoolean(), in.readVarInt(),
-					in.readEnum(ServerRules.RemovePermission.class)));
+			return new Hello(version, new ServerRules(in.readVarInt(), in.readVarInt(), in.readVarInt(), in.readBoolean(),
+					in.readVarInt(), in.readEnum(ServerRules.RemovePermission.class)));
 		}
 
 		@Override
@@ -148,9 +153,10 @@ public final class TetherPayloads {
 	 * The pole has no mark yet.
 	 *
 	 * @param linkedTo ids of poles that stand
+	 * @param others   links between those, changed by it: in the same payload, so that nobody ever has only half of the change
 	 */
-	public record PolePlaced(int id, PolePosition position, boolean anchor, @Nullable UUID owner, IntList linkedTo)
-			implements CustomPacketPayload {
+	public record PolePlaced(int id, PolePosition position, boolean anchor, @Nullable UUID owner, IntList linkedTo,
+			LinkChanges others) implements CustomPacketPayload {
 		public static final Type<PolePlaced> TYPE = versioned("pole_placed");
 
 		void write(FriendlyByteBuf out) {
@@ -159,11 +165,13 @@ public final class TetherPayloads {
 			out.writeBoolean(anchor);
 			out.writeNullable(owner, (buffer, player) -> buffer.writeUUID(player));
 			out.writeVarIntArray(linkedTo.toIntArray());
+			writeChanges(out, others);
 		}
 
 		static PolePlaced read(FriendlyByteBuf in) {
 			return new PolePlaced(in.readVarInt(), readPosition(in), in.readBoolean(),
-					in.readNullable(buffer -> buffer.readUUID()), IntArrayList.wrap(in.readVarIntArray(MAX_LINKS)));
+					in.readNullable(buffer -> buffer.readUUID()), IntArrayList.wrap(in.readVarIntArray(MAX_LINKS)),
+					readChanges(in));
 		}
 
 		@Override
@@ -172,15 +180,17 @@ public final class TetherPayloads {
 		}
 	}
 
-	public record PoleRemoved(int id) implements CustomPacketPayload {
+	/** @param others links between poles that stay, changed by it */
+	public record PoleRemoved(int id, LinkChanges others) implements CustomPacketPayload {
 		public static final Type<PoleRemoved> TYPE = versioned("pole_removed");
 
 		void write(FriendlyByteBuf out) {
 			out.writeVarInt(id);
+			writeChanges(out, others);
 		}
 
 		static PoleRemoved read(FriendlyByteBuf in) {
-			return new PoleRemoved(in.readVarInt());
+			return new PoleRemoved(in.readVarInt(), readChanges(in));
 		}
 
 		@Override
@@ -381,6 +391,20 @@ public final class TetherPayloads {
 	private static PolePosition readPosition(FriendlyByteBuf in) {
 		try {
 			return PolePosition.of(in.readInt(), in.readInt(), in.readInt(), in.readByte());
+		} catch (IllegalArgumentException e) {
+			throw new DecoderException(e);
+		}
+	}
+
+	private static void writeChanges(FriendlyByteBuf out, LinkChanges changes) {
+		out.writeVarIntArray(changes.removed().toIntArray());
+		out.writeVarIntArray(changes.added().toIntArray());
+	}
+
+	private static LinkChanges readChanges(FriendlyByteBuf in) {
+		try {
+			return new LinkChanges(IntArrayList.wrap(in.readVarIntArray(MAX_CHANGED_IDS)),
+					IntArrayList.wrap(in.readVarIntArray(MAX_CHANGED_IDS)));
 		} catch (IllegalArgumentException e) {
 			throw new DecoderException(e);
 		}

@@ -75,11 +75,12 @@ class PathDistancesTest {
 	void linksAreCountedOnTheShortestWayNotOnThatWithTheFewest() {
 		anchor(set, 0, 0);
 		pole(set, 5, 0);
-		pole(set, 10, 0);
+		TetherRules anyLoop = TetherRules.of(16, 4, 3);
+		TestSets.place(set, 10, 0, 0, false, anyLoop);
 		assertDistances(0, 5, 10);
 		// Straight to the anchor is as long as by way of pole 1, and one link instead of two.
 		assertHops(0, 1, 1);
-		pole(set, 14, 3);
+		TestSets.place(set, 14, 0, 3, false, anyLoop);
 		assertDistances(0, 5, 10, Math.sqrt(205));
 		assertHops(0, 1, 1, 1);
 	}
@@ -236,7 +237,7 @@ class PathDistancesTest {
 	void incrementalDistancesEqualAFullRecomputation(long seed) {
 		Random random = new Random(seed);
 		int grid = seed % 2 == 0 ? 1 : 4;
-		TetherRules rules = new TetherRules(8, 3, 1, 8);
+		TetherRules rules = new TetherRules(8, 3, 5, 1, 8);
 		Mirror mirror = new Mirror(set);
 		set.setListener(mirror);
 		int currentWithoutRecomputing = 0;
@@ -250,7 +251,7 @@ class PathDistancesTest {
 						random.nextInt(100) / grid * grid), random.nextInt(40) == 0, rules,
 						(ax, ay, az, bx, by, bz) -> random.nextInt(5) != 0);
 			} else if (action < 97) {
-				set.remove(ids.getInt(random.nextInt(ids.size())));
+				set.remove(ids.getInt(random.nextInt(ids.size())), rules, TestSets.CLEAR);
 			} else {
 				int id = ids.getInt(random.nextInt(ids.size()));
 				set.setAnchor(id, !set.isAnchor(id));
@@ -260,7 +261,7 @@ class PathDistancesTest {
 			if (!set.distancesStale()) {
 				currentWithoutRecomputing++;
 				assertArrayMatches(full);
-			} else if (random.nextInt(3) == 0) {
+			} else if (random.nextInt(3) != 0) {
 				set.recomputeDistances();
 				assertArrayMatches(full);
 			}
@@ -297,10 +298,13 @@ class PathDistancesTest {
 			}
 		});
 		Random random = new Random(31);
-		TetherRules rules = new TetherRules(5, 3, 1, 8);
+		TetherRules rules = new TetherRules(5, 3, 5, 1, 8);
 		for (int i = 0; i < 3000; i++) {
 			farSet.place(PolePosition.onFloor(far + random.nextInt(50), random.nextInt(300), random.nextInt(50)),
 					false, rules, TestSets.CLEAR);
+			if (farSet.distancesStale()) {
+				farSet.recomputeDistances();
+			}
 		}
 		assertTrue(lowered[0] > 1000);
 
