@@ -26,6 +26,7 @@ final class ServerWithoutModSelfTest implements ClientTickEvents.EndTick {
 		TestServer server = new TestServer(world);
 
 		server.join(script, false);
+		TestServer.becomeOperator(script);
 		trail.lay(script);
 		trail.standPastLast(script, 3);
 		script.run(() -> {

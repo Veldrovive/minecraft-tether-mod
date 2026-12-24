@@ -52,6 +52,7 @@ final class ServerSelfTest implements ClientTickEvents.EndTick {
 		server = new TestServer(world);
 
 		server.join(script, true);
+		TestServer.becomeOperator(script);
 		uploadOwn();
 		trail.lay(script);
 		script.screenshot("server-01-trail");

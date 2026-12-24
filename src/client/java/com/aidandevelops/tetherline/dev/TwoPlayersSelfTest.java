@@ -8,7 +8,6 @@ import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_SHOW;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
-import net.minecraft.server.permissions.Permissions;
 
 import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.client.TetherActions;
@@ -56,6 +55,7 @@ final class TwoPlayersSelfTest implements ClientTickEvents.EndTick {
 	// The one who lays the trail
 
 	private void lay() {
+		TestServer.becomeOperator(script);
 		trail.lay(script);
 		showTo("laid");
 		trail.standPastLast(script, 3);
@@ -88,7 +88,7 @@ final class TwoPlayersSelfTest implements ClientTickEvents.EndTick {
 					WATCHER, trail.x(LAST) + 3.0, trail.y(), trail.z(LAST), trail.x(LAST), trail.y() + 0.5, trail.z(LAST)));
 		}).waitTicks(TICKS_TO_ARRIVE).run(() -> peer.tell("stands", String.valueOf(trail.id(LAST))));
 		TestServer.waitForSomeone(script, "deop this player, set whoMayRemove to placer_and_operators and reload",
-				() -> !isOperator() && onlyPlacersMayRemove());
+				() -> !TestServer.isOperator() && onlyPlacersMayRemove());
 		script.waitFor("the other player has tried", TestServer.LONG_WAIT_TICKS, () -> peer.hasTold("tried"))
 				.run(() -> {
 					Script.check("the pole still stands", set().contains(trail.id(LAST)));
@@ -116,7 +116,7 @@ final class TwoPlayersSelfTest implements ClientTickEvents.EndTick {
 				.waitFor("stands before the last pole", TestServer.LONG_WAIT_TICKS, () -> peer.hasTold("stands"))
 				.waitTicks(TICKS_TO_ARRIVE)
 				.waitFor("only placers may remove", TestServer.LONG_WAIT_TICKS, this::onlyPlacersMayRemove).run(() -> {
-					Script.check("this player is not an operator", !isOperator());
+					Script.check("this player is not an operator", !TestServer.isOperator());
 					pole = set().nearestPoles(client.player.getX() - 3.0, client.player.getY(), client.player.getZ(), 1.0, 1)
 							.getInt(0);
 					polesBefore = set().poleCount();
@@ -146,10 +146,6 @@ final class TwoPlayersSelfTest implements ClientTickEvents.EndTick {
 
 	private boolean onlyPlacersMayRemove() {
 		return world.serverRules().whoMayRemove() == RemovePermission.PLACER_AND_OPERATORS;
-	}
-
-	private boolean isOperator() {
-		return client.player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
 	}
 
 	private TetherSet set() {

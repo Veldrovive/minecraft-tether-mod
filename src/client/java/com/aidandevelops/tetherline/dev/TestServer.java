@@ -9,6 +9,7 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.server.permissions.Permissions;
 
 import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.client.TetherWorld;
@@ -37,6 +38,15 @@ final class TestServer {
 			Script.check(withMod ? "the server keeps the tethers" : "this client keeps the tethers",
 					world.keptByServer() == withMod && (world.serverRules() != null) == withMod);
 		});
+	}
+
+	/** The commands of the tests need it. On a server in offline mode someone can only be made one once they are there. */
+	static void becomeOperator(Script script) {
+		waitForSomeone(script, "op this player", TestServer::isOperator);
+	}
+
+	static boolean isOperator() {
+		return Minecraft.getInstance().player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
 	}
 
 	String address() {
