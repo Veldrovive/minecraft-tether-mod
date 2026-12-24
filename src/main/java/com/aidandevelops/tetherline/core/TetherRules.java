@@ -18,6 +18,11 @@ public record TetherRules(double linkDistance, int maxLinksPerPole, double minSp
 
 	public static final TetherRules DEFAULT = new TetherRules(16, 4, 1, 8);
 
+	/** With the defaults for what is not adjustable by anyone. */
+	public static TetherRules of(int linkDistance, int maxLinksPerPole) {
+		return new TetherRules(linkDistance, maxLinksPerPole, DEFAULT.minSpacing, DEFAULT.sightTests);
+	}
+
 	public TetherRules {
 		if (!(linkDistance > 0 && linkDistance <= MAX_LINK_DISTANCE)) {
 			throw new IllegalArgumentException("Link distance out of range: " + linkDistance);

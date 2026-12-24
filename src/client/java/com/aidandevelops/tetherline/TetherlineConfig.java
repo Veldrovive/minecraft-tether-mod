@@ -1,18 +1,11 @@
 package com.aidandevelops.tetherline;
 
 import java.io.IOException;
-import java.io.Reader;
-import java.io.Writer;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonParseException;
 import com.google.gson.JsonSyntaxException;
 import com.google.gson.TypeAdapter;
 import com.google.gson.annotations.JsonAdapter;
@@ -21,6 +14,9 @@ import com.google.gson.stream.JsonWriter;
 import net.fabricmc.loader.api.FabricLoader;
 import org.jspecify.annotations.Nullable;
 
+import com.aidandevelops.tetherline.config.JsonFile;
+import com.aidandevelops.tetherline.config.Range;
+import com.aidandevelops.tetherline.config.ServerRules;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.render.TetherLook;
 import com.aidandevelops.tetherline.render.TetherStyle;
@@ -34,19 +30,6 @@ import com.aidandevelops.tetherline.render.TetherStyle;
  * Game thread only.
  */
 public final class TetherlineConfig {
-	/** The values a setting can have. Floats hold the whole numbers among them exactly. */
-	public record Range(float min, float max, float step) {
-		int clamp(int value) {
-			return Math.clamp(value, (int) min, (int) max);
-		}
-
-		float clamp(float value, float fallback) {
-			return Float.isFinite(value) ? Math.clamp(value, min, max) : fallback;
-		}
-	}
-
-	public static final Range LINK_DISTANCE = new Range(8, 48, 1);
-	public static final Range LINKS_PER_POLE = new Range(1, 8, 1);
 	public static final Range DRAW_DISTANCE = new Range(64, 512, 32);
 	public static final Range RIBBON_WIDTH = new Range(0.04F, 0.3F, 0.01F);
 	/** At the upper end a ribbon over level ground just stays clear of it. */
@@ -58,7 +41,6 @@ public final class TetherlineConfig {
 	public static final Range SPOOL_SCALE = new Range(0.5F, 3, 0.25F);
 	public static final Range BRIGHTNESS = new Range(1, 15, 1);
 
-	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static @Nullable TetherlineConfig instance;
 
 	/** A corner of the screen. */
@@ -150,8 +132,7 @@ public final class TetherlineConfig {
 
 	/** What the settings mean for placing and connecting. */
 	public TetherRules rules() {
-		return new TetherRules(linkDistance, linksPerPole, TetherRules.DEFAULT.minSpacing(),
-				TetherRules.DEFAULT.sightTests());
+		return TetherRules.of(linkDistance, linksPerPole);
 	}
 
 	/** Has something run after every change, to bring up to date what is derived from the settings and kept. */
@@ -162,38 +143,18 @@ public final class TetherlineConfig {
 	/** Puts changed settings into effect and writes them to the file. */
 	public void save() {
 		clamp();
-		write(file());
+		JsonFile.write(file(), this);
 		listeners.forEach(Runnable::run);
 	}
 
 	/** Always gives usable settings, whatever is in the file and also if there is none. */
 	static TetherlineConfig read(Path file) {
-		TetherlineConfig config = null;
-		if (Files.exists(file)) {
-			try (Reader reader = Files.newBufferedReader(file)) {
-				config = GSON.fromJson(reader, TetherlineConfig.class);
-			} catch (IOException | JsonParseException e) {
-				Tetherline.LOGGER.warn("Could not read {}, using defaults", file, e);
-			}
-		}
+		TetherlineConfig config = JsonFile.read(file, TetherlineConfig.class);
 		if (config == null) {
 			return new TetherlineConfig();
 		}
 		config.clamp();
 		return config;
-	}
-
-	void write(Path file) {
-		Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
-		try {
-			Files.createDirectories(file.getParent());
-			try (Writer writer = Files.newBufferedWriter(temporary)) {
-				GSON.toJson(this, writer);
-			}
-			Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
-		} catch (IOException e) {
-			Tetherline.LOGGER.warn("Could not write {}", file, e);
-		}
 	}
 
 	/**
@@ -202,8 +163,8 @@ public final class TetherlineConfig {
 	 */
 	private void clamp() {
 		TetherlineConfig defaults = new TetherlineConfig();
-		linkDistance = LINK_DISTANCE.clamp(linkDistance);
-		linksPerPole = LINKS_PER_POLE.clamp(linksPerPole);
+		linkDistance = ServerRules.LINK_DISTANCE.clamp(linkDistance);
+		linksPerPole = ServerRules.LINKS_PER_POLE.clamp(linksPerPole);
 		drawDistance = DRAW_DISTANCE.clamp(drawDistance);
 		style = Objects.requireNonNullElse(style, defaults.style);
 		tetherColor &= 0xFFFFFF;

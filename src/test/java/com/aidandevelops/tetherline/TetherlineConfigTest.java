@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import com.aidandevelops.tetherline.TetherlineConfig.Corner;
+import com.aidandevelops.tetherline.config.JsonFile;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.render.TetherStyle;
 
@@ -74,20 +75,20 @@ class TetherlineConfigTest {
 		config.polesCastLight = false;
 		config.poleBrightness = 1;
 		config.anchorBrightness = 15;
-		config.write(file);
+		JsonFile.write(file, config);
 		assertSameSettings(config, TetherlineConfig.read(file));
 	}
 
 	@Test
 	void coloursAreWrittenTheWayPeopleWriteThem() throws IOException {
-		new TetherlineConfig().write(file);
+		JsonFile.write(file, new TetherlineConfig());
 		assertTrue(Files.readString(file).contains("\"tetherColor\": \"#28D7FF\""));
 		assertEquals(0xABCDEF, read("{\"tetherColor\": \"#abcdef\"}").tetherColor);
 	}
 
 	@Test
 	void defaultsAreWithinTheirRanges() throws IOException {
-		new TetherlineConfig().write(file);
+		JsonFile.write(file, new TetherlineConfig());
 		assertSameSettings(new TetherlineConfig(), TetherlineConfig.read(file));
 	}
 
@@ -180,7 +181,7 @@ class TetherlineConfigTest {
 
 	@Test
 	void nothingIsLeftBesideTheFile() throws IOException {
-		new TetherlineConfig().write(file);
+		JsonFile.write(file, new TetherlineConfig());
 		assertFalse(Files.exists(file.resolveSibling("tetherline.json.tmp")));
 	}
 }

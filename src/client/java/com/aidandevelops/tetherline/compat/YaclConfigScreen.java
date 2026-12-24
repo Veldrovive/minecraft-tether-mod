@@ -20,7 +20,8 @@ import net.minecraft.network.chat.Component;
 
 import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.TetherlineConfig.Corner;
-import com.aidandevelops.tetherline.TetherlineConfig.Range;
+import com.aidandevelops.tetherline.config.Range;
+import com.aidandevelops.tetherline.config.ServerRules;
 import com.aidandevelops.tetherline.render.TetherStyle;
 
 /**
@@ -52,9 +53,9 @@ public final class YaclConfigScreen {
 		return YetAnotherConfigLib.createBuilder()
 				.title(text("title"))
 				.category(category("tethers",
-						slider("link_distance", TetherlineConfig.LINK_DISTANCE, "blocks",
+						slider("link_distance", ServerRules.LINK_DISTANCE, "blocks",
 								settings -> settings.linkDistance, value -> config.linkDistance = value),
-						slider("links_per_pole", TetherlineConfig.LINKS_PER_POLE, "links",
+						slider("links_per_pole", ServerRules.LINKS_PER_POLE, "links",
 								settings -> settings.linksPerPole, value -> config.linksPerPole = value),
 						slider("draw_distance", TetherlineConfig.DRAW_DISTANCE, "blocks",
 								settings -> settings.drawDistance, value -> config.drawDistance = value),
