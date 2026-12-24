@@ -17,8 +17,8 @@ import com.aidandevelops.tetherline.core.TetherSnapshot;
 import com.aidandevelops.tetherline.io.TetherFiles;
 
 /**
- * Started on the save that {@link PlaySelfTest} left: checks that the same tethers are there again, clears them all with
- * the command and quits. If there is a file of tethers for the save's Nether from before the mod had a server side, also
+ * Started on the save that {@link PlaySelfTest} or {@link MountsSelfTest} left: checks that the same tethers
+ * are there again, clears them all with the command and quits. If there is a file of tethers for the save's Nether from before the mod had a server side, also
  * checks that they were moved into the save.
  */
 final class PlayVerifySelfTest implements ClientTickEvents.EndTick {

@@ -8,7 +8,7 @@ import com.aidandevelops.tetherline.core.TetherSet;
 
 /** A tether set as text, one line a pole in order of id, so that two runs of the game can be compared. */
 final class TetherDump {
-	/** In the game folder: written at the end of {@code play}, compared by {@code play-verify}. */
+	/** In the game folder: written at the end of {@code play} and {@code mounts}, compared by {@code play-verify}. */
 	static final String FILE = "tetherline-selftest.txt";
 
 	private TetherDump() {
