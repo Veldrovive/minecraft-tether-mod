@@ -36,7 +36,7 @@ builds yet, so a jar is identified by the commit it was built from.
 | Shift + `U` | While looking at a pole, mark it with the last color at once, or take that mark away again |
 | Left click on a pole | Remove it, and leave what is behind it alone; holding the button to mine never removes one |
 | Anchor icon in the inventory | Place an anchor where you stand |
-| `/tetherline clear <radius>` | Remove all tethers within so many blocks; repeat within 10 seconds to confirm |
+| `/tetherline clear <radius>` | Remove all tethers within so many blocks, and link what is left around them; repeat within 10 seconds to confirm |
 | `/tetherline clear all` | Remove all tethers of this dimension; repeat within 10 seconds to confirm |
 | `/tetherline relink <radius>` | Choose the links anew among the tethers within so many blocks |
 
@@ -54,6 +54,7 @@ pole is between them: one that both have a clear line to and that is nearer to e
 other. Between equally long lines, where the poles stand decides. So poles in a row form a line, there are
 no triangles, a pole placed between two linked poles takes their link over, whatever can be connected is, and it does
 not matter in which order the poles were placed. Only the links around a pole change when it is placed or removed.
+`/tetherline clear <radius>` decides anew about all links within the link distance of what it removed.
 
 The spool tests the 8 nearest poles for a clear line. While it shows a connection, a pole placed now links. When it
 shows none, a pole can still link if more than 8 poles are in range and the first one in sight comes after those 8.
@@ -201,7 +202,7 @@ console and RCON, and the owner of a single-player world, except `upload`:
 | Command | What it does |
 | --- | --- |
 | `/tetherline count` | How many tethers each dimension has |
-| `/tetherline clear <radius>` | Remove those within so many blocks of whoever gives the command |
+| `/tetherline clear <radius>` | Remove those within so many blocks of whoever gives the command, and link what is left around them |
 | `/tetherline clear all [dimension]` | Remove all of a dimension, by default the one the command is given in |
 | `/tetherline relink <radius>` | Choose the links anew among those within 1 to 256 blocks, by the rules as they are now |
 | `/tetherline reload` | Read the rules again; dedicated servers only |
@@ -214,7 +215,7 @@ read a file that this one has written, and moves it aside as `.unreadable`.
 
 ## Status
 
-Everything above is built. It was checked by unit tests (`./gradlew test`, 267 tests), by scripted runs in the real
+Everything above is built. It was checked by unit tests (`./gradlew test`, 278 tests), by scripted runs in the real
 game on the Vulkan backend with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and with two
 players (see "Test in the game"). Not yet tried: physical key and mouse presses, the OpenGL backend with the current
 drawing, the styles in motion or under water, and a client and server whose versions do not understand each other.
@@ -237,7 +238,7 @@ compiled against are in `gradle.properties`; keep them in step with the installe
 | --- | --- |
 | `src/main` | What a dedicated server loads too; nothing in it may refer to a client class |
 | `src/main/java/.../core` | The tether model: poles, owners, marks, links, the connection rule, path distances. No Minecraft classes |
-| `src/main/java/.../io` | The file format and the client's own files |
+| `src/main/java/.../io` | The file format, the client's own files, and replacing a file safely |
 | `src/main/java/.../config` | The server's rules, and what both settings files need |
 | `src/main/java/.../network` | What client and server send each other |
 | `src/main/java/.../world` | Lines of sight, where a pole stands and what it can be fixed to |
@@ -280,8 +281,8 @@ game folder's `options.txt` and leave out the Dynamic FPS mod, which slows a win
 
 `play` uses the mod as a player would, through the code behind the keys and the command: it levels a field, lays a
 trail, walks out of range, goes behind a wall, switches and removes poles, visits the Nether and quits right after a
-last change. On the way it presses the keys, the attack button and the inventory icon the way the game's input
-handlers do, to check what a click on a pole does and does not do, the hint, and that the icon is in the spool's place
+last change. On the way it presses the keys where the game's window hands them over, and the attack button and the
+inventory icon the way the game's input handlers do, to check what a click on a pole does and does not do, the hint, and that the icon is in the spool's place
 and on top of no other widget. It logs a `Self-test: PASS` or `FAIL` line for every check, and saves
 `screenshots/play-*.png`. Start it on a save without tethers.
 `mounts` lays the same trail, builds a wall with a roof, a slab, a glass pane and a pillar past its end, and places
@@ -290,7 +291,7 @@ which of them link, what is refused, by the client and by the server, and that `
 saves `screenshots/mounts-<view>-<style>.png` close up in every style. It too needs a save without tethers.
 `links` places poles with `J` in the arrangements that decide whether the links look right: a cluster, a straight
 run, two trails side by side, a grid, a pole in the middle of a link, one removed from a trail. It checks the links of
-each and what `/tetherline relink` does, and saves `screenshots/links-*.png` from above. It needs a save without tethers and no
+each and what `/tetherline relink` and `clear <radius>` do to them, and saves `screenshots/links-*.png` from above. It needs a save without tethers and no
 `config/tetherline.json`.
 `marks` lays the trail once more, places a tether and an anchor on the floor and on a wall and a tether on a ceiling, and
 marks them with the menu, by real mouse events, and with Shift and `U`. It saves `screenshots/marks-menu*.png` and
