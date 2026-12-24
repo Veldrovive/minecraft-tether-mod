@@ -142,6 +142,10 @@ public final class TetherRenderer {
 	private int ticksSinceLightUpdate;
 	/** Which of {@link #cells} last got new light. */
 	private int lightedCell;
+	private final CellLight cellLight = new CellLight();
+	/** The light of the level that was last asked for it. */
+	private @Nullable ClientLevel lightLevel;
+	private LightSource levelLight = LightSource.NONE;
 	/** How many cells away from the camera's, in every direction, are drawn. */
 	private int cellRange = rangeInCells();
 	/** Made when first needed, because there is no GPU device yet when mods load. */
@@ -229,6 +233,8 @@ public final class TetherRenderer {
 		staleCells.clear();
 		visibleMeshes.clear();
 		centreKnown = false;
+		lightLevel = null;
+		levelLight = LightSource.NONE;
 	}
 
 	private void close() {
@@ -368,15 +374,22 @@ public final class TetherRenderer {
 
 	private LightSource lightSource() {
 		ClientLevel level = Minecraft.getInstance().level;
-		return config.style.lit && level != null ? LightSource.of(level) : LightSource.NONE;
+		if (!config.style.lit || level == null) {
+			return LightSource.NONE;
+		}
+		if (level != lightLevel) {
+			lightLevel = level;
+			levelLight = LightSource.of(level);
+		}
+		return levelLight;
 	}
 
 	/**
 	 * The light is in the meshes, so a torch placed or broken does not show in them by itself. The game does not say where
-	 * light changed, so the cells near the player take turns to be meshed again.
+	 * light changed, so the cells near the player take turns to be looked at, and are meshed again if theirs did.
 	 */
 	private void updateLight(Minecraft client) {
-		if (!config.style.lit || client.player == null || ++ticksSinceLightUpdate < TICKS_BETWEEN_LIGHT_UPDATES) {
+		if (cells.isEmpty() || !config.style.lit || client.player == null || ++ticksSinceLightUpdate < TICKS_BETWEEN_LIGHT_UPDATES) {
 			return;
 		}
 		ticksSinceLightUpdate = 0;
@@ -385,7 +398,9 @@ public final class TetherRenderer {
 			lightedCell = (lightedCell + 1) % cells.size();
 			Cell cell = cells.get(lightedCell);
 			if (cell.space.distanceToSqr(player) <= LIGHT_UPDATE_DISTANCE * LIGHT_UPDATE_DISTANCE) {
-				markStale(cell);
+				if (cell.mesh == null || cellLight.signature(tethers, cell.key, lightSource()) != cell.mesh.lightSignature) {
+					markStale(cell);
+				}
 				return;
 			}
 		}

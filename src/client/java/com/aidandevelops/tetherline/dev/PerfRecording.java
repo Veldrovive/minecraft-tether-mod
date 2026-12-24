@@ -17,7 +17,7 @@ final class PerfRecording {
 			"client.PoleHint::extractRenderState", "client.PlayerConnection::tick", "client.PlayerConnection::check",
 			"client.PoleLighting::tick", "client.PoleLight::around", "client.SpoolHud::extractRenderState",
 			"client.PolePicker::pick", "render.TetherRenderer::prepare", "render.TetherRenderer::draw",
-			"render.TetherRenderer::updateLight", "render.TetherRenderer::moveCentre", "render.CellGeometry::lightSignature",
+			"render.TetherRenderer::updateLight", "render.TetherRenderer::moveCentre", "render.CellLight::signature",
 			"render.TetherRenderer::buildMeshes", "render.TetherRenderer::findVisibleMeshes", "render.CellGeometry::build",
 			"render.CellMesh::<init>", "render.CellMesh::close", "render.PlayerRibbon::write", "render.PlayerRibbon::upload",
 			"render.PlayerRibbon::connect", "render.FrameUniforms::write", "world.BlockSight::clip",
