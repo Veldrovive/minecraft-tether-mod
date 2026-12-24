@@ -5,7 +5,10 @@ import java.util.function.DoubleToIntFunction;
 
 /** How a ribbon is written as quads, which {@code ribbon.vsh} turns to face the camera. */
 final class RibbonShape {
-	/** Position (3 floats), tangent and side (4 bytes), path distance (1 float), light (2 shorts), along (1 float). */
+	/**
+	 * Position (3 floats), tangent (3 bytes), side and freedom to wiggle (1 byte, see {@link #sideAndFreedom}), path distance (1 float), light (2 shorts),
+	 * along (1 float).
+	 */
 	static final int VERTEX_BYTES = 28;
 	static final int MAX_VERTICES = TetherLook.MAX_SEGMENTS * CellGeometry.VERTICES_PER_QUAD;
 
@@ -52,7 +55,7 @@ final class RibbonShape {
 			out.put(signedByte(dx / tangentLength));
 			out.put(signedByte(slope / tangentLength));
 			out.put(signedByte(dz / tangentLength));
-			out.put(signedByte(side));
+			out.put(sideAndFreedom(side, RibbonWaves.freedom(length, length * t)));
 			out.putFloat((float) RibbonWaves.pathDistance(fromDistance, toDistance, length, length * t));
 			if (joint != lightedJoint) {
 				lightedJoint = joint;
@@ -62,6 +65,11 @@ final class RibbonShape {
 			// Unlike the path distance this only ever grows, so the pattern of a rope or a chain can go by it.
 			out.putFloat((float) (length * t));
 		}
+	}
+
+	/** The sign is the side of the strip. The size is the freedom, from 1 for none, as 0 would have no sign, to 127. */
+	private static byte sideAndFreedom(int side, double freedom) {
+		return (byte) (side * Math.round(1.0 + freedom * (SIGNED_BYTE_MAX - 1.0)));
 	}
 
 	private static byte signedByte(double unit) {

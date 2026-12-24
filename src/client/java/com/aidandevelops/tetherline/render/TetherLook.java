@@ -13,11 +13,15 @@ public final class TetherLook {
 	public static final float DEFAULT_WAVE_SPEED = 3.0F;
 	public static final int DEFAULT_WAVE_SPACING = 10;
 	public static final int DEFAULT_WAVE_DEPTH_PERCENT = 30;
+	public static final int DEFAULT_WIGGLE_HEIGHT_CM = 6;
 
 	/** Links longer than this droop no deeper: poles are too short for it, and a ribbon must stay off the ground. */
 	public static final double MAX_DROOPING_LENGTH = 10.0;
-	public static final double BLOCKS_PER_SEGMENT = 1.5;
+	/** Short enough for a bump of the wiggle, 6 blocks long, to keep its shape and height as it runs over the joints. */
+	public static final double BLOCKS_PER_SEGMENT = 0.75;
 	public static final int MIN_SEGMENTS = 4;
+	/** Where a link ends the wiggle fades out over this length, because the line is tied to the pole there. */
+	public static final double WIGGLE_FADE = 1.0;
 	/** Bounds the buffer of the ribbon to the player, which a teleport can make very long for a moment. */
 	public static final int MAX_SEGMENTS = 64;
 

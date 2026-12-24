@@ -21,6 +21,7 @@ import com.aidandevelops.tetherline.config.ServerRules.RemovePermission;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.render.TetherLook;
 import com.aidandevelops.tetherline.render.TetherStyle;
+import com.aidandevelops.tetherline.render.WaveAnimation;
 
 /**
  * The mod's settings, stored as {@code config/tetherline.json}. Read and written with Gson so the mod does not
@@ -38,6 +39,7 @@ public final class TetherlineConfig {
 	public static final Range WAVE_SPEED = new Range(0.5F, 16, 0.5F);
 	public static final Range WAVE_SPACING = new Range(4, 40, 1);
 	public static final Range WAVE_DEPTH_PERCENT = new Range(5, 80, 5);
+	public static final Range WIGGLE_HEIGHT_CM = new Range(2, 30, 1);
 	public static final Range SPOOL_OFFSET = new Range(0, 200, 1);
 	public static final Range SPOOL_SCALE = new Range(0.5F, 3, 0.25F);
 	public static final Range BRIGHTNESS = new Range(1, 15, 1);
@@ -95,11 +97,14 @@ public final class TetherlineConfig {
 	public int droopPercent = TetherLook.DEFAULT_DROOP_PERCENT;
 
 	public boolean waves = true;
+	public WaveAnimation waveAnimation = WaveAnimation.AUTO;
 	/** Blocks per second, toward the anchor. */
 	public float waveSpeed = TetherLook.DEFAULT_WAVE_SPEED;
 	public int waveSpacing = TetherLook.DEFAULT_WAVE_SPACING;
-	/** How much of the brightness a band takes away at its darkest. */
+	/** How much of the brightness a band takes away at its darkest. Only for {@link WaveAnimation#DIMMING}. */
 	public int waveDepthPercent = TetherLook.DEFAULT_WAVE_DEPTH_PERCENT;
+	/** How far the line rises at the top of a bump, in hundredths of a block. Only for {@link WaveAnimation#WIGGLE}. */
+	public int wiggleHeightCm = TetherLook.DEFAULT_WIGGLE_HEIGHT_CM;
 
 	public boolean showSpool = true;
 	public Corner spoolCorner = Corner.BOTTOM_RIGHT;
@@ -164,8 +169,8 @@ public final class TetherlineConfig {
 	}
 
 	/**
-	 * Brings every value into its range, because the file can be edited by hand. Gson makes null of a style or a corner it
-	 * does not know.
+	 * Brings every value into its range, because the file can be edited by hand. Gson makes null of a style, a corner or
+	 * an animation it does not know.
 	 */
 	private void clamp() {
 		TetherlineConfig defaults = new TetherlineConfig();
@@ -177,9 +182,11 @@ public final class TetherlineConfig {
 		anchorColor &= 0xFFFFFF;
 		ribbonWidth = RIBBON_WIDTH.clamp(ribbonWidth, defaults.ribbonWidth);
 		droopPercent = DROOP_PERCENT.clamp(droopPercent);
+		waveAnimation = Objects.requireNonNullElse(waveAnimation, defaults.waveAnimation);
 		waveSpeed = WAVE_SPEED.clamp(waveSpeed, defaults.waveSpeed);
 		waveSpacing = WAVE_SPACING.clamp(waveSpacing);
 		waveDepthPercent = WAVE_DEPTH_PERCENT.clamp(waveDepthPercent);
+		wiggleHeightCm = WIGGLE_HEIGHT_CM.clamp(wiggleHeightCm);
 		spoolCorner = Objects.requireNonNullElse(spoolCorner, defaults.spoolCorner);
 		spoolOffsetX = SPOOL_OFFSET.clamp(spoolOffsetX);
 		spoolOffsetY = SPOOL_OFFSET.clamp(spoolOffsetY);

@@ -47,7 +47,8 @@ public final class CellGeometry implements AutoCloseable {
 	}
 
 	private static final class Builder {
-		/** The width is not in the mesh and can change without a new one, so the bounds allow for the greatest. */
+		/** The width and the wiggle are not in the mesh, and change without a new one: the bounds allow for the greatest. */
+		private static final double MAX_WIGGLE = TetherlineConfig.WIGGLE_HEIGHT_CM.max() / 100.0;
 		private final double maxRibbonRadius;
 
 		private final TetherSet set;
@@ -110,8 +111,8 @@ public final class CellGeometry implements AutoCloseable {
 					// On the straight line, which is known to be clear: the droop may dip into a block, where it is dark.
 					t -> lightAt(fromX + (toX - fromX) * t, fromY + (toY - fromY) * t, fromZ + (toZ - fromZ) * t));
 			double sag = RibbonCurve.sag(set.length(lowerId, higherId), droopPercent);
-			include(fromX, fromY - sag, fromY, fromZ, maxRibbonRadius);
-			include(toX, toY - sag, toY, toZ, maxRibbonRadius);
+			include(fromX, fromY - sag - MAX_WIGGLE, fromY + MAX_WIGGLE, fromZ, maxRibbonRadius);
+			include(toX, toY - sag - MAX_WIGGLE, toY + MAX_WIGGLE, toZ, maxRibbonRadius);
 		}
 
 		void addPole(int id) {

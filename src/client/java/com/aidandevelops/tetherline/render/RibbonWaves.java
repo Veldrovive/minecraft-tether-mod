@@ -3,11 +3,11 @@ package com.aidandevelops.tetherline.render;
 import com.aidandevelops.tetherline.core.TetherSet;
 
 /**
- * What the CPU works out for the dimming bands: their clock, and the path distance at each point of a ribbon. Where a
- * band is on the ribbon is worked out from the two in {@code waves.glsl}.
+ * What the CPU works out for the waves, bands of dimming or bumps: their clock, and the path distance at each point of a
+ * ribbon. Where a wave is on the ribbon is worked out from the two in {@code waves.glsl}.
  */
 public final class RibbonWaves {
-	/** In place of a path distance: no anchor can be reached, so no bands. The shader takes any negative value so. */
+	/** In place of a path distance: no anchor can be reached, so no waves. The shader takes any negative value so. */
 	public static final double STEADY = -1.0;
 
 	private static final double NANOS_PER_SECOND = 1.0e9;
@@ -30,7 +30,7 @@ public final class RibbonWaves {
 
 	/**
 	 * Path distance at a point of a link: by way of whichever end is the shorter way to an anchor. Where the two ways
-	 * are equally long the distance peaks, and the bands part there and run to both ends.
+	 * are equally long the distance peaks, and the waves part there and run to both ends.
 	 *
 	 * @param fromDistance path distance at one end, or {@link TetherSet#UNREACHABLE}
 	 * @param toDistance path distance at the other end, or {@link TetherSet#UNREACHABLE}
@@ -40,5 +40,15 @@ public final class RibbonWaves {
 	public static double pathDistance(double fromDistance, double toDistance, double length, double along) {
 		double distance = Math.min(fromDistance + along, toDistance + length - along);
 		return distance == TetherSet.UNREACHABLE ? STEADY : distance;
+	}
+
+	/**
+	 * How much of the wiggle there is at a point of a link: none at the poles, which hold the line, all of it from
+	 * {@link TetherLook#WIGGLE_FADE} on.
+	 *
+	 * @param along blocks from the first end
+	 */
+	public static double freedom(double length, double along) {
+		return Math.min(1.0, Math.min(along, length - along) / TetherLook.WIGGLE_FADE);
 	}
 }

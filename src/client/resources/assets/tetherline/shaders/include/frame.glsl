@@ -8,7 +8,9 @@ layout(std140) uniform TetherFrame {
     float RibbonRadius;
     float WavePhase;
     float WaveSpacing;
+    // Of these two, one is 0: a line either dims or wiggles.
     float WaveDepth;
+    float WiggleHeight;
 };
 
 #endif

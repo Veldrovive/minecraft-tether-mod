@@ -117,6 +117,25 @@ class CellGeometryTest {
 	}
 
 	@Test
+	void theLineIsHeldAtThePolesAndFreeBetweenThem() {
+		place(0, 0, true);
+		place(12, 0, false);
+		try (CellGeometry geometry = build(TetherCell.containing(0, 64 * 16, 0))) {
+			int left = 0;
+			for (int vertex = 0; vertex < geometry.ribbonVertices; vertex++) {
+				int start = ribbonVertex(vertex);
+				float along = geometry.data.getFloat(start + 24);
+				int sideAndFreedom = geometry.data.get(start + 15);
+				assertEquals(Math.round(1 + 126 * RibbonWaves.freedom(12, along)), Math.abs(sideAndFreedom));
+				left += sideAndFreedom < 0 ? 1 : 0;
+			}
+			assertEquals(geometry.ribbonVertices / 2, left);
+			assertEquals(1, Math.abs(geometry.data.get(ribbonVertex(0) + 15)));
+			assertEquals(1, Math.abs(geometry.data.get(ribbonVertex(geometry.ribbonVertices - 1) + 15)));
+		}
+	}
+
+	@Test
 	void onlyALitStyleTakesTheLightOfTheWorld() {
 		place(33, 0, true);
 		place(45, 0, false);

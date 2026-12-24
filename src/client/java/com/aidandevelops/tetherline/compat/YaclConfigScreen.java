@@ -25,6 +25,7 @@ import com.aidandevelops.tetherline.TetherlineConfig.Corner;
 import com.aidandevelops.tetherline.config.Range;
 import com.aidandevelops.tetherline.config.ServerRules;
 import com.aidandevelops.tetherline.render.TetherStyle;
+import com.aidandevelops.tetherline.render.WaveAnimation;
 
 /**
  * The settings screen, built with YetAnotherConfigLib. Callers must first check that YetAnotherConfigLib is
@@ -52,8 +53,23 @@ public final class YaclConfigScreen {
 				settings -> settings.tetherColor, value -> config.tetherColor = value);
 		Option<TetherStyle> style = choice("style", TetherStyle.class,
 				settings -> settings.style, value -> config.style = value);
-		// Follows the choice at once, before it is saved. The other styles have the colours of their material.
-		style.addEventListener((option, event) -> tetherColor.setAvailable(option.pendingValue() == TetherStyle.GLOW));
+		Option<WaveAnimation> waveAnimation = choice("wave_animation", WaveAnimation.class,
+				settings -> settings.waveAnimation, value -> config.waveAnimation = value);
+		Option<Integer> waveDepth = slider("wave_depth", TetherlineConfig.WAVE_DEPTH_PERCENT, "percent",
+				settings -> settings.waveDepthPercent, value -> config.waveDepthPercent = value);
+		Option<Integer> wiggleHeight = slider("wiggle_height", TetherlineConfig.WIGGLE_HEIGHT_CM, "centimeters",
+				settings -> settings.wiggleHeightCm, value -> config.wiggleHeightCm = value);
+		// Follows the choices at once, before they are saved.
+		Runnable greyOutWhatHasNoEffect = () -> {
+			// The other styles have the colours of their material.
+			tetherColor.setAvailable(style.pendingValue() == TetherStyle.GLOW);
+			boolean wiggles = waveAnimation.pendingValue().inForce(style.pendingValue()) == WaveAnimation.WIGGLE;
+			waveDepth.setAvailable(!wiggles);
+			wiggleHeight.setAvailable(wiggles);
+		};
+		style.addEventListener((option, event) -> greyOutWhatHasNoEffect.run());
+		waveAnimation.addEventListener((option, event) -> greyOutWhatHasNoEffect.run());
+		greyOutWhatHasNoEffect.run();
 		return YetAnotherConfigLib.createBuilder()
 				.title(text("title"))
 				.category(category("tethers",
@@ -77,13 +93,13 @@ public final class YaclConfigScreen {
 								settings -> settings.droopPercent, value -> config.droopPercent = value)))
 				.category(category("waves",
 						tickBox("show_waves", settings -> settings.waves, value -> config.waves = value),
+						waveAnimation,
 						slider("wave_speed", TetherlineConfig.WAVE_SPEED,
 								value -> text("unit.blocks_per_second", decimal(value, 1)),
 								settings -> settings.waveSpeed, value -> config.waveSpeed = value),
 						slider("wave_spacing", TetherlineConfig.WAVE_SPACING, "blocks",
 								settings -> settings.waveSpacing, value -> config.waveSpacing = value),
-						slider("wave_depth", TetherlineConfig.WAVE_DEPTH_PERCENT, "percent",
-								settings -> settings.waveDepthPercent, value -> config.waveDepthPercent = value)))
+						waveDepth, wiggleHeight))
 				.category(category("screen",
 						tickBox("show_spool", settings -> settings.showSpool, value -> config.showSpool = value),
 						choice("spool_corner", Corner.class,

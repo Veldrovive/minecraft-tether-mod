@@ -18,7 +18,7 @@ import com.aidandevelops.tetherline.TetherlineConfig;
 final class FrameUniforms implements AutoCloseable {
 	static final String NAME = "TetherFrame";
 	private static final int BYTES = new Std140SizeCalculator()
-			.putMat4f().putVec3().putFloat().putFloat().putFloat().putFloat().align(16).get();
+			.putMat4f().putVec3().putFloat().putFloat().putFloat().putFloat().putFloat().align(16).get();
 
 	private final GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "Tetherline frame",
 			GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, BYTES);
@@ -33,6 +33,8 @@ final class FrameUniforms implements AutoCloseable {
 		wavePhase = RibbonWaves.advance(wavePhase, now - lastWriteNanos, config.waveSpeed, config.waveSpacing);
 		lastWriteNanos = now;
 		int color = config.tetherColor;
+		// The shaders do both animations; the one that is not in force has no strength.
+		WaveAnimation animation = config.waves ? config.waveAnimation.inForce(config.style) : null;
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			RenderSystem.getDevice().createCommandEncoder().writeToBuffer(slice, Std140Builder.onStack(stack, BYTES)
 					.putMat4f(view)
@@ -40,7 +42,8 @@ final class FrameUniforms implements AutoCloseable {
 					.putFloat(config.ribbonWidth * config.style.lineWidth / 2.0F)
 					.putFloat((float) wavePhase)
 					.putFloat(config.waveSpacing)
-					.putFloat(config.waves ? config.waveDepthPercent / 100.0F : 0.0F)
+					.putFloat(animation == WaveAnimation.DIMMING ? config.waveDepthPercent / 100.0F : 0.0F)
+					.putFloat(animation == WaveAnimation.WIGGLE ? config.wiggleHeightCm / 100.0F : 0.0F)
 					.get());
 		}
 	}

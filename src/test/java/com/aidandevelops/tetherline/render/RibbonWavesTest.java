@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
+import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 
 class RibbonWavesTest {
@@ -42,6 +43,22 @@ class RibbonWavesTest {
 	void noAnchorMeansSteadyAndNeverInfinite() {
 		assertEquals(RibbonWaves.STEADY, RibbonWaves.pathDistance(UNREACHABLE, UNREACHABLE, 12, 4));
 		assertTrue(RibbonWaves.STEADY < 0);
+	}
+
+	@Test
+	void theWiggleFadesOutTowardBothPoles() {
+		assertEquals(0, RibbonWaves.freedom(12, 0));
+		assertEquals(0.5, RibbonWaves.freedom(12, TetherLook.WIGGLE_FADE / 2));
+		assertEquals(1, RibbonWaves.freedom(12, TetherLook.WIGGLE_FADE));
+		assertEquals(1, RibbonWaves.freedom(12, 6));
+		assertEquals(0.5, RibbonWaves.freedom(12, 12 - TetherLook.WIGGLE_FADE / 2));
+		assertEquals(0, RibbonWaves.freedom(12, 12));
+	}
+
+	@Test
+	void theShortestLinkCanStillMoveInTheMiddle() {
+		double length = TetherRules.DEFAULT.minSpacing();
+		assertTrue(RibbonWaves.freedom(length, length / 2) >= 0.5);
 	}
 
 	@Test
