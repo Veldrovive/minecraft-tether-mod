@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.client.InventoryButton;
@@ -42,6 +43,10 @@ public final class TetherlineClient implements ClientModInitializer {
 		return Minecraft.getInstance().getSingleplayerServer() == null ? WORLD.serverRules() : null;
 	}
 
+	private static int brightnessWithoutPoles(BlockPos block) {
+		return Minecraft.getInstance().level.getMaxLocalRawBrightness(block);
+	}
+
 	@Override
 	public void onInitializeClient() {
 		RENDERER.register();
@@ -58,7 +63,6 @@ public final class TetherlineClient implements ClientModInitializer {
 		PlayerConnection connection = new PlayerConnection(WORLD, RENDERER);
 		SpoolHud.register(connection.spool(), inventoryButton::isShown);
 		TetherlineConfig config = TetherlineConfig.get();
-		config.onChange(POLE_LIGHTING::checkSoon);
 		TetherServer.get().useHostRules(config.hostRules(), null);
 		config.onChange(() -> TetherServer.get().useHostRules(config.hostRules(),
 				Minecraft.getInstance().getSingleplayerServer()));
@@ -70,8 +74,10 @@ public final class TetherlineClient implements ClientModInitializer {
 			hint.tick(client);
 			connection.tick(client);
 			ServerRules rules = serverRules();
-			POLE_LIGHTING.tick(client.player == null ? null : client.player.position(),
-					rules == null || rules.polesCastLight() ? WORLD.tethers() : null, config);
+			boolean allowed = rules == null || rules.polesCastLight();
+			POLE_LIGHTING.tick(client.player == null ? null : client.player.position(), allowed ? WORLD.tethers() : null,
+					allowed && client.player != null && WORLD.hasPolesNear(client.player), config,
+					TetherlineClient::brightnessWithoutPoles);
 		});
 		ClientPreAttackCallback.EVENT.register(
 				new PoleClick(() -> config.clickRemovesPole && actions.removeLookedAt()));

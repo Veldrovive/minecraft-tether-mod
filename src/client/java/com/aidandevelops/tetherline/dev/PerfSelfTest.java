@@ -19,6 +19,7 @@ import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.client.LookedAtPole;
 import com.aidandevelops.tetherline.client.PlayerConnection;
 import com.aidandevelops.tetherline.client.PoleHint;
+import com.aidandevelops.tetherline.client.PoleLighting;
 import com.aidandevelops.tetherline.client.TetherWorld;
 import com.aidandevelops.tetherline.core.Marks;
 import com.aidandevelops.tetherline.core.Mount;
@@ -460,9 +461,11 @@ final class PerfSelfTest extends ScriptedSelfTest {
 					connection.tick(client);
 				}
 			});
+			PoleLighting.WorldLight worldLight = client.level::getMaxLocalRawBrightness;
 			repeat(name, "PoleLighting.tick x5", () -> {
 				for (int i = 0; i < 5; i++) {
-					TetherlineClient.poleLighting().tick(client.player.position(), world.tethers(), config);
+					TetherlineClient.poleLighting().tick(client.player.position(), world.tethers(),
+							world.hasPolesNear(client.player), config, worldLight);
 				}
 			});
 		});

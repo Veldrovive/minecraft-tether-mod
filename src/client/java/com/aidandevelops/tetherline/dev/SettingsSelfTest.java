@@ -266,7 +266,8 @@ final class SettingsSelfTest extends TrailSelfTest {
 			settings.poleBrightness = (int) TetherlineConfig.BRIGHTNESS.max();
 			settings.anchorBrightness = (int) TetherlineConfig.BRIGHTNESS.min();
 		});
-		script.waitTicks(TICKS_FOR_LIGHT).run(() -> checkLit("all poles are lit again", POLE_COUNT))
+		script.waitTicks(TICKS_FOR_LIGHT).run(() -> checkLit("all poles are lit again, but not the anchor, "
+				+ "which is less bright than the night", POLE_COUNT - 1))
 				.screenshot("settings-17-night-bright-poles");
 		trail.visitNether(script, () -> checkLit("no pole is lit in the nether", 0));
 		script.waitFor("the overworld's tethers come back", () -> client.level.dimension() == Level.OVERWORLD

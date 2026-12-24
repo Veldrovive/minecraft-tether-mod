@@ -1,8 +1,10 @@
 package com.aidandevelops.tetherline.client;
 
-import java.util.HashSet;
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -10,12 +12,15 @@ import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.core.TetherSet;
 
 /**
- * Keeps the poles around the player lit: works out a few times a second which ones should be, and at once when tethers
- * or settings changed, and passes on only the differences. Does nothing without a mod that makes the light. Game thread
- * only.
+ * Keeps the poles around the player lit where their light can be seen: those that stand where the world is darker than
+ * they are bright. Each light that goes on or off has the world around it meshed again, by the game's own threads, and that
+ * is by far the most that this mod costs. So a few times a second one of them does and no more, those that matter most
+ * first. Does nothing without a mod that makes the light. Game thread only.
  */
 public final class PoleLighting {
-	private static final int TICKS_BETWEEN_CHECKS = 5;
+	private static final int TICKS_BETWEEN_UPDATES = 5;
+	/** A pole this near, in blocks, goes on before anything else happens. */
+	private static final double NEXT_TO_PLAYER = 16.0;
 
 	/** What makes the light. */
 	public interface LightEngine {
@@ -25,12 +30,31 @@ public final class PoleLighting {
 		void remove(PoleLight light);
 	}
 
-	private final Set<PoleLight> lit = new HashSet<>();
+	/** How bright the world is without any pole: the greater of the light of blocks and that of the sky at this hour. */
+	@FunctionalInterface
+	public interface WorldLight {
+		int at(BlockPos block);
+	}
+
+	private final List<PoleLight> lit = new ArrayList<>();
 	private @Nullable LightEngine engine;
-	private int ticksSinceCheck;
-	/** The set and its version at the last check. */
-	private @Nullable TetherSet checkedSet;
-	private long checkedVersion;
+	private int ticksSinceUpdate;
+	private boolean switchedLast;
+	private boolean lastWentOn;
+
+	/** The poles in range, nearest first, and the blocks their light comes from. */
+	private List<PoleLight> near = List.of();
+	private final List<BlockPos> heads = new ArrayList<>();
+	/** Which of them are to be lit, as of the last update. */
+	private final boolean[] wanted = new boolean[PoleLight.MAX_LIGHTS];
+
+	/** What {@link #near} was worked out from. */
+	private @Nullable TetherSet knownSet;
+	private long knownVersion;
+	private long knownBlock;
+	private boolean polesCastLight;
+	private int poleBrightness;
+	private int anchorBrightness;
 
 	/** May come before or after the mod's own start: which one the game does first is not known. */
 	public void connect(LightEngine lightEngine) {
@@ -41,47 +65,176 @@ public final class PoleLighting {
 		return lit.size();
 	}
 
-	/** At the next tick, because something else than the tethers changed. */
-	public void checkSoon() {
-		ticksSinceCheck = TICKS_BETWEEN_CHECKS;
-	}
-
 	/**
 	 * @param player where the player is, or null without one
 	 * @param tethers those around the player, or null outside a world, while they are being loaded and
 	 *                where the server does not allow light
+	 * @param polesNear whether any of them is within {@link PoleLight#RANGE}; may be true if not
 	 */
-	public void tick(@Nullable Vec3 player, @Nullable TetherSet tethers, TetherlineConfig config) {
+	public void tick(@Nullable Vec3 player, @Nullable TetherSet tethers, boolean polesNear, TetherlineConfig config,
+			WorldLight world) {
 		if (engine == null) {
 			return;
 		}
-		if (tethers != checkedSet) {
-			// Another dimension, where even the same place is a new light: the engine forgets all lights on the way.
-			change(Set.of());
-			checkedSet = tethers;
-			ticksSinceCheck = TICKS_BETWEEN_CHECKS;
+		if (!polesNear && lit.isEmpty()) {
+			knownSet = null;
+			return;
 		}
-		ticksSinceCheck++;
-		if (tethers != null && player != null
-				&& (tethers.version() != checkedVersion || ticksSinceCheck >= TICKS_BETWEEN_CHECKS)) {
-			checkedVersion = tethers.version();
-			ticksSinceCheck = 0;
-			change(PoleLight.around(tethers, player.x, player.y, player.z, config));
+		if (tethers != knownSet) {
+			// Another dimension, where even the same place is a new light: the engine forgets all lights on the way.
+			lit.forEach(engine::remove);
+			lit.clear();
+			knownSet = tethers;
+			knownVersion = -1;
+			takeIn(config);
+			ticksSinceUpdate = TICKS_BETWEEN_UPDATES;
+		}
+		if (tethers == null || player == null) {
+			return;
+		}
+		ticksSinceUpdate++;
+		boolean otherSettings = polesCastLight != config.polesCastLight || poleBrightness != config.poleBrightness
+				|| anchorBrightness != config.anchorBrightness;
+		if (ticksSinceUpdate >= TICKS_BETWEEN_UPDATES || otherSettings
+				|| !switchedLast && tethers.version() != knownVersion) {
+			update(player, tethers, otherSettings, config, world);
 		}
 	}
 
-	private void change(Set<PoleLight> wanted) {
-		lit.removeIf(light -> {
-			if (wanted.contains(light)) {
-				return false;
-			}
-			engine.remove(light);
-			return true;
-		});
-		for (PoleLight light : wanted) {
-			if (lit.add(light)) {
-				engine.add(light);
+	private void update(Vec3 player, TetherSet tethers, boolean otherSettings, TetherlineConfig config, WorldLight world) {
+		ticksSinceUpdate = 0;
+		long block = BlockPos.asLong(Mth.floor(player.x), Mth.floor(player.y), Mth.floor(player.z));
+		if (otherSettings || tethers.version() != knownVersion || block != knownBlock) {
+			knownVersion = tethers.version();
+			knownBlock = block;
+			takeIn(config);
+			near = PoleLight.around(tethers, player.x, player.y, player.z, config);
+			heads.clear();
+			near.forEach(light -> heads.add(light.head()));
+		}
+		for (int i = 0; i < near.size(); i++) {
+			wanted[i] = world.at(heads.get(i)) < near.get(i).brightness();
+		}
+		switchedLast = switchOne(player, tethers);
+		// Someone who changes these settings looks at what they do.
+		while (otherSettings && switchedLast) {
+			switchedLast = switchOne(player, tethers);
+		}
+	}
+
+	private void takeIn(TetherlineConfig config) {
+		polesCastLight = config.polesCastLight;
+		poleBrightness = config.poleBrightness;
+		anchorBrightness = config.anchorBrightness;
+	}
+
+	/** @return whether there was anything to switch */
+	private boolean switchOne(Vec3 player, TetherSet tethers) {
+		int on = nearestToGoOn();
+		int over = nearestOver(player, tethers);
+		int off = farthestToGoOff(player);
+		if (lit.size() >= PoleLight.MAX_LIGHTS && (over >= 0 || off >= 0)) {
+			return over >= 0 ? putOut(over) : putOut(off);
+		}
+		double onDistance = on < 0 ? Double.POSITIVE_INFINITY : distanceSquared(near.get(on), player);
+		double overDistance = over < 0 ? Double.POSITIVE_INFINITY : distanceSquared(lit.get(over), player);
+		if (on >= 0 && onDistance <= NEXT_TO_PLAYER * NEXT_TO_PLAYER && onDistance < overDistance) {
+			return light(on);
+		}
+		if (over >= 0) {
+			return putOut(over);
+		}
+		if (on >= 0 && (off < 0 || !lastWentOn)) {
+			return light(on);
+		}
+		return off >= 0 && putOut(off);
+	}
+
+	private static double distanceSquared(PoleLight light, Vec3 player) {
+		return light.distanceToSquared(player.x, player.y, player.z);
+	}
+
+	private boolean light(int index) {
+		PoleLight light = near.get(index);
+		lit.add(light);
+		engine.add(light);
+		lastWentOn = true;
+		return true;
+	}
+
+	/** Also lights the same pole as it is now, if it is to be: what is around it is meshed again only once for both. */
+	private boolean putOut(int index) {
+		PoleLight before = lit.remove(index);
+		engine.remove(before);
+		lastWentOn = false;
+		for (int i = 0; i < near.size(); i++) {
+			if (wanted[i] && near.get(i).id() == before.id() && !lit.contains(near.get(i))) {
+				lit.add(near.get(i));
+				engine.add(near.get(i));
 			}
 		}
+		return true;
+	}
+
+	/** The index in {@link #near}, or -1. */
+	private int nearestToGoOn() {
+		for (int i = 0; i < near.size(); i++) {
+			if (wanted[i] && indexOfLit(near.get(i).id()) < 0) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	/** Of the lights whose pole is gone, or is another than it was: the index in {@link #lit}, or -1. */
+	private int nearestOver(Vec3 player, TetherSet tethers) {
+		int nearest = -1;
+		double nearestDistance = Double.POSITIVE_INFINITY;
+		for (int i = 0; i < lit.size(); i++) {
+			PoleLight light = lit.get(i);
+			double distance = distanceSquared(light, player);
+			if (distance < nearestDistance && isOver(light, tethers)) {
+				nearest = i;
+				nearestDistance = distance;
+			}
+		}
+		return nearest;
+	}
+
+	private boolean isOver(PoleLight light, TetherSet tethers) {
+		return !tethers.contains(light.id())
+				|| light.brightness() != (tethers.isAnchor(light.id()) ? anchorBrightness : poleBrightness);
+	}
+
+	/** Of the lights that nobody would miss: the index in {@link #lit}, or -1. */
+	private int farthestToGoOff(Vec3 player) {
+		int farthest = -1;
+		double farthestDistance = -1;
+		for (int i = 0; i < lit.size(); i++) {
+			double distance = distanceSquared(lit.get(i), player);
+			if (distance > farthestDistance && !isWanted(lit.get(i).id())) {
+				farthest = i;
+				farthestDistance = distance;
+			}
+		}
+		return farthest;
+	}
+
+	private boolean isWanted(int id) {
+		for (int i = 0; i < near.size(); i++) {
+			if (near.get(i).id() == id) {
+				return wanted[i];
+			}
+		}
+		return false;
+	}
+
+	private int indexOfLit(int id) {
+		for (int i = 0; i < lit.size(); i++) {
+			if (lit.get(i).id() == id) {
+				return i;
+			}
+		}
+		return -1;
 	}
 }
