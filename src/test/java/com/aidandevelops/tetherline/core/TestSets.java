@@ -12,6 +12,7 @@ import it.unimi.dsi.fastutil.ints.IntList;
 public final class TestSets {
 	public static final SightTest CLEAR = (ax, ay, az, bx, by, bz) -> true;
 	public static final SightTest NO_SIGHT = (ax, ay, az, bx, by, bz) -> false;
+	static final SightTest ONLY_TO_HUB = (ax, ay, az, bx, by, bz) -> ay > 5 || by > 5;
 
 	public static final UUID ALEX = new UUID(0x1234_5678_9ABC_DEF0L, -2);
 	public static final UUID STEVE = new UUID(-1, 3);
@@ -36,6 +37,20 @@ public final class TestSets {
 
 	static int anchor(TetherSet set, int x, int z) {
 		return place(set, x, 0, z, true, TetherRules.DEFAULT).id();
+	}
+
+	/**
+	 * 225 poles, and one above that alone they can see, so nothing but the limit of the file format stands against a link of
+	 * each with it. It has as many as that allows.
+	 */
+	public static TetherSet hub() {
+		TetherSet set = new TetherSet();
+		for (int i = 0; i < 225; i++) {
+			set.place(PolePosition.onFloor(i % 15, 0, i / 15), false, TetherRules.DEFAULT, ONLY_TO_HUB);
+		}
+		set.place(PolePosition.onFloor(7, 5 * 16, 7), false, TetherRules.DEFAULT, ONLY_TO_HUB);
+		set.relink(7, 5, 7, 1, TetherRules.DEFAULT, ONLY_TO_HUB);
+		return set;
 	}
 
 	static IntList ids(TetherSet set) {

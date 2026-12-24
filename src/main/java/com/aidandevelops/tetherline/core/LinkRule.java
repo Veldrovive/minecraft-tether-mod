@@ -10,7 +10,7 @@ import it.unimi.dsi.fastutil.longs.LongArrays;
  * Which poles are linked: two that are within the link distance and in sight of each other, unless there is a witness, a
  * third pole in sight of both that is nearer to each of them than they are to each other. So the longest side of a
  * triangle is left out, and whatever could be connected stays connected the shortest way. Of sides equally long, where the
- * poles stand decides which counts as longer, see {@link #isBefore}.
+ * poles stand decides which counts as longer, see {@link #isBetween}.
  *
  * <p>Whether two poles are linked depends on nothing but where the poles near them stand, never on other links or on ids.
  * So a pole that comes or goes changes only links around it, and the order of changes does not matter. The exception is a
@@ -22,7 +22,7 @@ import it.unimi.dsi.fastutil.longs.LongArrays;
  */
 final class LinkRule {
 	/** So many of the nearest poles are looked at for links when one comes or goes. It only bounds the work. */
-	private static final int MAX_POLES = 48;
+	static final int MAX_POLES = 48;
 	/** How often a pole that comes or goes can ask for sight. Pairs that are not decided by then stay as they are. */
 	static final int MAX_RAYS = 256;
 
@@ -242,19 +242,14 @@ final class LinkRule {
 		return ask ? isSeenByBoth(pole, a, b) : known(pole, a) == CLEAR && known(pole, b) == CLEAR;
 	}
 
-	/** Whether a pole is nearer to each of two others than they are to each other. */
-	private boolean isBetween(int pole, int a, int b, double length) {
-		return isBefore(pole, b, a, length) && isBefore(pole, a, b, length);
-	}
-
 	/**
-	 * Whether a pole is nearer to an end than another pole is, whose squared distance from it is given. Of two equally far
-	 * away the nearer is the one whose position comes first. For all pairs of poles this is one order, by length and then by
-	 * the positions of the ends, first the one that comes first: as the pairs have an end in common, the other ends decide.
+	 * Whether a pole is nearer to each of two others than they are to each other. Of two equally far away the nearer is the
+	 * one whose position comes first. For all pairs of poles this is one order, by length and then by the positions of the
+	 * ends, first the one that comes first: as the pairs have an end in common, the other ends decide.
 	 */
-	private boolean isBefore(int pole, int other, int end, double length) {
-		double distance = set.squaredLength(pole, end);
-		return distance < length || distance == length && set.comparePositions(pole, other) < 0;
+	private boolean isBetween(int pole, int a, int b, double length) {
+		return set.isBefore(set.squaredLength(pole, a), pole, length, b)
+				&& set.isBefore(set.squaredLength(pole, b), pole, length, a);
 	}
 
 	private boolean isSeenByBoth(int pole, int a, int b) {

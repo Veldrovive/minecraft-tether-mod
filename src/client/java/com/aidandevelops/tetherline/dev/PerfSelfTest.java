@@ -8,9 +8,7 @@ import java.util.Locale;
 import java.util.Random;
 
 import com.sun.management.ThreadMXBean;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
@@ -21,7 +19,6 @@ import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.client.LookedAtPole;
 import com.aidandevelops.tetherline.client.PlayerConnection;
 import com.aidandevelops.tetherline.client.PoleHint;
-import com.aidandevelops.tetherline.client.TetherActions;
 import com.aidandevelops.tetherline.client.TetherWorld;
 import com.aidandevelops.tetherline.core.Marks;
 import com.aidandevelops.tetherline.core.Mount;
@@ -35,13 +32,14 @@ import com.aidandevelops.tetherline.render.TetherRenderer;
 import com.aidandevelops.tetherline.render.TetherStyle;
 import com.aidandevelops.tetherline.server.TetherData;
 import com.aidandevelops.tetherline.server.TetherServer;
+import com.aidandevelops.tetherline.world.BlockSight;
 
 /**
  * Finds out what the mod costs, in stages named by {@code -Dtetherline.perf=<stage>,...}, all of them without it. Unlike
  * {@link BenchmarkSelfTest} it looks at the mod's own code only, by the Java Flight Recorder, so that whatever else the
  * machine does matters little. Recordings go to {@code perf/} in the game folder, counts to the log. Then it quits.
  */
-final class PerfSelfTest implements ClientTickEvents.EndTick {
+final class PerfSelfTest extends ScriptedSelfTest {
 	private static final String ALL = "unused,ordinary,styles,heavy,server,keys,churn";
 	private static final int TICKS_FOR_CHUNKS = 900;
 	private static final int SETTLE_TICKS = 100;
@@ -59,9 +57,6 @@ final class PerfSelfTest implements ClientTickEvents.EndTick {
 	/** Blocks a tick. */
 	private static final double WALK = 0.216;
 	private static final double FLY = 1.5;
-	/** In the same direction again and again a link can get a length that the meshes cannot take, see the report. */
-	private static final double LENGTH_TOLERANCE = 1.0e-6;
-	private static final double SEGMENT = 1.5;
 
 	private static final int SHUTTLE = 60;
 	private static final int SHUTTLE_TICKS = 560;
@@ -71,30 +66,26 @@ final class PerfSelfTest implements ClientTickEvents.EndTick {
 	private static final int CHURN_POLES = 1_500;
 	private static final int CHANGES_PER_TICK = 40;
 
-	private final Minecraft client = Minecraft.getInstance();
 	private final TetherlineConfig config = TetherlineConfig.get();
 	private final TetherRenderer renderer;
 	private final TetherWorld world;
-	private final TetherActions actions;
 	private final PlayerConnection connection;
 	private final LookedAtPole lookedAt;
 	private final PoleHint hint;
 	private final PerfProbe probe;
 	private final PerfRecording recording = new PerfRecording();
-	private final Script script = new Script();
 	private final Random random = new Random(42);
 	private Runnable everyTick = () -> { };
 	private long tick;
 	private Vec3 home;
 	private TetherSet churned;
 	private int changes;
-	private int avoided;
 
-	PerfSelfTest(TetherRenderer renderer, TetherWorld world, TetherActions actions, PlayerConnection connection,
+	PerfSelfTest(TetherRenderer renderer, TetherWorld world, PlayerConnection connection,
 			LookedAtPole lookedAt, PoleHint hint) {
+		super(true);
 		this.renderer = renderer;
 		this.world = world;
-		this.actions = actions;
 		this.connection = connection;
 		this.lookedAt = lookedAt;
 		this.hint = hint;
@@ -133,12 +124,10 @@ final class PerfSelfTest implements ClientTickEvents.EndTick {
 	}
 
 	@Override
-	public void onEndTick(Minecraft client) {
-		if (TestWorld.isReady(client)) {
-			tick++;
-			everyTick.run();
-			script.tick();
-		}
+	void tick() {
+		tick++;
+		everyTick.run();
+		super.tick();
 	}
 
 	// Stages
@@ -260,7 +249,6 @@ final class PerfSelfTest implements ClientTickEvents.EndTick {
 		stand();
 		script.run(() -> {
 			churned = new TetherSet();
-			avoided = 0;
 			for (int i = 0; i < CHURN_POLES; i++) {
 				placeAnywhere();
 			}
@@ -287,7 +275,7 @@ final class PerfSelfTest implements ClientTickEvents.EndTick {
 				if (sampled || traced) {
 					recording.stop(file(name + (traced ? "-trace" : "-sample")));
 				}
-				log(name, changes + " changes, " + avoided + " poles avoided for a link's length, meshes so far "
+				log(name, changes + " changes, meshes so far "
 						+ probe.meshes() + "; " + probe.counted());
 			});
 		}
@@ -339,7 +327,7 @@ final class PerfSelfTest implements ClientTickEvents.EndTick {
 		return new long[] {builders, threads.getCurrentThreadCpuTime()};
 	}
 
-	/** A link straight up whose counted and written number of segments differ. Expected to end the game. */
+	/** A link straight up whose length is another one relative to its cell, by the last bit. It once ended the game. */
 	private void shaft() {
 		giveServer(() -> new TetherSet());
 		stand();
@@ -353,7 +341,14 @@ final class PerfSelfTest implements ClientTickEvents.EndTick {
 			log("shaft", "shows " + set.poleCount() + " poles, " + set.linkCount() + " link, length " + set.length(0, 1));
 			renderer.show(set);
 			teleport(home.x, 114, home.z, -90, 0);
-		}).waitTicks(100).run(() -> log("shaft", "still running"));
+		}).waitTicks(SETTLE_TICKS);
+		for (TetherStyle style : TetherStyle.values()) {
+			script.run(() -> use(style)).waitTicks(SETTLE_TICKS).run(() -> {
+				TetherRenderer.Stats stats = renderer.stats();
+				Script.check("the shaft's link has a mesh in " + style + ": " + stats,
+						stats.cells() > 0 && stats.meshedCells() == stats.cells());
+			}).screenshot("shaft-" + style.name().toLowerCase(Locale.ROOT));
+		}
 	}
 
 	// Measuring
@@ -584,7 +579,10 @@ final class PerfSelfTest implements ClientTickEvents.EndTick {
 		if (step == 0) {
 			client.player.setYRot(-90 + random.nextInt(-55, 55));
 			client.player.setXRot(random.nextInt(-70, 70));
-			actions.placeOnSurface(client.player, random.nextInt(4) == 0);
+			PolePosition position = new BlockSight(client.level).lookedAt(client.player);
+			if (position != null) {
+				ClientPlayNetworking.send(new TetherPayloads.PlaceAt(position, random.nextInt(4) == 0));
+			}
 			return;
 		}
 		int newest = newestPole();
@@ -643,17 +641,6 @@ final class PerfSelfTest implements ClientTickEvents.EndTick {
 		PolePosition position = new PolePosition((int) home.x + random.nextInt(-90, 90),
 				(int) home.y * 16 + random.nextInt(0, 30) * 16 + 8, (int) home.z + random.nextInt(-90, 90), mount,
 				mount.isWall() ? random.nextInt(3) : 0);
-		if (churned.place(position, random.nextInt(8) == 0, TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> true)
-				instanceof Placement.Placed placed) {
-			boolean[] awkward = {false};
-			churned.forEachNeighbour(placed.id(), other -> {
-				double segments = churned.length(placed.id(), other) / SEGMENT;
-				awkward[0] |= Math.abs(segments - Math.rint(segments)) < LENGTH_TOLERANCE;
-			});
-			if (awkward[0]) {
-				avoided++;
-				churned.remove(placed.id());
-			}
-		}
+		churned.place(position, random.nextInt(8) == 0, TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> true);
 	}
 }

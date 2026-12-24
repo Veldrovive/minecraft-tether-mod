@@ -108,6 +108,14 @@ public final class TetherSet {
 		distancesStale = poleCount > 0;
 	}
 
+	/**
+	 * A new set without poles, to take the place of this one. It goes on with the ids of this one, so that whoever still
+	 * holds the id of a pole that is gone never means another with it.
+	 */
+	public TetherSet emptied() {
+		return new TetherSet(TetherSnapshot.empty(nextId));
+	}
+
 	/** Fills the slots from a snapshot, all but the distances. */
 	private void load(TetherSnapshot snapshot) {
 		poleCount = snapshot.poleCount();
@@ -216,7 +224,7 @@ public final class TetherSet {
 	}
 
 	/** Whether of two poles, whose squared distances from a third are given, the first is nearer or its position comes first. */
-	private boolean isBefore(double length, int slot, double otherLength, int other) {
+	boolean isBefore(double length, int slot, double otherLength, int other) {
 		return length < otherLength || length == otherLength && comparePositions(slot, other) < 0;
 	}
 
@@ -232,11 +240,19 @@ public final class TetherSet {
 		return squaredLength(slot, other) <= linkDistance * linkDistance;
 	}
 
-	/** Asks in the same direction whichever comes first here: along the edges of blocks the answers can differ. */
 	boolean isInSight(int slot, int other, SightTest sight) {
-		int from = comparePositions(slot, other) < 0 ? slot : other;
-		int to = from == slot ? other : slot;
-		return sight.clear(headX(from), headY(from), headZ(from), headX(to), headY(to), headZ(to));
+		return isInSight(comparePositions(slot, other), headX(slot), headY(slot), headZ(slot), headX(other), headY(other),
+				headZ(other), sight);
+	}
+
+	/**
+	 * Asks in the same direction whichever comes first here: along the edges of blocks the answers can differ.
+	 *
+	 * @param order how the positions of the two compare
+	 */
+	private static boolean isInSight(int order, double ax, double ay, double az, double bx, double by, double bz,
+			SightTest sight) {
+		return order < 0 ? sight.clear(ax, ay, az, bx, by, bz) : sight.clear(bx, by, bz, ax, ay, az);
 	}
 
 	private double headX(int slot) {
@@ -471,18 +487,41 @@ public final class TetherSet {
 	 * rules. Those of poles where nothing is known about the blocks stay as they are.
 	 */
 	public LinkChanges relink(double px, double py, double pz, double radius, TetherRules rules, SightTest sight) {
-		findNear(px, py, pz, radius);
-		IntArrayList poles = new IntArrayList();
-		while (!near.isEmpty()) {
-			int slot = SlotQueue.slot(near.pop());
-			if (isKnown(slot, sight)) {
-				poles.add(slot);
-			}
-		}
+		IntArrayList poles = slotsNear(px, py, pz, radius);
+		poles.removeIf((int slot) -> !isKnown(slot, sight));
 		// Lists of its own, because they can become large and this is rare.
 		LinkRule rule = new LinkRule(this, links, rules.linkDistance(), sight, new LinkRule.Scratch());
 		rule.relink(poles);
 		return carryOut(rule);
+	}
+
+	/**
+	 * Removes all poles whose base is within a radius of a point, and then decides anew about the links around them, as
+	 * {@link #relink} does within the link distance of that radius: what is left is linked as if the others had never stood.
+	 *
+	 * @return how many poles were removed
+	 */
+	public int clear(double px, double py, double pz, double radius, TetherRules rules, SightTest sight) {
+		IntArrayList poles = slotsNear(px, py, pz, radius);
+		if (poles.isEmpty()) {
+			return 0;
+		}
+		// Links go by the heads, and the bases of poles that are not on a floor can be farther apart than those.
+		double around = radius + rules.linkDistance() + (turnedPoles == 0 ? 0.0 : PolePoints.HEADS.reach);
+		poles.forEach((int slot) -> takeAway(slot));
+		relink(px, py, pz, around, rules, sight);
+		compactIfEmpty();
+		return poles.size();
+	}
+
+	/** The poles whose base is within a radius of a point, nearest first. */
+	private IntArrayList slotsNear(double px, double py, double pz, double radius) {
+		findNear(px, py, pz, radius);
+		IntArrayList slots = new IntArrayList();
+		while (!near.isEmpty()) {
+			slots.add(SlotQueue.slot(near.pop()));
+		}
+		return slots;
 	}
 
 	/** Leaves an empty slot, where the position can still be read. */
@@ -656,7 +695,7 @@ public final class TetherSet {
 				continue;
 			}
 			tests++;
-			if (inSight(position, candidate, sight)) {
+			if (isInSight(position, candidate, sight)) {
 				seen = candidate;
 				seenLength = length;
 			} else if (nearest == NO_POLE) {
@@ -756,13 +795,11 @@ public final class TetherSet {
 		return dx * dx + dy * dy + dz * dz;
 	}
 
-	/** In the same direction as {@link #isInSight}. */
-	private boolean inSight(PolePosition position, int slot, SightTest sight) {
-		if (PolePosition.compare(position.blockX(), position.ySixteenths(), position.blockZ(), position.packedMount(),
-				x[slot], y[slot], z[slot], mount[slot]) < 0) {
-			return sight.clear(position.headX(), position.headY(), position.headZ(), headX(slot), headY(slot), headZ(slot));
-		}
-		return sight.clear(headX(slot), headY(slot), headZ(slot), position.headX(), position.headY(), position.headZ());
+	private boolean isInSight(PolePosition position, int slot, SightTest sight) {
+		int order = PolePosition.compare(position.blockX(), position.ySixteenths(), position.blockZ(), position.packedMount(),
+				x[slot], y[slot], z[slot], mount[slot]);
+		return isInSight(order, position.headX(), position.headY(), position.headZ(), headX(slot), headY(slot), headZ(slot),
+				sight);
 	}
 
 	private double lengthOfSlots(int a, int b) {

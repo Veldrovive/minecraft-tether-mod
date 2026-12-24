@@ -4,8 +4,6 @@ import static com.aidandevelops.tetherline.dev.TestTrail.LAST;
 import static com.aidandevelops.tetherline.dev.TestTrail.POLE_COUNT;
 import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_FOR_CHUNKS;
 
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
 
 import com.aidandevelops.tetherline.client.TetherActions;
@@ -15,14 +13,9 @@ import com.aidandevelops.tetherline.client.TetherWorld;
  * Plays the mod on a dedicated test server that does not have it, as an operator, and quits: everything must happen at
  * once and be kept in this client's own files, a trail of which it leaves behind for {@link ServerSelfTest}.
  */
-final class ServerWithoutModSelfTest implements ClientTickEvents.EndTick {
-	private final Minecraft client = Minecraft.getInstance();
-	private final TetherWorld world;
-	private final Script script = new Script();
-
+final class ServerWithoutModSelfTest extends TrailSelfTest {
 	ServerWithoutModSelfTest(TetherWorld world, TetherActions actions) {
-		this.world = world;
-		TestTrail trail = new TestTrail(world, actions);
+		super(world, actions, false);
 		TestServer server = new TestServer(world);
 
 		server.join(script, false);
@@ -48,10 +41,5 @@ final class ServerWithoutModSelfTest implements ClientTickEvents.EndTick {
 				&& world.tethers() != null && world.tethers().poleCount() == POLE_COUNT).waitTicks(TICKS_FOR_CHUNKS);
 		server.leaveAndRejoin(script);
 		script.run(client::stop);
-	}
-
-	@Override
-	public void onEndTick(Minecraft client) {
-		script.tick();
 	}
 }

@@ -4,21 +4,14 @@ import static com.aidandevelops.tetherline.dev.TestTrail.LAST;
 import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_ARRIVE;
 import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_SHOW;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 import com.aidandevelops.tetherline.Tetherline;
-import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.client.LookedAtPole;
 import com.aidandevelops.tetherline.client.PlayerConnection;
 import com.aidandevelops.tetherline.client.TetherActions;
@@ -36,29 +29,22 @@ import com.aidandevelops.tetherline.render.TetherStyle;
  * window hands them over, so also through what other mods do with them. Takes screenshots of each mount in every style,
  * writes down what it left behind for {@link PlayVerifySelfTest} and quits.
  */
-final class MountsSelfTest implements ClientTickEvents.EndTick {
+final class MountsSelfTest extends TrailSelfTest {
 	/** All places are relative to the field's origin; the last pole of the trail is at 45, 0, 5. */
 	private static final int WALL_X = 60;
 	private static final int ROOF_Y = 5;
 	private static final int PILLAR_X = 50;
 	private static final int PILLAR_Z = 12;
 
-	private final Minecraft client = Minecraft.getInstance();
-	private final TetherlineConfig config = TetherlineConfig.get();
-	private final TetherWorld world;
 	private final PlayerConnection connection;
 	private final LookedAtPole lookedAt;
-	private final TestTrail trail;
-	private final Script script = new Script();
-	private final TestKeyboard keyboard = new TestKeyboard(script);
 	private final Map<String, Integer> poles = new HashMap<>();
 	private int polesBefore;
 
 	MountsSelfTest(TetherWorld world, TetherActions actions, PlayerConnection connection, LookedAtPole lookedAt) {
-		this.world = world;
+		super(world, actions);
 		this.connection = connection;
 		this.lookedAt = lookedAt;
-		trail = new TestTrail(world, actions);
 
 		trail.lay(script);
 		// With the setting on, Shift would have to be pressed again to stand up, and a spectator would sink.
@@ -68,14 +54,7 @@ final class MountsSelfTest implements ClientTickEvents.EndTick {
 		beRefused();
 		removeFromWall();
 		viewEachMount();
-		leave();
-	}
-
-	@Override
-	public void onEndTick(Minecraft client) {
-		if (TestWorld.isReady(client)) {
-			script.tick();
-		}
+		script.run(this::writeDownAndQuit);
 	}
 
 	/** A wall with a roof before it, a slab under the roof, a glass pane between them and the trail, and a pillar. */
@@ -108,8 +87,8 @@ final class MountsSelfTest implements ClientTickEvents.EndTick {
 		look(fromX, fromZ, x, y, z);
 		press(anchor);
 		script.run(() -> {
-			PolePosition expected = new PolePosition((int) (originX() + blockX), (int) trail.y() * 16 + sixteenths,
-					(int) (originZ() + blockZ), mount, inset);
+			PolePosition expected = new PolePosition(trail.originX() + blockX, (int) trail.y() * 16 + sixteenths,
+					trail.originZ() + blockZ, mount, inset);
 			int id = set().nextId() - 1;
 			boolean placed = set().poleCount() == polesBefore + 1 && set().contains(id);
 			Tetherline.LOGGER.info("Self-test: expected {}, placed {}, message \"{}\"", expected,
@@ -141,10 +120,8 @@ final class MountsSelfTest implements ClientTickEvents.EndTick {
 	}
 
 	private void checkLinked(String one, String other, boolean expected) {
-		boolean[] linked = {false};
-		int otherId = poles.get(other);
-		set().forEachNeighbour(poles.get(one), id -> linked[0] |= id == otherId);
-		Script.check(one + " and " + other + (expected ? " are linked" : " are not linked"), linked[0] == expected);
+		Script.check(one + " and " + other + (expected ? " are linked" : " are not linked"),
+				areLinked(poles.get(one), poles.get(other)) == expected);
 	}
 
 	private void beRefused() {
@@ -180,8 +157,8 @@ final class MountsSelfTest implements ClientTickEvents.EndTick {
 	private void request(String where, PolePosition place, int x, Refusal expected) {
 		script.run(() -> {
 			polesBefore = set().poleCount();
-			PolePosition position = new PolePosition((int) originX() + x, (int) trail.y() * 16 + place.ySixteenths(),
-					(int) originZ() + place.blockZ(), place.mount(), place.inset());
+			PolePosition position = new PolePosition(trail.originX() + x, (int) trail.y() * 16 + place.ySixteenths(),
+					trail.originZ() + place.blockZ(), place.mount(), place.inset());
 			ClientPlayNetworking.send(new TetherPayloads.PlaceAt(position, false));
 		}).waitTicks(TICKS_TO_SHOW);
 		checkRefused("where the server is asked for one " + where, expected.message());
@@ -203,10 +180,7 @@ final class MountsSelfTest implements ClientTickEvents.EndTick {
 	}
 
 	private void viewEachMount() {
-		script.run(() -> {
-			TestWorld.command(client, "gamemode spectator @s");
-			client.gui.hud.toggle();
-		});
+		startViewing();
 		view("all", 49.0, 3.2, -2.0, 57.0, 1.8, 6.0);
 		view("floor", 56.3, 1.3, 0.9, 57.5, 0.5, 2.5);
 		view("wall", 58.2, 2.9, 2.7, 59.5, 2.25, 4.5);
@@ -215,61 +189,18 @@ final class MountsSelfTest implements ClientTickEvents.EndTick {
 		view("pane", 51.8, 2.1, 3.9, 53.1, 1.5, 5.5);
 		view("pillar-north-west", 48.2, 2.9, 10.0, 50.3, 2.0, 12.3);
 		view("pillar-south-east", 53.2, 2.9, 15.2, 50.8, 2.0, 12.7);
-		script.run(() -> {
-			use(TetherStyle.GLOW);
-			client.gui.hud.toggle();
-			TestWorld.command(client, "gamemode creative @s");
-		}).waitTicks(TICKS_TO_ARRIVE);
+		use(TetherStyle.GLOW);
+		stopViewing();
 	}
 
-	/** @param y of the camera, which is at the eyes of a player who is moved by the feet */
-	private void view(String name, double x, double y, double z, double targetX, double targetY, double targetZ) {
-		script.run(() -> TestWorld.lookFrom(client, originX() + x,
-				trail.y() + y - client.player.getEyeHeight(), originZ() + z, originX() + targetX,
-				trail.y() + targetY, originZ() + targetZ)).waitTicks(TICKS_TO_ARRIVE);
-		for (TetherStyle style : TetherStyle.values()) {
-			script.run(() -> use(style)).waitTicks(TICKS_TO_SHOW)
-					.screenshot("mounts-" + name + "-" + style.name().toLowerCase(Locale.ROOT));
-		}
-	}
-
-	private void use(TetherStyle style) {
-		config.style = style;
-		config.save();
-	}
-
-	private void leave() {
-		script.run(() -> {
-			try {
-				Files.writeString(client.gameDirectory.toPath().resolve(TetherDump.FILE), TetherDump.of(set()));
-			} catch (IOException e) {
-				throw new UncheckedIOException(e);
-			}
-			client.stop();
-		});
-	}
-
-	/** Stands on the field and looks at a point. */
-	private void look(double fromX, double fromZ, double x, double y, double z) {
-		script.run(() -> TestWorld.lookFrom(client, originX() + fromX, trail.y(), originZ() + fromZ, originX() + x,
-				trail.y() + y, originZ() + z)).waitTicks(TICKS_TO_ARRIVE);
+	private void view(String name, double fromX, double fromY, double fromZ, double x, double y, double z) {
+		view(fromX, fromY, fromZ, x, y, z);
+		inEveryStyle("mounts-" + name);
 	}
 
 	/** J, or K for an anchor. */
 	private void press(boolean anchor) {
 		script.run(() -> polesBefore = set().poleCount());
 		keyboard.press(anchor ? InputConstants.KEY_K : InputConstants.KEY_J, anchor ? 'k' : 'j');
-	}
-
-	private double originX() {
-		return trail.x(0) - 0.5;
-	}
-
-	private double originZ() {
-		return trail.z(0) - 0.5;
-	}
-
-	private TetherSet set() {
-		return world.tethers();
 	}
 }

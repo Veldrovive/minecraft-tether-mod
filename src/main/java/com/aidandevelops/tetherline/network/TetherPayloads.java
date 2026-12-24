@@ -42,9 +42,9 @@ public final class TetherPayloads {
 	private static final int MAX_SET_BYTES = 64 << 20;
 	/** How many poles a player may add at once from their own file. */
 	public static final int MAX_UPLOADED_POLES = 5000;
-	/** Enough for that many poles, even with eight links each. */
+	/** Enough for that many poles, even with several times the links that the rule gives them. */
 	static final int MAX_UPLOAD_BYTES = 512 << 10;
-	/** No rules let a pole have more links than a byte can count. */
+	/** For a new pole. Several times what the rule gives one, and little enough to make room for. */
 	private static final int MAX_LINKS = 255;
 	/** Two for each link: far more than change with one pole anywhere but among thousands within reach of each other. */
 	private static final int MAX_CHANGED_IDS = 4096;
@@ -105,7 +105,7 @@ public final class TetherPayloads {
 			out.writeVarInt(rules.linkDistance());
 			out.writeBoolean(rules.polesCastLight());
 			out.writeVarInt(rules.tethersPerPlayer());
-			out.writeEnum(rules.whoMayRemove());
+			writeEnum(out, rules.whoMayRemove());
 		}
 
 		static Hello read(FriendlyByteBuf in) {
@@ -114,8 +114,8 @@ public final class TetherPayloads {
 				in.skipBytes(in.readableBytes());
 				return new Hello(version, null);
 			}
-			return new Hello(version, new ServerRules(in.readVarInt(), in.readBoolean(), in.readVarInt(),
-					in.readEnum(ServerRules.RemovePermission.class)));
+			return new Hello(version, ServerRules.told(in.readVarInt(), in.readBoolean(), in.readVarInt(),
+					readEnum(in, ServerRules.RemovePermission.values())));
 		}
 
 		@Override
@@ -239,11 +239,11 @@ public final class TetherPayloads {
 		public static final Type<Refused> TYPE = versioned("refused");
 
 		void write(FriendlyByteBuf out) {
-			out.writeEnum(reason);
+			writeEnum(out, reason);
 		}
 
 		static Refused read(FriendlyByteBuf in) {
-			return new Refused(in.readEnum(Refusal.class));
+			return new Refused(readEnum(in, Refusal.values()));
 		}
 
 		@Override
@@ -410,6 +410,18 @@ public final class TetherPayloads {
 		} catch (IllegalArgumentException e) {
 			throw new DecoderException(e);
 		}
+	}
+
+	private static void writeEnum(FriendlyByteBuf out, Enum<?> value) {
+		out.writeVarInt(value.ordinal());
+	}
+
+	private static <E extends Enum<E>> E readEnum(FriendlyByteBuf in, E[] values) {
+		int ordinal = in.readVarInt();
+		if (ordinal < 0 || ordinal >= values.length) {
+			throw new DecoderException("Not one of " + values.length + " values: " + ordinal);
+		}
+		return values[ordinal];
 	}
 
 	private static int readMark(FriendlyByteBuf in) {

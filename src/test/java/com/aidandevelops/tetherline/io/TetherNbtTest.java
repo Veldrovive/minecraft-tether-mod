@@ -20,7 +20,6 @@ import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tetherline.core.Marks;
 import com.aidandevelops.tetherline.core.PolePosition;
-import com.aidandevelops.tetherline.core.SightTest;
 import com.aidandevelops.tetherline.core.TestSets;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
@@ -66,6 +65,16 @@ public class TetherNbtTest {
 			// Decoding must leave the tag as it was.
 			assertSame(snapshot, TetherNbt.decode(tag));
 		}
+	}
+
+	/** After all poles were cleared. */
+	@Test
+	void theNextIdSurvivesWithoutPoles() throws IOException {
+		CompoundTag tag = TetherNbt.encode(new TetherSet(sample(50)).emptied().snapshot());
+		assertEquals(0, TetherNbt.decode(tag).poleCount());
+		assertEquals(50, TetherNbt.decode(tag).nextId());
+		tag.remove("nextId");
+		assertEquals(0, TetherNbt.decode(tag).nextId());
 	}
 
 	@Test
@@ -219,13 +228,7 @@ public class TetherNbtTest {
 	/** One more would be written as a negative number. */
 	@Test
 	void theMostLinksThatAPoleGetsSurvive() throws IOException {
-		SightTest onlyToHub = (ax, ay, az, bx, by, bz) -> ay > 5 || by > 5;
-		TetherSet set = new TetherSet();
-		for (int i = 0; i < 225; i++) {
-			set.place(PolePosition.onFloor(i % 15, 0, i / 15), false, TetherRules.DEFAULT, onlyToHub);
-		}
-		set.place(PolePosition.onFloor(7, 5 * 16, 7), false, TetherRules.DEFAULT, onlyToHub);
-		set.relink(7, 5, 7, 1, TetherRules.DEFAULT, onlyToHub);
+		TetherSet set = TestSets.hub();
 		assertEquals(TetherSet.MAX_LINKS_TO_LOWER, set.linkCount());
 		assertSame(set.snapshot(), TetherNbt.decode(TetherNbt.encode(set.snapshot())));
 	}

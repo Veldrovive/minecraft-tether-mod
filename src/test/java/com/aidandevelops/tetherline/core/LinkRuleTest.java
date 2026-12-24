@@ -2,6 +2,7 @@ package com.aidandevelops.tetherline.core;
 
 import static com.aidandevelops.tetherline.core.TestSets.CLEAR;
 import static com.aidandevelops.tetherline.core.TestSets.NO_SIGHT;
+import static com.aidandevelops.tetherline.core.TestSets.ONLY_TO_HUB;
 import static com.aidandevelops.tetherline.core.TestSets.anyPosition;
 import static com.aidandevelops.tetherline.core.TestSets.place;
 import static com.aidandevelops.tetherline.core.TestSets.pole;
@@ -298,6 +299,122 @@ class LinkRuleTest {
 		return linked;
 	}
 
+	// Clearing
+
+	@Test
+	void clearingAPoleBetweenTwoLinksThem() {
+		pole(set, 0, 0);
+		pole(set, 7, 0);
+		pole(set, 14, 0);
+		assertEquals(0, set.clear(7.5, 50, 0.5, 3, TetherRules.DEFAULT, CLEAR));
+		assertLinks(0, 1, 1, 2);
+		assertEquals(1, set.clear(7.5, 0, 0.5, 3, TetherRules.DEFAULT, CLEAR));
+		assertLinks(0, 2);
+	}
+
+	/** One with a side branch that comes near it again, so that there are other ways round the gap. */
+	@Test
+	void aTrailCutInTheMiddleIsLinkedAsIfTheOthersHadNeverStood() {
+		SightTest wall = wallAt(95);
+		for (int i = 0; i < 30; i++) {
+			set.place(PolePosition.onFloor(i * 6, 0, i % 3), false, TetherRules.DEFAULT, wall);
+		}
+		for (int i = 0; i < 12; i++) {
+			set.place(PolePosition.onFloor(60 + i * 5, 0, 8 + i % 2), false, TetherRules.DEFAULT, wall);
+		}
+		int before = set.poleCount();
+		int cleared = set.clear(90, 0, 0, 5, TetherRules.DEFAULT, wall);
+		assertTrue(cleared > 0);
+		assertEquals(before - cleared, set.poleCount());
+		assertEquals(PlainRule.links(set, TetherRules.DEFAULT, wall), PlainRule.linksOf(set));
+	}
+
+	/** On all mounts and among walls; and it asks for sight no more often than relinking the same region does. */
+	@Test
+	void clearingLeavesTheLinksOfTheRule() {
+		Random random = new Random(14);
+		int cleared = 0;
+		int linked = 0;
+		for (int world = 0; world < 60; world++) {
+			SightTest walls = world % 5 == 0 ? CLEAR : walls(random, 60);
+			boolean grid = world % 2 == 0;
+			TetherSet field = new TetherSet();
+			// Made the same way, because the order in which links came decides which ray is asked for first.
+			TetherSet other = new TetherSet();
+			for (int i = 0; i < 130; i++) {
+				PolePosition position = anyPlace(random, 60, grid);
+				field.place(position, false, TetherRules.DEFAULT, walls);
+				other.place(position, false, TetherRules.DEFAULT, walls);
+			}
+			double radius = 2 + random.nextInt(14);
+			IntList inside = other.nearestPoles(0, 0, 0, radius, Integer.MAX_VALUE);
+			inside.forEach((int id) -> other.remove(id));
+			int[] rays = {0};
+			SightTest counting = (ax, ay, az, bx, by, bz) -> {
+				rays[0]++;
+				return walls.clear(ax, ay, az, bx, by, bz);
+			};
+			// Farther by twice the height of a head, for poles on walls and ceilings.
+			linked += other.relink(0, 0, 0, radius + 16 + 2 * PolePosition.HEAD_HEIGHT, TetherRules.DEFAULT, counting).addedCount();
+			int allowed = rays[0];
+			rays[0] = 0;
+			assertEquals(inside.size(), field.clear(0, 0, 0, radius, TetherRules.DEFAULT, counting));
+			assertTrue(rays[0] <= allowed, rays[0] + " rays instead of " + allowed);
+			assertEquals(PlainRule.links(field, TetherRules.DEFAULT, walls), PlainRule.linksOf(field));
+			cleared += inside.size();
+		}
+		assertTrue(cleared > 100 && linked > 100, cleared + " cleared, " + linked + " linked");
+	}
+
+	/** Links of the first rule show where a decision was made and where not. */
+	@Test
+	void clearingRelinksOnlyWithinTheLinkDistanceAround() {
+		Random random = new Random(6);
+		TetherSet field = new TetherSet();
+		for (int i = 0; i < 300; i++) {
+			field.place(anyPlace(random, 90, true), false, TetherRules.DEFAULT, CLEAR);
+		}
+		TetherSet old = PlainRule.linkedToFourNearest(field, TetherRules.DEFAULT, CLEAR);
+		Set<Link> before = PlainRule.linksOf(old);
+		IntList gone = old.nearestPoles(0, 0, 0, 8, 1000);
+		IntList around = old.nearestPoles(0, 0, 0, 8 + 16, 1000);
+		old.clear(0, 0, 0, 8, TetherRules.DEFAULT, CLEAR);
+		Set<Link> after = PlainRule.linksOf(old);
+		Set<Link> rule = PlainRule.links(old, TetherRules.DEFAULT, CLEAR);
+		int outside = 0;
+		for (Link link : PlainRule.possible(field, TetherRules.DEFAULT, CLEAR)) {
+			if (gone.contains(link.lower()) || gone.contains(link.higher())) {
+				assertFalse(after.contains(link));
+				continue;
+			}
+			boolean touched = around.contains(link.lower()) || around.contains(link.higher());
+			assertEquals((touched ? rule : before).contains(link), after.contains(link));
+			outside += !touched && before.contains(link) != rule.contains(link) ? 1 : 0;
+		}
+		assertTrue(outside > 0);
+	}
+
+	@Test
+	void clearingLeavesLinksWhereNothingIsKnown() {
+		SightTest nothingKnown = new SightTest() {
+			@Override
+			public boolean clear(double ax, double ay, double az, double bx, double by, double bz) {
+				throw new AssertionError();
+			}
+
+			@Override
+			public boolean isKnown(double x, double z) {
+				return false;
+			}
+		};
+		pole(set, 0, 0);
+		pole(set, 7, 0);
+		pole(set, 14, 0);
+		pole(set, 21, 0);
+		assertEquals(1, set.clear(7.5, 0, 0.5, 3, TetherRules.DEFAULT, nothingKnown));
+		assertLinks(2, 3);
+	}
+
 	// Radius, and places where nothing is known
 
 	@Test
@@ -444,17 +561,11 @@ class LinkRuleTest {
 		assertEquals(PlainRule.links(crowd, TetherRules.DEFAULT, CLEAR), PlainRule.linksOf(crowd));
 	}
 
-	/** In sight of the last pole only, so nothing but the limit stands against a link of each with it. */
 	@Test
 	void aPoleGetsNoMoreLinksToLowerIdsThanTheFileCanCount() {
-		SightTest onlyToHub = (ax, ay, az, bx, by, bz) -> ay > 5 || by > 5;
-		for (int i = 0; i < 225; i++) {
-			set.place(PolePosition.onFloor(i % 15, 0, i / 15), false, TetherRules.DEFAULT, onlyToHub);
-		}
-		set.place(PolePosition.onFloor(7, 5 * 16, 7), false, TetherRules.DEFAULT, onlyToHub);
-		set.relink(7, 5, 7, 1, TetherRules.DEFAULT, onlyToHub);
-		assertEquals(127, set.linkCount());
-		assertEquals(LinkChanges.NONE, set.relink(7, 5, 7, 1, TetherRules.DEFAULT, onlyToHub));
+		TetherSet hub = TestSets.hub();
+		assertEquals(127, hub.linkCount());
+		assertEquals(LinkChanges.NONE, hub.relink(7, 5, 7, 1, TetherRules.DEFAULT, ONLY_TO_HUB));
 	}
 
 	/** Where only the farther of two poles can be seen, that one. */

@@ -77,7 +77,7 @@ public final class TetherCommand {
 		if (radius == EVERYWHERE) {
 			world.clear();
 		} else {
-			found.forEach(tethers::remove);
+			tethers.clear(position.x, position.y, position.z, radius, world.rules(), new BlockSight(world.level()));
 		}
 		source.sendFeedback(Component.translatable("tetherline.command.clear.done", found.size()));
 		return found.size();

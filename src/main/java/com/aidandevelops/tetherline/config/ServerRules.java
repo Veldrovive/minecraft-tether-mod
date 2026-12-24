@@ -17,7 +17,7 @@ import com.aidandevelops.tetherline.core.TetherRules;
  * @param linkDistance     in blocks
  * @param polesCastLight   whether players may have poles light up their surroundings; it is their own setting if so
  * @param tethersPerPlayer the most poles someone can have standing, in all dimensions together; 0 for any number
- * @param whoMayRemove     also decides who may switch a pole between tether and anchor
+ * @param whoMayRemove     also decides who may mark a pole or switch it between tether and anchor
  */
 public record ServerRules(int linkDistance, boolean polesCastLight, int tethersPerPlayer,
 		RemovePermission whoMayRemove) {
@@ -54,6 +54,15 @@ public record ServerRules(int linkDistance, boolean polesCastLight, int tethersP
 				Objects.requireNonNullElse(content.whoMayRemove, RemovePermission.ANYONE));
 	}
 
+	/**
+	 * As a server told them. One with other limits than this version is believed as far as the rules can be gone by, and
+	 * no number makes this fail.
+	 */
+	public static ServerRules told(int linkDistance, boolean polesCastLight, int tethersPerPlayer, RemovePermission whoMayRemove) {
+		return new ServerRules(Math.clamp(linkDistance, 1, (int) TetherRules.MAX_LINK_DISTANCE), polesCastLight,
+				TETHERS_PER_PLAYER.clamp(tethersPerPlayer), whoMayRemove);
+	}
+
 	/** What they mean for placing and connecting. */
 	public TetherRules placing() {
 		return TetherRules.of(linkDistance);
@@ -64,7 +73,7 @@ public record ServerRules(int linkDistance, boolean polesCastLight, int tethersP
 		return tethersPerPlayer == 0 || standing < tethersPerPlayer;
 	}
 
-	/** Whether a player may remove or switch a pole. One without a known owner is left to the operators. */
+	/** Whether a player may remove, mark or switch a pole. One without a known owner is left to the operators. */
 	public boolean allowChange(@Nullable UUID owner, UUID player, boolean operator) {
 		return whoMayRemove == RemovePermission.ANYONE || operator || player.equals(owner);
 	}

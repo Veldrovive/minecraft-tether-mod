@@ -163,6 +163,16 @@ final class TestTrail {
 		return ids[pole];
 	}
 
+	/** West edge of the block that the first pole is on. */
+	int originX() {
+		return originX;
+	}
+
+	/** North edge of the block that the first pole is on. */
+	int originZ() {
+		return originZ;
+	}
+
 	double x(int pole) {
 		return originX + POLES[pole][0] + 0.5;
 	}

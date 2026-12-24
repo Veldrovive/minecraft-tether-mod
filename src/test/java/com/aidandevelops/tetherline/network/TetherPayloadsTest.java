@@ -140,6 +140,24 @@ class TetherPayloadsTest {
 	}
 
 	@Test
+	void aReasonOrAPermissionThatIsNoneIsNotTaken() {
+		for (int none : new int[] {-1, Integer.MIN_VALUE, Integer.MAX_VALUE}) {
+			assertUnknown(none, none);
+		}
+		assertUnknown(Refusal.values().length, RemovePermission.values().length);
+	}
+
+	private static void assertUnknown(int reason, int permission) {
+		FriendlyByteBuf refused = new FriendlyByteBuf(Unpooled.buffer());
+		refused.writeVarInt(reason);
+		assertThrows(DecoderException.class, () -> Refused.read(refused));
+		FriendlyByteBuf hello = new FriendlyByteBuf(Unpooled.buffer());
+		hello.writeVarInt(TetherPayloads.VERSION).writeVarInt(16).writeBoolean(true).writeByte(0);
+		hello.writeVarInt(permission);
+		assertThrows(DecoderException.class, () -> Hello.read(hello));
+	}
+
+	@Test
 	void aSetOfAllMountsAndMarksArrives() throws IOException {
 		Random random = new Random(5);
 		TetherSet mixed = new TetherSet();
@@ -165,6 +183,19 @@ class TetherPayloadsTest {
 		assertEquals(TetherPayloads.VERSION + 1, hello.version());
 		assertNull(hello.rules());
 		assertEquals(0, buffer.readableBytes());
+	}
+
+	@Test
+	void rulesOutOfRangeAreBroughtIntoIt() {
+		int[][] toldAndTaken = {{0, 1}, {-1, 1}, {Integer.MIN_VALUE, 1}, {1, 1}, {64, 64}, {128, 128}, {129, 128},
+				{Integer.MAX_VALUE, 128}, {Float.floatToRawIntBits(Float.NaN), 128}};
+		for (int[] distance : toldAndTaken) {
+			ServerRules taken = sent(new Hello(TetherPayloads.VERSION, new ServerRules(distance[0], true, distance[0],
+					RemovePermission.ANYONE)), Hello::write, Hello::read).rules();
+			assertEquals(distance[1], taken.linkDistance());
+			assertEquals(distance[1], taken.placing().linkDistance());
+			assertEquals(Math.clamp(distance[0], 0, 1_000_000), taken.tethersPerPlayer());
+		}
 	}
 
 	@Test

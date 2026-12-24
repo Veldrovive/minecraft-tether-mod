@@ -5,11 +5,8 @@ import static com.aidandevelops.tetherline.dev.TestTrail.TICKS_TO_SHOW;
 
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.CameraType;
-import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -19,7 +16,6 @@ import com.aidandevelops.tetherline.client.TetherActions;
 import com.aidandevelops.tetherline.client.TetherWorld;
 import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherRules;
-import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.render.TetherRenderer;
 import com.aidandevelops.tetherline.render.TetherStyle;
 import com.aidandevelops.tetherline.render.WaveAnimation;
@@ -29,7 +25,7 @@ import com.aidandevelops.tetherline.render.WaveAnimation;
  * trail and past its poles, close up while the line sways, behind a corner, and between two branches. Then quits. Expects
  * the default settings and leaves others.
  */
-final class RibbonSelfTest implements ClientTickEvents.EndTick {
+final class RibbonSelfTest extends TrailSelfTest {
 	/** Beside the trail's second to fourth pole, relative to its first. */
 	private static final int STEPS_START = 11;
 	private static final int STEPS_END = 27;
@@ -56,12 +52,7 @@ final class RibbonSelfTest implements ClientTickEvents.EndTick {
 	private static final double FASTEST_END_BETWEEN_BRANCHES = 2.5;
 	private static final int CLOSE_UPS = 8;
 
-	private final Minecraft client = Minecraft.getInstance();
-	private final TetherlineConfig config = TetherlineConfig.get();
 	private final TetherRenderer renderer;
-	private final TetherWorld world;
-	private final TestTrail trail;
-	private final Script script = new Script();
 
 	private boolean watching;
 	private @Nullable Vec3 lastEnd;
@@ -70,9 +61,8 @@ final class RibbonSelfTest implements ClientTickEvents.EndTick {
 	private int ticksAtPole;
 
 	RibbonSelfTest(TetherRenderer renderer, TetherWorld world, TetherActions actions) {
+		super(world, actions);
 		this.renderer = renderer;
-		this.world = world;
-		trail = new TestTrail(world, actions);
 
 		trail.lay(script);
 		script.run(() -> {
@@ -94,14 +84,11 @@ final class RibbonSelfTest implements ClientTickEvents.EndTick {
 	}
 
 	@Override
-	public void onEndTick(Minecraft client) {
-		if (!TestWorld.isReady(client)) {
-			return;
-		}
+	void tick() {
 		if (watching) {
 			watch();
 		}
-		script.tick();
+		super.tick();
 	}
 
 	private void watch() {
@@ -115,8 +102,8 @@ final class RibbonSelfTest implements ClientTickEvents.EndTick {
 	}
 
 	private boolean isAtPole(Vec3 end) {
-		int nearest = world.tethers().nearestPoles(end.x, trail.y(), end.z, TetherRules.DEFAULT.linkDistance(), 1).getInt(0);
-		PolePosition pole = world.tethers().position(nearest);
+		int nearest = set().nearestPoles(end.x, trail.y(), end.z, TetherRules.DEFAULT.linkDistance(), 1).getInt(0);
+		PolePosition pole = set().position(nearest);
 		return Math.hypot(end.x - pole.headX(), end.z - pole.headZ()) < 0.01;
 	}
 
@@ -124,14 +111,14 @@ final class RibbonSelfTest implements ClientTickEvents.EndTick {
 	private void stepAlongTrail(TetherStyle style) {
 		for (int x = STEPS_START; x <= STEPS_END; x += 2) {
 			stand(x, STEPS_Z, x + 6.0, 0.0);
-			screenshot("ribbon-step-" + x + "-" + name(style));
+			screenshot("ribbon-step-" + x + "-" + nameOf(style));
 		}
 	}
 
 	/** Across the winding trail, past four of its poles. */
 	private void runAlongTrail(TetherStyle style) {
 		stand(RUN_START, RUN_Z, RUN_END, RUN_Z);
-		run(true, "run past the poles, " + name(style), "ribbon-run-" + name(style), 4, FASTEST_END_ALONG_TRAIL,
+		run(true, "run past the poles, " + nameOf(style), "ribbon-run-" + nameOf(style), 4, FASTEST_END_ALONG_TRAIL,
 				() -> client.player.getX() >= trail.x(0) + RUN_END);
 	}
 
@@ -180,12 +167,10 @@ final class RibbonSelfTest implements ClientTickEvents.EndTick {
 		Script.check(what, end != null && isAtPole(end) == expected);
 	}
 
-	/** The branch is only in this client's copy of the set, which will do for looking at. */
 	private void crossBetweenBranches() {
 		script.run(() -> {
-			world.tethers().place(PolePosition.onFloor((int) Math.floor(trail.x(0)) + BRANCH_X, (int) (trail.y() * 16.0),
-					(int) Math.floor(trail.z(0)) + BRANCH_Z), false, config.rules(), (ax, ay, az, bx, by, bz) -> true);
-			Script.check("the branch leaves the third pole", hasLink(trail.id(2), world.tethers().nextId() - 1));
+			addToOwnCopy(BRANCH_X, BRANCH_Z, false);
+			Script.check("the branch leaves the third pole", areLinked(trail.id(2), set().nextId() - 1));
 		});
 		for (double z = -7.0; z <= 2.0; z += 1.5) {
 			stand(CROSSING_X, z, 18.0, -2.0);
@@ -196,13 +181,6 @@ final class RibbonSelfTest implements ClientTickEvents.EndTick {
 				() -> client.player.getZ() >= trail.z(0) + CROSSING_END);
 	}
 
-	private boolean hasLink(int pole, int other) {
-		boolean[] found = {false};
-		TetherSet set = world.tethers();
-		set.forEachNeighbour(pole, neighbour -> found[0] |= neighbour == other);
-		return found[0];
-	}
-
 	/** Through the player's own eyes, over one round of the wiggle at its highest. */
 	private void standCloseUp(TetherStyle style) {
 		use(style, WaveAnimation.BOTH);
@@ -210,10 +188,9 @@ final class RibbonSelfTest implements ClientTickEvents.EndTick {
 			client.options.setCameraType(CameraType.FIRST_PERSON);
 			change(settings -> settings.wiggleHeightCm = (int) TetherlineConfig.WIGGLE_HEIGHT_CM.max());
 		});
-		script.run(() -> TestWorld.lookFrom(client, trail.x(0) + 21.0, trail.y(), trail.z(0) + 3.5, trail.x(0) + 22.5,
-				trail.y() + 0.8, trail.z(0) + 1.0)).waitTicks(TICKS_TO_ARRIVE);
+		look(21.5, 4.0, 23.0, 0.8, 1.5);
 		for (int picture = 1; picture <= CLOSE_UPS; picture++) {
-			screenshot("ribbon-close-" + picture + "-" + name(style));
+			screenshot("ribbon-close-" + picture + "-" + nameOf(style));
 			script.waitTicks(TICKS_TO_SHOW);
 		}
 	}
@@ -225,15 +202,9 @@ final class RibbonSelfTest implements ClientTickEvents.EndTick {
 		})).waitTicks(TICKS_TO_SHOW);
 	}
 
-	private void change(Consumer<TetherlineConfig> change) {
-		change.accept(config);
-		config.save();
-	}
-
 	/** Goes to a place and looks at another, both on the ground and relative to the trail's first pole. */
 	private void stand(double x, double z, double targetX, double targetZ) {
-		script.run(() -> TestWorld.lookFrom(client, trail.x(0) + x, trail.y(), trail.z(0) + z, trail.x(0) + targetX,
-				trail.y() + 0.9, trail.z(0) + targetZ)).waitTicks(TICKS_TO_ARRIVE);
+		look(x + 0.5, z + 0.5, targetX + 0.5, 0.9, targetZ + 0.5);
 	}
 
 	private void screenshot(String name) {
@@ -247,9 +218,5 @@ final class RibbonSelfTest implements ClientTickEvents.EndTick {
 	/** Relative to the trail's first pole. */
 	private String relative(Vec3 place) {
 		return String.format(Locale.ROOT, "%.2f %.2f %.2f", place.x - trail.x(0), place.y - trail.y(), place.z - trail.z(0));
-	}
-
-	private static String name(TetherStyle style) {
-		return style.name().toLowerCase(Locale.ROOT);
 	}
 }

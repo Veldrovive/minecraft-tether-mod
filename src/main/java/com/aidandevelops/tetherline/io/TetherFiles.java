@@ -87,17 +87,7 @@ public final class TetherFiles {
 
 	/** Replaces a file in one step, keeping the previous one as the backup. */
 	public static void save(Path file, TetherSnapshot snapshot) throws IOException {
-		Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
-		Files.createDirectories(file.getParent());
-		try {
-			NbtIo.writeCompressed(TetherNbt.encode(snapshot), temporary);
-			if (Files.exists(file)) {
-				Files.move(file, backupOf(file), StandardCopyOption.REPLACE_EXISTING);
-			}
-			Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE);
-		} finally {
-			Files.deleteIfExists(temporary);
-		}
+		ReplacedFile.write(file, backupOf(file), temporary -> NbtIo.writeCompressed(TetherNbt.encode(snapshot), temporary));
 	}
 
 	/** Renames a file and its backup to end in {@code .imported}, because their tethers are now kept somewhere else. */
