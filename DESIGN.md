@@ -1,9 +1,8 @@
 # Tetherline: design
 
-Status (2026-12-23): the client-side mod is built and installed in Aidan's Fabric 26.4 profile: drawing, model,
-playable client, settings, pole light, the interaction round and the three styles (build order steps 1 to 6b).
-The server side (step 7) is not started. How to install, use, build and test it is in `README.md`; this file is
-how it works and why.
+Status (2026-12-23): everything in the build order is built: drawing, model, playable client, settings, pole
+light, the interaction round, the three styles and the server side (steps 1 to 7). The same jar goes into a client
+and into a server. How to install, use, build and test it is in `README.md`; this file is how it works and why.
 
 A Fabric mod for Minecraft Java 26.4. You press a key to drop a tether pole; poles that can see each other join with
 a bright, drooping, glowing ribbon, so the ribbons show the path you took. Some poles are **anchors** (the "special
@@ -276,6 +275,9 @@ brightness: they stay fully lit by the world, like blocks.
 
 ## 7. Persistence without a server mod
 
+This section is about a server that does not have the mod. In the player's own world and on a server with the mod
+the tethers are in the world save (section 9).
+
 - **Settings:** `config/tetherline.json` in the game folder, written by the mod itself, so it runs without a
   config-screen library.
 - **Tethers:** `tetherline/<world>/<dimension>.dat` in the game folder: `<world>` is `singleplayer/<save folder>`
@@ -325,25 +327,60 @@ noise of the run without tethers. Whole-frame times were paced to 120 Hz by macO
 little; the one unpaced run showed +0.3 to +0.5 ms on average, not separated from noise. Aidan's call: good enough,
 no further measuring.
 
-## 9. Server side (optional)
+## 9. Server side
 
-The same jar, installed on a Fabric server, turns the tethers into a shared feature of that server.
+The same jar, installed on a Fabric server, turns the tethers into a shared feature of that server. A player's own
+world runs the same server code inside the game, so single player goes through it too.
 
-- **Storage.** The server keeps the tether set in the world save, per dimension, so it is backed up with the world.
-- **Joining.** A client with the mod is sent the server's rules and the tether set of its dimension, then changes as
-  they happen. A client without the mod notices nothing. A client with the mod on a server without it uses its
-  local files (section 7).
-- **Authority.** The client asks ("place here", "remove this"); the server checks the request against its rules and
-  the real world (distance from the player, the connection rule, limits), applies it and tells everyone.
-- **Rules** come from a server config file and override client settings, which then show as "set by the server":
-  link distance, links per pole, whether poles may cast client-side light, tethers per player, who may remove.
 - **One shared set** for everyone on the server (Aidan's decision), as in Astroneer co-op. Each pole remembers who
-  placed it. Who may remove a pole is still open (question below).
-- First version sends a whole dimension on join (about 4 bytes a pole compressed: 0.4 MB for 100,000). Sending by
-  region is the later optimisation if that proves too much.
-- **Still to add to the model for this step:** an owner per pole (in memory and in the file format, as a new
-  format number), and a way to apply a change the server decided (a pole with a given id and given links), since
-  today only `place` chooses ids and links.
+  placed it.
+- **Storage.** The game's own saved data, one file per dimension in the world save
+  (`dimensions/<namespace>/<dimension>/data/tetherline/tethers.dat`, format 2, which adds the owners), so it is
+  written and backed up with the world and obeys `save-off`. There is no `.bak` beside it: the world's backups are
+  the backup. A file that cannot be read is moved aside as `.unreadable`.
+- **Joining.** A client with the mod is sent the rules and the whole set of its dimension (about 4 bytes a pole),
+  again on every change of dimension, then single changes as they happen. A client without the mod is sent nothing
+  and notices nothing. A client with the mod on a server without it uses its local files (section 7).
+- **Authority.** The client asks ("place where I stand", "remove this", "switch this anchor"); the server decides
+  from what it knows itself (the player's position, an 8-block reach, the connection rule, the rules below), applies
+  it and tells everyone in the dimension, in the order things happened. A client never applies its own request; it
+  shows what the server sends. A refusal goes back with its reason and shows above the hotbar. Requests are limited
+  to a burst of 20 and then 10 a second per player.
+- **Rules.** On a dedicated server they are in `config/tetherline-server.json` (written with defaults at first
+  start, re-read by `/tetherline reload`) and override the client's settings, which then show as set by the server
+  and cannot be changed:
+
+  | Rule | Default |
+  | --- | --- |
+  | Link distance | 16 |
+  | Links per pole | 4 |
+  | Poles may cast light | yes |
+  | Tethers per player (all dimensions, 0 = no limit) | 0 |
+  | Who may remove or switch a pole | `anyone` (or `placer_and_operators`) |
+
+  In a player's own world, also when opened to LAN, there is no such file: the rules are the host's own settings
+  (link distance and links per pole from the settings screen, no limit, anyone may remove), and a change there
+  takes effect at once. Who may remove is a server setting by Aidan's decision.
+- **Commands.** `/tetherline count`, `clear <radius>`, `clear all [dimension]` and `reload` for operators and the
+  console (each answers in one line, with English text for a console or a client without the mod);
+  `/tetherline upload` for every player with the mod.
+- **Tethers from before.** A player's own world takes over the local files of that save once, the first time a
+  dimension has no saved set, and renames the old file. On a server, `/tetherline upload` adds the player's local
+  set of that server and dimension to the shared one (at most 5,000 poles at a time, only after the player gives the
+  command): a pole that would stand too close to one already there is taken to be that pole, so doing it twice adds
+  nothing; whether blocks are in the way of the links is not tested again.
+- **Protocol** (version 1; Fabric's play payloads, which reach a receiver on the server thread). `tetherline:hello`
+  keeps its name and beginning for ever and carries the version and the rules; every other name contains the
+  version, so two versions never misread each other: a client told another version shows no tethers and says so.
+  To the client: `set` (whole dimension), `pole_placed` (id, position, anchor, owner, links), `pole_removed`,
+  `anchor_switched`, `refused`, `upload_wanted`. To the server: `place`, `remove`, `switch_anchor`, `upload`. The
+  set may be larger than one packet of the game; Fabric splits and rejoins it.
+- After `clear` and `upload` the whole set is sent again instead of single changes.
+
+Checked on a real dedicated server (Fabric 26.4, offline mode, the mods of Aidan's server beside it) by scripted
+clients: one player through placing, removing, a refusal, the Nether, rejoining and a server restart; two players
+seeing each other's changes and the remove rule; a client without the mod. Not seen yet: online-mode accounts, two
+people playing by hand, a LAN guest, a client and server of different versions, dying into another dimension.
 
 Custom packets exist only between a client and a server that both have the mod.
 
@@ -390,16 +427,19 @@ its phase is advanced frame by frame.
   JDK 25 (Temurin, pinned in `mise.toml`), Fabric Loader 0.20.1, Fabric API 0.169.5+26.4.1.
 - Compile-only against Mod Menu 22.0.0-rc.3, YACL 3.9.12+26.4 and the LambDynamicLights API 4.14.1+26.4.
 - No mixins and no access widener.
-- Fabric API hooks in use: level render events, HUD element registry, key mappings, client commands, client tick
+- Fabric API hooks in use on the server: play networking, server lifecycle and connection events, the level-change
+  event, commands.
+- Fabric API hooks in use on the client: level render events, HUD element registry, key mappings, client commands, client tick
   and lifecycle events, screen events, and the client pre-attack callback (which cancels the attack for the click
   that removes a pole; it reports new presses separately from a held button).
+- **Source sets:** `src/main` is what a server loads (`core`, `io`, `world`, `config`, `network`, `server` and the
+  `main` entrypoint) and may not refer to a client class, which Loom's split source sets enforce at compile time and
+  a unit test checks in the class files; `src/client` is everything else. The mod's environment is `*`.
 - **Packages:** `core` is the tether model (poles, links, the connection rule, path distances) with no Minecraft
   imports, unit-tested with JUnit (`./gradlew test`); `io` is the NBT format and the files; `render` is the
   drawing; `client` is the tether set of the current dimension, keys, the command, the connection check, the
   spool and which poles are lit; `dev` is the self-test scaffolding; `compat` the optional integrations (Mod Menu,
   YACL, LambDynamicLights), each in the one class that touches it.
-- **Source sets:** still one. It is split into `main` (what client and server share) and `client` when the server
-  side is built (step 7).
 - **Testing in the game:** `tools/launch_test.py` starts 26.4 in a throwaway game folder beside a copy of the real
   mod set; `-Dtetherline.selftest=<mode>` makes the game run a scripted check, save screenshots and quit.
 - Implementation is done by subagents from briefs; the design and the review of what comes back stay with the
@@ -422,11 +462,12 @@ its phase is advanced frame by frame.
    key or mouse press yet.
 6b. Styles: Rope and Chain beside Glow. **Done**, seen in stills by day, by night, by a torch and in a dark room;
    not yet in motion or under water.
-7. Server side.
+7. Server side. **Done**: one shared set per dimension in the world save, rules, commands, upload and import of
+   older local tethers; checked by scripted clients on a throwaway dedicated server (section 9).
 8. Install into `instances/fabric-26.4/mods`. **Done** on 2026-12-23 with Aidan's go-ahead; the file there is
    replaced with each reviewed build. Still to do: Aidan removes Footsteps Trail once he is happy with the
    tethers.
 
 ## Open questions
 
-1. **Server side: who may remove a pole?** Recommended: the player who placed it, and operators.
+None. Decided last: who may remove a pole is a server setting, `anyone` by default (section 9).
