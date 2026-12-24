@@ -39,7 +39,7 @@ public final class TetherKeys {
 	private final PoleMarking marking;
 	private final ShiftableKey placeTether = register("place_tether", InputConstants.KEY_J, 0);
 	private final ShiftableKey placeAnchor = register("place_anchor", InputConstants.KEY_K, 1);
-	private final ShiftableKey mark = register("mark", InputConstants.KEY_M, 2);
+	private final ShiftableKey mark = register("mark", InputConstants.KEY_U, 2);
 
 	public TetherKeys(TetherActions actions, PoleMarking marking) {
 		this.actions = actions;

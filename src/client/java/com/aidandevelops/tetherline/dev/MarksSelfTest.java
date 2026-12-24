@@ -107,24 +107,22 @@ final class MarksSelfTest implements ClientTickEvents.EndTick {
 		script.run(() -> {
 			Script.check("looking at no pole, the key says so", !isMenuOpen() && TestWorld.messageAboveHotbar(client)
 					.equals(Component.translatable("tetherline.message.look_at_pole").getString()));
-			// Litematica's own menu is on the same key.
-			Tetherline.LOGGER.info("Self-test: other mods opened: {}", client.gui.screen());
-			client.gui.setScreen(null);
-		}).waitTicks(TICKS_TO_SHOW);
+			Script.check("and no other mod has something on it", client.gui.screen() == null);
+		});
 		script.run(() -> Script.check("no colour was used yet", config.lastMarkColor == null));
 		lookAt(TETHER);
 		script.run(() -> {
 			String first = hint.text() == null ? "" : hint.text().getString();
 			String second = hint.markText() == null ? "" : hint.markText().getString();
 			Tetherline.LOGGER.info("Self-test: hint \"{}\", \"{}\"", first, second);
-			Script.check("the hint names the key", !first.isEmpty() && second.equals("M: mark"));
+			Script.check("the hint names the key", !first.isEmpty() && second.equals("U: mark"));
 		}).screenshot("marks-hint");
 		keyboard.holdShift(true);
 		pressMark();
 		keyboard.holdShift(false);
-		checkMenu("Shift and M without a last colour open the menu", true);
+		checkMenu("Shift and U without a last colour open the menu", true);
 		pressMark();
-		checkMenu("M in the menu does nothing without a last colour", true);
+		checkMenu("U in the menu does nothing without a last colour", true);
 		keyboard.press(InputConstants.KEY_ESCAPE, 0);
 		checkMenu("Escape closes the menu", false);
 		checkMark("which changes nothing", TETHER, Marks.NONE);
@@ -132,7 +130,7 @@ final class MarksSelfTest implements ClientTickEvents.EndTick {
 
 	private void markWithTheMenu() {
 		pressMark();
-		checkMenu("M opens the menu", true);
+		checkMenu("U opens the menu", true);
 		script.run(() -> Script.check("the game goes on behind it", !client.isPaused()));
 		script.run(() -> Script.check("it has all colours",
 				DyeColor.VALUES.stream().filter(color -> find(nameOf(color)) != null).count() == Marks.COLORS));
@@ -158,7 +156,7 @@ final class MarksSelfTest implements ClientTickEvents.EndTick {
 
 		pressMark();
 		pressMark();
-		checkMenu("M twice leaves no menu", false);
+		checkMenu("U twice leaves no menu", false);
 		checkMark("and marks with the last colour", TETHER, MarkColors.markOf(DyeColor.RED));
 	}
 
@@ -168,7 +166,7 @@ final class MarksSelfTest implements ClientTickEvents.EndTick {
 		for (String name : new String[] {ANCHOR, WALL_TETHER, WALL_ANCHOR}) {
 			lookAt(name);
 			pressMark();
-			checkMark("Shift and M mark at once: " + name, name, red);
+			checkMark("Shift and U mark at once: " + name, name, red);
 		}
 		pressMark();
 		checkMark("once more clears it", WALL_ANCHOR, Marks.NONE);
@@ -256,7 +254,7 @@ final class MarksSelfTest implements ClientTickEvents.EndTick {
 	}
 
 	private void pressMark() {
-		keyboard.press(InputConstants.KEY_M, 'm');
+		keyboard.press(InputConstants.KEY_U, 'u');
 	}
 
 	/** Moves the mouse to the middle of a widget of the menu. */

@@ -32,8 +32,8 @@ builds yet, so a jar is identified by the commit it was built from.
 | `K` | Place an anchor; while looking at a pole, switch it between tether and anchor |
 | Shift + `J` | Place a tether on the block you look at: on its top, on a side or, hanging down, on its underside |
 | Shift + `K` | The same with an anchor |
-| `M` | While looking at a pole, open the menu of colors to mark it with; `M` again picks the last color used |
-| Shift + `M` | While looking at a pole, mark it with the last color at once, or take that mark away again |
+| `U` | While looking at a pole, open the menu of colors to mark it with; `U` again picks the last color used |
+| Shift + `U` | While looking at a pole, mark it with the last color at once, or take that mark away again |
 | Left click on a pole | Remove it, and leave what is behind it alone; holding the button to mine never removes one |
 | Anchor icon in the inventory | Place an anchor where you stand |
 | `/tetherline clear <radius>` | Remove all tethers within so many blocks; repeat within 10 seconds to confirm |
@@ -274,7 +274,7 @@ poles on them with Shift held, through the game's own handler for key events. It
 which of them link, what is refused, by the client and by the server, and that `J` alone removes one from a wall. It
 saves `screenshots/mounts-<view>-<style>.png` close up in every style. It too needs a save without tethers.
 `marks` lays the trail once more, places a tether and an anchor on the floor and on a wall, and marks them with the
-menu, by real mouse events, and with Shift and `M`. It saves `screenshots/marks-menu*.png` and
+menu, by real mouse events, and with Shift and `U`. It saves `screenshots/marks-menu*.png` and
 `screenshots/marks-<view>-<style>.png`. It needs a save without tethers and no `config/tetherline.json`.
 `play-verify`, started after `play`, `mounts` or `marks` on the same save, checks that the same tethers were loaded from the
 save, and then clears them. It also checks the move of old files: before it, put a file with tethers in the old format
