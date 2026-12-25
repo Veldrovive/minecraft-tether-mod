@@ -49,6 +49,25 @@ crosshair. That click does nothing else: the block behind is not hit. A block or
 the click as usual, and holding the button to mine never removes a pole, only a fresh click does. Can be switched
 off in the settings.
 
+**A right click with a pickaxe places a tether** (Aidan's request): the use key, with a pickaxe (the item tag
+`minecraft:pickaxes`) in the main hand, while the spool shows a line, connected or blocked. By the same rules as `J`:
+at the feet or, with Shift held, on the block looked at, with the same refusals. It only ever places; a pole looked at
+stays. Only a fresh press counts, not the repeat while the key is held. The arm swings as for a block. Can be switched
+off in the settings.
+
+- **With Shift** and a block under the crosshair the tether comes before anything else (Aidan's request), so a torch,
+  block, shield or food in the other hand does not win. The whole press is then used up: the game does not get the
+  repeats of it either, or the next tick would place the torch.
+- **Without Shift** it counts only when the click does nothing else, so a chest opens and a torch in the other hand is
+  placed. The same goes for Shift with an entity or nothing under the crosshair. While a block is being mined the
+  game tries nothing with the use key, which makes the click free: it places a tether, whatever the other hand holds.
+
+This is the mod's one mixin. Fabric's use callbacks fire before the game has tried the click, and before the other
+hand has had its turn, so they cannot tell a click that did nothing. In `Minecraft.startUseItem` everything that uses
+the click returns early; the mixin listens at the end of it, can cancel it at the start for the click with Shift, and
+marks the call in `handleKeybinds` that belongs to a press to tell it from the repeat. It has priority 500, because
+other mods (BridgingMod, Durability Guard, malilib) also cancel at the start and would otherwise be asked first.
+
 **An inventory button places an anchor** where you stand (Aidan's request): while the survival or creative
 inventory is open, a small anchor-pole icon sits exactly where the spool sits (same corner, offsets and size), in
 the spool's pixel style, with an outline that turns white on hover or keyboard focus. Its tooltip also names the
@@ -268,6 +287,18 @@ view in first person. It is registered through Fabric API's HUD element registry
 | Snapped | The connection was just lost by distance (not by removing the pole) | An empty red spool for 2 seconds |
 | Hidden | No pole in range | Nothing |
 
+**It goes by the spot the next pole is about to be placed on** (Aidan's request): the feet or, while Shift is held, no
+screen is open and a block face is in reach, that face. If no line reaches the face, the spool is the empty red one for
+as long as it is aimed at, or hidden where it would be hidden anyway. Aiming starts no two-second snap and does not touch
+what is known of the feet, by which the ribbon to the player and the snap go on. It costs at most one more check a
+tick, when the face changes or the feet are checked, and none without Shift.
+
+**A sign for the pole just placed** (Aidan's request): for 1.5 seconds a small pole stands beside the spool, in place
+of the line's faded end or the wall. If the pole was linked, its band is lit in the line's colour, or the anchor's, and the
+line runs into it; if it stands alone, the band is unlit and there is no line. An anchor also has its tip. The next
+pole replaces the sign. It shows only for poles this player placed, and only while the spool shows a line. On a server
+it goes by the `pole_placed` message, so an upload, or a placement so large that the whole set is sent, gives none.
+
 The connection is re-evaluated every 5 ticks and at once after a tether is placed, switched or removed, never per
 frame: nearest poles first, at most 8 rays. The spool's logic is a small state machine without Minecraft classes,
 unit-tested; the drawing is rectangles on whole screen pixels, 12 by 14 GUI pixels plus 8 for the line (Aidan
@@ -354,7 +385,7 @@ There are two pole pipelines (unlit and lit) and one line pipeline per style.
 
 - **Where it draws:** `LevelRenderEvents.AFTER_SOLID_FEATURES`, with buffers and uniforms prepared in
   `BEFORE_RENDER_PASS`. That part of the frame is the same in both transparency modes; the Fabric docs' example
-  event (`AFTER_TRANSLUCENT_TERRAIN`) is skipped under improved transparency. No mixins.
+  event (`AFTER_TRANSLUCENT_TERRAIN`) is skipped under improved transparency. No mixin is needed.
 - **Blend and depth:** the Glow ribbon is blended for its soft edge, cull off, and writes depth, because water, glass
   and the sky are drawn after it and would paint over it otherwise; fragments under 10% alpha are discarded. Poles
   are opaque and culled.
@@ -606,7 +637,7 @@ its phase is advanced frame by frame.
 - Minecraft 26.x is unobfuscated: no mappings, plugin `net.fabricmc.fabric-loom` 1.20.2, Gradle 9.9.4 (wrapper),
   JDK 25 (Temurin, pinned in `mise.toml`), Fabric Loader 0.20.1, Fabric API 0.169.5+26.4.1.
 - Compile-only against Mod Menu 22.0.0-rc.3, YACL 3.9.12+26.4 and the LambDynamicLights API 4.14.1+26.4.
-- No mixins and no access widener.
+- One mixin, client only: `MinecraftMixin`, for the click with a pickaxe (section 2). No access widener.
 - Fabric API hooks in use on the server: play networking, server lifecycle and connection events, the level-change
   event, commands.
 - Fabric API hooks in use on the client: level render events, HUD element registry, key mappings, client commands, client tick
@@ -618,8 +649,8 @@ its phase is advanced frame by frame.
 - **Packages:** `core` is the tether model (poles, links, the connection rule, path distances) with no Minecraft
   imports, unit-tested with JUnit (`./gradlew test`); `io` is the NBT format and the files; `render` is the
   drawing; `client` is the tether set of the current dimension, keys, the command, the connection check, the
-  spool and which poles are lit; `dev` is the self-test scaffolding; `compat` the optional integrations (Mod Menu,
-  YACL, LambDynamicLights), each in the one class that touches it.
+  spool and which poles are lit; `mixin` is the one mixin; `dev` is the self-test scaffolding; `compat` the optional
+  integrations (Mod Menu, YACL, LambDynamicLights), each in the one class that touches it.
 - **Testing in the game:** `tools/launch_test.py` starts 26.4 in a throwaway game folder beside a copy of the real
   mod set; `-Dtetherline.selftest=<mode>` makes the game run a scripted check, save screenshots and quit.
 - Implementation is done by subagents from briefs; the design and the review of what comes back stay with the

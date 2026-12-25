@@ -18,7 +18,8 @@ import com.aidandevelops.tetherline.render.TetherLook;
 
 /**
  * Draws the {@link SpoolGauge}: an upright spool, two flanges and a core, with thread wound on it. The end of the thread
- * runs off toward the middle of the screen, unless a wall stops it. Made of rectangles, at a {@link SpoolPlace}.
+ * runs off toward the middle of the screen, unless a wall stops it. Just after the player has placed a pole, that pole
+ * stands there, with the line running to it or without one. Made of rectangles, at a {@link SpoolPlace}.
  */
 public final class SpoolHud implements HudElement {
 	/** The spool's parts, in units. */
@@ -46,6 +47,18 @@ public final class SpoolHud implements HudElement {
 	private static final int WALL_TOP = 2;
 	private static final int WALL_BOTTOM = SpoolPlace.HEIGHT - 2;
 
+	/** The pole just placed. Its band is where the line comes in. */
+	private static final int POLE_START = 9;
+	private static final int POLE_END = 13;
+	private static final int POST_START = 10;
+	private static final int POST_END = 12;
+	private static final int TIP_TOP = 2;
+	private static final int HEAD_TOP = 4;
+	private static final int BAND_TOP = 6;
+	private static final int BAND_SHADE_TOP = 8;
+	private static final int POST_TOP = 9;
+	private static final int POST_BOTTOM = 13;
+
 	private final TetherlineConfig config = TetherlineConfig.get();
 	private final SpoolGauge gauge;
 
@@ -64,6 +77,8 @@ public final class SpoolHud implements HudElement {
 	private SpoolGauge.@Nullable State drawnState;
 	private int drawnThread;
 	private int drawnThreadColor;
+	private SpoolGauge.@Nullable Sign drawnSign;
+	private boolean drawnSignIsAnchor;
 
 	private SpoolHud(SpoolGauge gauge, BooleanSupplier placeTaken) {
 		this.gauge = gauge;
@@ -79,7 +94,8 @@ public final class SpoolHud implements HudElement {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
-		SpoolGauge.State state = gauge.state(Util.getMillis());
+		long now = Util.getMillis();
+		SpoolGauge.State state = gauge.state(now);
 		if (state == SpoolGauge.State.HIDDEN || !config.showSpool || placeTaken.getAsBoolean()) {
 			return;
 		}
@@ -87,17 +103,32 @@ public final class SpoolHud implements HudElement {
 		// In screen pixels, not units, so that it shrinks as smoothly as the screen allows.
 		int thread = (int) Math.round((MIN_THREAD + (MAX_THREAD - MIN_THREAD) * gauge.lineLeft()) * place.unit());
 		int threadColor = ARGB.opaque(gauge.isWarning() ? TetherLook.WARNING_COLOR : config.style.lineColor(config));
+		// An empty spool has no line that the pole could be on.
+		SpoolGauge.Sign sign = state == SpoolGauge.State.SNAPPED ? SpoolGauge.Sign.NONE : gauge.sign(now);
+		boolean signIsAnchor = gauge.signIsAnchor();
 
 		place.push(graphics);
 		if (drawing == null || state != drawnState || thread != drawnThread || threadColor != drawnThreadColor
-				|| !drawing.fits(graphics)) {
+				|| sign != drawnSign || signIsAnchor != drawnSignIsAnchor || !drawing.fits(graphics)) {
 			drawnState = state;
 			drawnThread = thread;
 			drawnThreadColor = threadColor;
+			drawnSign = sign;
+			drawnSignIsAnchor = signIsAnchor;
 			drawing = new SpoolDrawing(graphics);
 			drawSpool(drawing, state == SpoolGauge.State.SNAPPED);
 			if (state != SpoolGauge.State.SNAPPED) {
-				drawThread(drawing, state == SpoolGauge.State.BLOCKED);
+				int radius = drawThread(drawing);
+				// 1 if the line runs off to the right, -1 if to the left.
+				int lineSide = config.spoolCorner.right ? -1 : 1;
+				if (sign != SpoolGauge.Sign.NONE) {
+					drawSign(drawing, lineSide, radius);
+				} else if (state == SpoolGauge.State.BLOCKED) {
+					drawLine(drawing, place.unit(), lineSide, radius, WALL_START * place.unit(), threadColor, 1.0F);
+					drawWall(drawing, lineSide);
+				} else {
+					drawFadingLine(drawing, lineSide, radius);
+				}
 			}
 		}
 		drawing.submit(graphics);
@@ -138,10 +169,9 @@ public final class SpoolHud implements HudElement {
 		place.fill(drawing, left, bottomEdge, right, bottomEdge + 1, ARGB.scaleRGB(color, 0.7F));
 	}
 
-	private void drawThread(SpoolDrawing drawing, boolean blocked) {
+	/** @return how far it reaches from the spool's middle, in screen pixels */
+	private int drawThread(SpoolDrawing drawing) {
 		int unit = place.unit();
-		// 1 if the line runs off to the right, -1 if to the left.
-		int lineSide = config.spoolCorner.right ? -1 : 1;
 		int radius = CORE_RADIUS * unit + drawnThread;
 		int left = MIDDLE * unit - radius;
 		int right = MIDDLE * unit + radius;
@@ -154,17 +184,49 @@ public final class SpoolHud implements HudElement {
 			drawing.fill(left, top, right, top + unit, color);
 			drawing.fill(left, top + unit, right, top + WINDING_HEIGHT * unit, shadow);
 		}
+		return radius;
+	}
 
-		if (blocked) {
-			drawLine(drawing, unit, lineSide, radius, WALL_START * unit, color, 1.0F);
-			drawWall(drawing, lineSide);
-			return;
-		}
-		drawLine(drawing, unit, lineSide, radius, LINE_FADE_START * unit, color, 1.0F);
+	/** @param from where the thread ends, from the spool's middle in screen pixels */
+	private void drawFadingLine(SpoolDrawing drawing, int side, int from) {
+		int unit = place.unit();
+		drawLine(drawing, unit, side, from, LINE_FADE_START * unit, drawnThreadColor, 1.0F);
 		for (int step = 0; step < LINE_FADE_STEPS; step++) {
 			int start = (LINE_FADE_START + step) * unit;
-			drawLine(drawing, unit, lineSide, start, start + unit, color, 1.0F - (step + 1.0F) / (LINE_FADE_STEPS + 1));
+			drawLine(drawing, unit, side, start, start + unit, drawnThreadColor,
+					1.0F - (step + 1.0F) / (LINE_FADE_STEPS + 1));
 		}
+	}
+
+	/** The pole just placed: lit and on the line, or unlit and apart. {@code from} is as for the line. */
+	private void drawSign(SpoolDrawing drawing, int side, int from) {
+		// First every part's edge, then the line and then the parts, so that no edge runs between the line and the band.
+		int outline = ARGB.opaque(TetherLook.SPOOL_OUTLINE_COLOR);
+		drawPole(drawing, side, 1, outline, outline, outline);
+		int band = TetherLook.SPOOL_COLOR;
+		if (drawnSign == SpoolGauge.Sign.LINKED) {
+			drawLine(drawing, place.unit(), side, from, POLE_START * place.unit(), drawnThreadColor, 1.0F);
+			band = drawnSignIsAnchor ? config.anchorColor : config.style.lineColor(config);
+		}
+		drawPole(drawing, side, 0, ARGB.opaque(band), ARGB.scaleRGB(ARGB.opaque(band), 0.7F),
+				ARGB.opaque(TetherLook.POST_COLOR));
+	}
+
+	/** {@code grow} is added on all sides of each part. */
+	private void drawPole(SpoolDrawing drawing, int side, int grow, int band, int shadedBand, int post) {
+		if (drawnSignIsAnchor) {
+			fillBeside(drawing, side, POST_START, TIP_TOP, POST_END, HEAD_TOP, grow, band);
+		}
+		fillBeside(drawing, side, POLE_START, HEAD_TOP, POLE_END, BAND_TOP, grow, post);
+		fillBeside(drawing, side, POLE_START, BAND_TOP, POLE_END, BAND_SHADE_TOP, grow, band);
+		fillBeside(drawing, side, POLE_START, BAND_SHADE_TOP, POLE_END, POST_TOP, grow, shadedBand);
+		fillBeside(drawing, side, POST_START, POST_TOP, POST_END, POST_BOTTOM, grow, post);
+	}
+
+	/** A rectangle in units, {@code start} and {@code end} from the spool's middle toward the line's side. */
+	private void fillBeside(SpoolDrawing drawing, int side, int start, int top, int end, int bottom, int grow, int color) {
+		place.fill(drawing, MIDDLE + Math.min(side * start, side * end) - grow, top - grow,
+				MIDDLE + Math.max(side * start, side * end) + grow, bottom + grow, color);
 	}
 
 	/** A piece of the line with its dark edges, from one distance from the spool's middle to another in screen pixels. */

@@ -21,7 +21,7 @@ class ServerSideTest {
 	private static final List<String> CLIENT_ONLY = List.of("net/minecraft/client/", "com/mojang/blaze3d/", "org/lwjgl/",
 			"net/fabricmc/fabric/api/client/", "net/fabricmc/api/ClientModInitializer", "com/aidandevelops/tetherline/client/",
 			"com/aidandevelops/tetherline/render/", "com/aidandevelops/tetherline/compat/",
-			"com/aidandevelops/tetherline/dev/", "com/aidandevelops/tetherline/TetherlineC");
+			"com/aidandevelops/tetherline/dev/", "com/aidandevelops/tetherline/mixin/", "com/aidandevelops/tetherline/TetherlineC");
 
 	@Test
 	void noClassOfTheMainSourcesNamesOneThatOnlyAClientHas() throws IOException, URISyntaxException {

@@ -1,8 +1,14 @@
 package com.aidandevelops.tetherline.client;
 
+import org.jspecify.annotations.Nullable;
+
 import com.aidandevelops.tetherline.core.ConnectionProbe;
 
-/** What the spool shows, worked out from the connection checks and the time. */
+/**
+ * What the spool shows, worked out from the connection checks and the time: what a pole placed at the player's feet would
+ * connect to or, while one would go somewhere else, what it would connect to there. For a moment also how the last pole
+ * the player placed turned out.
+ */
 public final class SpoolGauge {
 	public enum State {
 		/** Nothing: no pole is in range. */
@@ -11,24 +17,46 @@ public final class SpoolGauge {
 		CONNECTED,
 		/** The line there would be, and that something stands in the way. */
 		BLOCKED,
-		/** An empty spool, for a moment after the player went too far. */
+		/**
+		 * An empty spool: for a moment after the player went too far, and for as long as they aim at a place that no line
+		 * reaches while there is something to show for where they stand.
+		 */
 		SNAPPED
 	}
 
+	/** How the pole that the player has just placed turned out. */
+	public enum Sign {
+		/** None was placed lately. */
+		NONE,
+		/** It was linked to others. */
+		LINKED,
+		/** It stands by itself. */
+		ALONE
+	}
+
 	static final long SNAPPED_MILLIS = 2_000;
+	static final long SIGN_MILLIS = 1_500;
 	/** With this part of the line left, or less, the thread is red. */
 	private static final double LOW_LINE = 0.25;
 
 	private State state = State.HIDDEN;
 	private double lineLeft;
 	private long snappedAtMillis;
+	/** What a check of the place aimed at found, or null while none is aimed at. */
+	private ConnectionProbe.@Nullable State aimedState;
+	private double aimedLineLeft;
+	private Sign sign = Sign.NONE;
+	private boolean signIsAnchor;
+	private long signAtMillis;
 
 	void reset() {
 		state = State.HIDDEN;
+		aimedState = null;
+		sign = Sign.NONE;
 	}
 
 	/**
-	 * Takes in a connection check.
+	 * Takes in a connection check at the player's feet.
 	 *
 	 * @param lastPoleStands whether the pole of the check before this one still exists: when it was removed, the line
 	 *                       did not snap
@@ -46,20 +74,65 @@ public final class SpoolGauge {
 				}
 			}
 		}
-		lineLeft = probe.state() == ConnectionProbe.State.NONE ? 0.0 : 1.0 - probe.distance() / linkDistance;
+		lineLeft = lineLeft(probe, linkDistance);
+	}
+
+	/**
+	 * Takes in a check of the place aimed at, which is what is shown until there is none.
+	 *
+	 * @param probe null if a pole placed now would stand at the player's feet
+	 */
+	void aim(@Nullable ConnectionProbe probe, double linkDistance) {
+		aimedState = probe == null ? null : probe.state();
+		aimedLineLeft = probe == null ? 0.0 : lineLeft(probe, linkDistance);
+	}
+
+	private static double lineLeft(ConnectionProbe probe, double linkDistance) {
+		return probe.state() == ConnectionProbe.State.NONE ? 0.0 : 1.0 - probe.distance() / linkDistance;
+	}
+
+	/** Takes in that the player has placed a pole. */
+	void placed(boolean linked, boolean anchor, long nowMillis) {
+		sign = linked ? Sign.LINKED : Sign.ALONE;
+		signIsAnchor = anchor;
+		signAtMillis = nowMillis;
 	}
 
 	public State state(long nowMillis) {
-		return state == State.SNAPPED && nowMillis - snappedAtMillis >= SNAPPED_MILLIS ? State.HIDDEN : state;
+		State atFeet = state == State.SNAPPED && nowMillis - snappedAtMillis >= SNAPPED_MILLIS ? State.HIDDEN : state;
+		if (aimedState == null) {
+			return atFeet;
+		}
+		return switch (aimedState) {
+			case CONNECTED -> State.CONNECTED;
+			case BLOCKED -> State.BLOCKED;
+			case NONE -> atFeet == State.HIDDEN ? State.HIDDEN : State.SNAPPED;
+		};
 	}
 
 	/** From 1 at the pole to 0 at the end of the line. */
 	public double lineLeft() {
-		return lineLeft;
+		return aimedState == null ? lineLeft : aimedLineLeft;
 	}
 
 	/** Whether the thread is red: near the end of the line, and always when there is no connection. */
 	boolean isWarning() {
-		return state != State.CONNECTED || lineLeft <= LOW_LINE;
+		boolean connected = aimedState == null ? state == State.CONNECTED : aimedState == ConnectionProbe.State.CONNECTED;
+		return !connected || lineLeft() <= LOW_LINE;
+	}
+
+	/** Whether a pole is in range of where one placed now would stand, in sight or not. */
+	boolean hasLine() {
+		return aimedState == null ? state == State.CONNECTED || state == State.BLOCKED
+				: aimedState != ConnectionProbe.State.NONE;
+	}
+
+	public Sign sign(long nowMillis) {
+		return nowMillis - signAtMillis >= SIGN_MILLIS ? Sign.NONE : sign;
+	}
+
+	/** Whether the pole that the {@link #sign} is about is an anchor. */
+	boolean signIsAnchor() {
+		return signIsAnchor;
 	}
 }

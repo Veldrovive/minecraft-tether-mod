@@ -87,7 +87,9 @@ public final class YaclConfigScreen {
 						slider("draw_distance", TetherlineConfig.DRAW_DISTANCE, "blocks",
 								settings -> settings.drawDistance, value -> config.drawDistance = value),
 						tickBox("click_removes_pole",
-								settings -> settings.clickRemovesPole, value -> config.clickRemovesPole = value)))
+								settings -> settings.clickRemovesPole, value -> config.clickRemovesPole = value),
+						tickBox("pickaxe_places_pole",
+								settings -> settings.pickaxePlacesPole, value -> config.pickaxePlacesPole = value)))
 				.category(category("look",
 						style, tetherColor,
 						color("anchor_color", settings -> settings.anchorColor, value -> config.anchorColor = value),

@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
 
 import com.aidandevelops.tetherline.Tetherline;
 import com.aidandevelops.tetherline.core.TetherSet;
@@ -12,15 +13,20 @@ import com.aidandevelops.tetherline.io.TetherNbt;
 import com.aidandevelops.tetherline.network.Refusal;
 import com.aidandevelops.tetherline.network.TetherPayloads;
 
-/** Listens to a server that has the mod and keeps {@link TetherWorld} the same as what it says. Game thread only. */
+/**
+ * Listens to a server that has the mod and keeps {@link TetherWorld} the same as what it says. Tells the spool of the poles
+ * that this player has placed. Game thread only.
+ */
 public final class ServerTethers {
 	private final Minecraft client = Minecraft.getInstance();
 	private final TetherWorld world;
+	private final SpoolGauge spool;
 	/** Whether to tell the player that the server's version is another, once they can see it. */
 	private boolean versionToTell;
 
-	public ServerTethers(TetherWorld world) {
+	public ServerTethers(TetherWorld world, SpoolGauge spool) {
 		this.world = world;
+		this.spool = spool;
 	}
 
 	public void register() {
@@ -28,8 +34,12 @@ public final class ServerTethers {
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.WholeSet.TYPE,
 				(set, context) -> world.showServerSet(client, set.tethers()));
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.PolePlaced.TYPE,
-				(pole, context) -> change(tethers -> tethers.add(pole.id(), pole.position(), pole.anchor(), pole.owner(),
-						pole.linkedTo(), pole.others())));
+				(pole, context) -> change(tethers -> {
+					tethers.add(pole.id(), pole.position(), pole.anchor(), pole.owner(), pole.linkedTo(), pole.others());
+					if (context.player().getUUID().equals(pole.owner())) {
+						spool.placed(!pole.linkedTo().isEmpty(), pole.anchor(), Util.getMillis());
+					}
+				}));
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.PoleRemoved.TYPE,
 				(pole, context) -> change(tethers -> tethers.remove(pole.id(), pole.others())));
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.AnchorSwitched.TYPE,

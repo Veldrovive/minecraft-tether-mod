@@ -18,7 +18,7 @@ import com.aidandevelops.tetherline.render.TetherStyle;
 
 /**
  * Takes the same pictures every time it is run on a copy of the same save, so that those of two builds can be compared by a
- * program: every pole there is from all sides, and the spool in every state and size. Nothing moves in them, in a closed
+ * program: every pole there is from all sides, and the spool in every state and size and with each sign. Nothing moves in them, in a closed
  * room.
  */
 final class StillsSelfTest extends TrailSelfTest {
@@ -33,6 +33,8 @@ final class StillsSelfTest extends TrailSelfTest {
 	private final PlayerConnection connection;
 	private SpoolGauge.State shown = SpoolGauge.State.HIDDEN;
 	private double lineLeft;
+	private SpoolGauge.Sign sign = SpoolGauge.Sign.NONE;
+	private boolean signIsAnchor;
 
 	StillsSelfTest(TetherWorld world, TetherActions actions, PlayerConnection connection) {
 		super(world, actions);
@@ -66,6 +68,9 @@ final class StillsSelfTest extends TrailSelfTest {
 			PerfProbe.set(spool, "state", shown);
 			PerfProbe.set(spool, "lineLeft", lineLeft);
 			PerfProbe.set(spool, "snappedAtMillis", Util.getMillis());
+			PerfProbe.set(spool, "sign", sign);
+			PerfProbe.set(spool, "signIsAnchor", signIsAnchor);
+			PerfProbe.set(spool, "signAtMillis", Util.getMillis());
 		}
 		super.tick();
 	}
@@ -128,8 +133,39 @@ final class StillsSelfTest extends TrailSelfTest {
 				settings.spoolCorner = corner;
 				settings.style = corner == Corner.TOP_LEFT ? TetherStyle.GLOW : TetherStyle.CHAIN;
 			}));
-			takeSpool("stills-spool-" + corner.name().toLowerCase(Locale.ROOT));
+			takeSpool("stills-spool-" + nameOf(corner));
 		}
+		takeSigns();
+	}
+
+	/** In the default size and in the largest, in which the pixels can be told apart. */
+	private void takeSigns() {
+		use(TetherStyle.GLOW);
+		for (Corner corner : List.of(Corner.BOTTOM_RIGHT, Corner.BOTTOM_LEFT)) {
+			for (float scale : new float[] {1.0F, 3.0F}) {
+				script.run(() -> change(settings -> {
+					settings.spoolCorner = corner;
+					settings.spoolScale = scale;
+				}));
+				String name = "stills-sign-" + nameOf(corner) + "-size-" + scale;
+				takeSign(name + "-linked-tether", SpoolGauge.Sign.LINKED, false);
+				takeSign(name + "-linked-anchor", SpoolGauge.Sign.LINKED, true);
+				takeSign(name + "-alone", SpoolGauge.Sign.ALONE, false);
+			}
+		}
+	}
+
+	private void takeSign(String name, SpoolGauge.Sign placed, boolean anchor) {
+		script.run(() -> {
+			sign = placed;
+			signIsAnchor = anchor;
+		});
+		show(SpoolGauge.State.CONNECTED, 1.0);
+		script.screenshot(name);
+	}
+
+	private static String nameOf(Corner corner) {
+		return corner.name().toLowerCase(Locale.ROOT);
 	}
 
 	private void takeSpool(String name) {

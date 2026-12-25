@@ -1,5 +1,7 @@
 package com.aidandevelops.tetherline.client;
 
+import java.util.Objects;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Util;
@@ -7,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.TetherlineConfig;
 import com.aidandevelops.tetherline.core.ConnectionProbe;
+import com.aidandevelops.tetherline.core.PolePosition;
 import com.aidandevelops.tetherline.core.TetherRules;
 import com.aidandevelops.tetherline.core.TetherSet;
 import com.aidandevelops.tetherline.render.TetherRenderer;
@@ -15,7 +18,8 @@ import com.aidandevelops.tetherline.world.BlockSight;
 /**
  * Keeps track of which pole the player is connected to, by asking what a pole placed now would link to: a few times a
  * second, only once a second when the player has kept still for one, and at once when a tether was placed, switched or
- * removed or the settings changed. Does nothing where no pole is near. Tells the renderer and the spool. Game thread only.
+ * removed or the settings changed. Does nothing where no pole is near. Tells the renderer and the spool. While Shift is
+ * held, the spool is also told what a pole placed on the block looked at would link to. Game thread only.
  */
 public final class PlayerConnection {
 	private static final int TICKS_BETWEEN_CHECKS = 5;
@@ -46,6 +50,8 @@ public final class PlayerConnection {
 	private boolean sightUndecided;
 	/** What the rule did not use of its sight tests in a check, which the ribbon may: a check never costs more than those. */
 	private int raysLeft;
+	/** Where a pole placed with Shift held would stand, as last checked, or null if none would. */
+	private @Nullable PolePosition checkedAim;
 
 	public PlayerConnection(TetherWorld world, TetherRenderer renderer) {
 		this.world = world;
@@ -60,7 +66,7 @@ public final class PlayerConnection {
 		return spool;
 	}
 
-	/** What the last check found, or null before the first one in a dimension. */
+	/** What the last check at the player's feet found, or null before the first one in a dimension. */
 	public @Nullable ConnectionProbe probe() {
 		return probe;
 	}
@@ -72,6 +78,7 @@ public final class PlayerConnection {
 			checkedSet = tethers;
 			checkedVersion = -1;
 			probe = null;
+			checkedAim = null;
 			spool.reset();
 		}
 		LocalPlayer player = client.player;
@@ -82,15 +89,33 @@ public final class PlayerConnection {
 			if (probe != ConnectionProbe.NONE) {
 				take(ConnectionProbe.NONE, player, tethers);
 			}
+			checkAim(null, player, tethers);
 			return;
 		}
 		ticksSinceCheck++;
 		boolean asChecked = tethers.version() == checkedVersion && isAsChecked(player, tethers);
-		if (tethers.version() != checkedVersion || ticksSinceCheck >= (asChecked && checksUnchanged >= CHECKS_BEFORE_REST
-				? TICKS_BETWEEN_CHECKS_AT_REST : TICKS_BETWEEN_CHECKS)) {
+		boolean due = tethers.version() != checkedVersion || ticksSinceCheck >= (asChecked
+				&& checksUnchanged >= CHECKS_BEFORE_REST ? TICKS_BETWEEN_CHECKS_AT_REST : TICKS_BETWEEN_CHECKS);
+		if (due) {
 			checksUnchanged = asChecked ? checksUnchanged + 1 : 0;
 			check(player, tethers);
 		}
+		PolePosition aim = aim(client, player);
+		if (due || !Objects.equals(aim, checkedAim)) {
+			checkAim(aim, player, tethers);
+		}
+	}
+
+	/** Where a pole would stand that is placed now on the block looked at, or null if it would stand at the feet. */
+	private static @Nullable PolePosition aim(Minecraft client, LocalPlayer player) {
+		return client.gui.screen() == null && client.hasShiftDown() ? new BlockSight(player.level()).lookedAt(player) : null;
+	}
+
+	/** Only for the spool: which pole the player is connected to goes by where they stand. */
+	private void checkAim(@Nullable PolePosition aim, LocalPlayer player, TetherSet tethers) {
+		checkedAim = aim;
+		spool.aim(aim == null ? null : tethers.probe(aim, world.rules(), new BlockSight(player.level())),
+				world.linkDistance());
 	}
 
 	/** Whether a check now could only differ from the last one by what has happened to the blocks around the player. */

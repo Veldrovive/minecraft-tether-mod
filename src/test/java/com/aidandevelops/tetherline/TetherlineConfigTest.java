@@ -67,6 +67,7 @@ class TetherlineConfigTest {
 		config.linkDistance = 32;
 		config.drawDistance = 128;
 		config.clickRemovesPole = false;
+		config.pickaxePlacesPole = false;
 		config.style = TetherStyle.CHAIN;
 		config.tetherColor = 0x00000A;
 		config.anchorColor = 0xFF00FF;
@@ -106,6 +107,12 @@ class TetherlineConfigTest {
 	void defaultsAreWithinTheirRanges() throws IOException {
 		JsonFile.write(file, new TetherlineConfig());
 		assertSameSettings(new TetherlineConfig(), TetherlineConfig.read(file));
+	}
+
+	@Test
+	void aPickaxePlacesPolesUnlessItIsSwitchedOff() throws IOException {
+		assertTrue(read("{\"clickRemovesPole\": false}").pickaxePlacesPole);
+		assertFalse(read("{\"pickaxePlacesPole\": false}").pickaxePlacesPole);
 	}
 
 	@Test

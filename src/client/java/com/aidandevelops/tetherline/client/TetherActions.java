@@ -3,6 +3,7 @@ package com.aidandevelops.tetherline.client;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
 
 import com.aidandevelops.tetherline.core.Marks;
 import com.aidandevelops.tetherline.core.Placement;
@@ -13,16 +14,18 @@ import com.aidandevelops.tetherline.network.TetherPayloads;
 import com.aidandevelops.tetherline.world.BlockSight;
 
 /**
- * What the keys, the attack click and the inventory button do. A refusal is explained above the hotbar. If the server
+ * What the keys, the clicks and the inventory button do. A refusal is explained above the hotbar. If the server
  * keeps the tethers this only asks it: nothing changes here until it answers. Game thread only.
  */
 public final class TetherActions {
 	private final TetherWorld world;
 	private final LookedAtPole lookedAt;
+	private final SpoolGauge spool;
 
-	public TetherActions(TetherWorld world, LookedAtPole lookedAt) {
+	public TetherActions(TetherWorld world, LookedAtPole lookedAt, SpoolGauge spool) {
 		this.world = world;
 		this.lookedAt = lookedAt;
+		this.spool = spool;
 	}
 
 	/** Removes the pole looked at, or places a tether if there is none. */
@@ -43,6 +46,11 @@ public final class TetherActions {
 			TetherSet tethers = world.tethers();
 			tethers.setAnchor(pole, !tethers.isAnchor(pole));
 		}
+	}
+
+	/** Whatever pole is looked at. */
+	public void placeTether(LocalPlayer player) {
+		place(player, false);
 	}
 
 	void placeAnchor(LocalPlayer player) {
@@ -104,8 +112,9 @@ public final class TetherActions {
 
 	/** In this client's own set. */
 	private void place(LocalPlayer player, PolePosition position, boolean anchor, BlockSight sight) {
-		if (world.tethers().place(position, anchor, world.rules(), sight) instanceof Placement.TooClose) {
-			player.sendOverlayMessage(Refusal.TOO_CLOSE.message());
+		switch (world.tethers().place(position, anchor, world.rules(), sight)) {
+			case Placement.TooClose tooClose -> player.sendOverlayMessage(Refusal.TOO_CLOSE.message());
+			case Placement.Placed placed -> spool.placed(!placed.linkedTo().isEmpty(), anchor, Util.getMillis());
 		}
 	}
 }

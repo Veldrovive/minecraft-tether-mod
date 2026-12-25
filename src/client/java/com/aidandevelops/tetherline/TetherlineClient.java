@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tetherline.client.InventoryButton;
 import com.aidandevelops.tetherline.client.LookedAtPole;
+import com.aidandevelops.tetherline.client.PickaxeClick;
 import com.aidandevelops.tetherline.client.PlayerConnection;
 import com.aidandevelops.tetherline.client.PoleClick;
 import com.aidandevelops.tetherline.client.PoleHint;
@@ -32,6 +33,8 @@ public final class TetherlineClient implements ClientModInitializer {
 	private static final PoleLighting POLE_LIGHTING = new PoleLighting();
 	private static final TetherRenderer RENDERER = new TetherRenderer();
 	private static final TetherWorld WORLD = new TetherWorld(RENDERER);
+	/** Null until the mod has started. */
+	private static @Nullable PickaxeClick pickaxeClick;
 
 	/** For whatever mod makes the light, which starts on its own. */
 	public static PoleLighting poleLighting() {
@@ -43,6 +46,18 @@ public final class TetherlineClient implements ClientModInitializer {
 		return Minecraft.getInstance().getSingleplayerServer() == null ? WORLD.serverRules() : null;
 	}
 
+	/** See {@link PickaxeClick#takesUse}. */
+	public static boolean takesUse(boolean fresh) {
+		return pickaxeClick != null && pickaxeClick.takesUse(fresh);
+	}
+
+	/** See {@link PickaxeClick#clickUnused}. */
+	public static void useClickUnused() {
+		if (pickaxeClick != null) {
+			pickaxeClick.clickUnused();
+		}
+	}
+
 	private static int brightnessWithoutPoles(BlockPos block) {
 		return Minecraft.getInstance().level.getMaxLocalRawBrightness(block);
 	}
@@ -50,19 +65,20 @@ public final class TetherlineClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		RENDERER.register();
-		ServerTethers serverTethers = new ServerTethers(WORLD);
+		PlayerConnection connection = new PlayerConnection(WORLD, RENDERER);
+		ServerTethers serverTethers = new ServerTethers(WORLD, connection.spool());
 		serverTethers.register();
 		SingleplayerImport.register();
 		LookedAtPole lookedAt = new LookedAtPole(WORLD);
-		TetherActions actions = new TetherActions(WORLD, lookedAt);
+		TetherActions actions = new TetherActions(WORLD, lookedAt, connection.spool());
 		TetherKeys keys = new TetherKeys(actions, new PoleMarking(WORLD, lookedAt, actions));
 		PoleHint hint = new PoleHint(WORLD, lookedAt, keys);
 		hint.register();
 		InventoryButton inventoryButton = new InventoryButton(actions, keys);
 		inventoryButton.register();
-		PlayerConnection connection = new PlayerConnection(WORLD, RENDERER);
 		SpoolHud.register(connection.spool(), inventoryButton::isShown);
 		TetherlineConfig config = TetherlineConfig.get();
+		pickaxeClick = PickaxeClick.of(Minecraft.getInstance(), config, connection.spool(), actions);
 		TetherServer.get().useHostRules(config.hostRules(), null);
 		config.onChange(() -> TetherServer.get().useHostRules(config.hostRules(),
 				Minecraft.getInstance().getSingleplayerServer()));

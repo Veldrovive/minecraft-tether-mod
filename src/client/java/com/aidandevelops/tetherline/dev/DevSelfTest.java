@@ -33,6 +33,7 @@ public final class DevSelfTest {
 			case "marks" -> new MarksSelfTest(world, actions, lookedAt, hint);
 			case "mounts" -> new MountsSelfTest(world, actions, connection, lookedAt);
 			case "perf" -> new PerfSelfTest(renderer, world, connection, lookedAt, hint);
+			case "pickaxe" -> new PickaxeSelfTest(world, actions, connection);
 			case "play" -> new PlaySelfTest(world, actions, connection, lookedAt, hint);
 			case "play-verify" -> new PlayVerifySelfTest(world);
 			case "ribbon" -> new RibbonSelfTest(renderer, world, actions);

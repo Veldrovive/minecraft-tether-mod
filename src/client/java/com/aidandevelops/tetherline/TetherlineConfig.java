@@ -86,6 +86,7 @@ public final class TetherlineConfig {
 	public int linkDistance = (int) TetherRules.DEFAULT.linkDistance();
 	public int drawDistance = TetherLook.DEFAULT_DRAW_DISTANCE;
 	public boolean clickRemovesPole = true;
+	public boolean pickaxePlacesPole = true;
 
 	public TetherStyle style = TetherStyle.GLOW;
 	/** Colours are 0xRRGGBB. */

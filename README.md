@@ -34,6 +34,7 @@ builds yet, so a jar is identified by the commit it was built from.
 | Shift + `K` | The same with an anchor |
 | `U` | While looking at a pole, open the menu of colors to mark it with; `U` again picks the last color used |
 | Shift + `U` | While looking at a pole, mark it with the last color at once, or take that mark away again |
+| Right click with a pickaxe in the hand | While the spool shows a line, place a tether where you stand, if the click does nothing else; with Shift held, on the block you look at, before anything else |
 | Left click on a pole | Remove it, and leave what is behind it alone; holding the button to mine never removes one |
 | Anchor icon in the inventory | Place an anchor where you stand |
 | `/tetherline clear <radius>` | Remove all tethers within so many blocks, and link what is left around them; repeat within 10 seconds to confirm |
@@ -43,7 +44,14 @@ builds yet, so a jar is identified by the commit it was built from.
 In single-player and on a server with the mod, `/tetherline` is the server's command instead (see "Server"), which
 does not ask for confirmation.
 
-The keys are in the "Tetherline" category of the Controls screen; the click is whatever the game's own attack key is.
+The keys are in the "Tetherline" category of the Controls screen; the clicks are whatever the game's own attack and use
+keys are.
+
+**With a pickaxe.** Without Shift the right click places a tether only if it does nothing else: a chest opens, and a torch
+in the other hand is placed, as usual. With Shift held and a block in reach the tether comes first, also before the
+other hand: no torch is placed. While you are mining a block the game gives the right click to nothing, so it places
+a tether then too, whatever the other hand holds. It never removes a pole, and holding the button places no more than
+the one of the press.
 
 **Poles and links.** A line never passes through a block. A pole cannot be placed within a block of another. If you
 are connected to a pole when you place one, the new pole links to it. A pole stands on the ground under you, up to 4
@@ -91,13 +99,20 @@ you lose the connection to the nearest pole, and a line is drawn to you. It star
 that leave that pole, so it slides along beside you as you follow them, and at the pole itself if it has no lines or
 they are out of your sight. Only the picture does this: what counts is still the distance to the pole and the sight of it.
 
+The spool goes by the place where the next pole would stand: your feet or, while Shift is held, the block you look at if
+it is within reach. The line to you always goes by where you stand.
+
 | Spool | Meaning |
 | --- | --- |
 | Full to a quarter left, in the line's color | Connected; the thread shrinks as you walk away |
 | Red, a quarter or less left | About to break |
 | Red, with a bar across the line running off it | A pole is in reach but a wall is in the way |
-| Empty and red | Just lost the connection |
+| Empty and red | Just lost the connection; with Shift held, no line reaches the place you look at |
+| A small pole beside it, its band lit and the line running into it | The pole you just placed is linked; an anchor has its color and a tip |
+| A small pole beside it, gray and without a line | The pole you just placed is linked to nothing |
 | Not shown | No pole in reach |
+
+The small pole goes after a second and a half.
 
 **Looking at a pole.** You look at a pole when it is the first thing under the crosshair, within 6 blocks: a block or
 a mob in front of it gets the click as usual. Grass, flowers, torches and other blocks you can walk through do not
@@ -132,6 +147,7 @@ and so is "Poles cast light" where the server does not allow it.
 | Tethers | Link distance | 16 blocks | 8 to 48 |
 | Tethers | Draw distance | 256 blocks | 64 to 512 |
 | Tethers | Click a pole to remove it | on | |
+| Tethers | Right-click with a pickaxe places a tether | on | |
 | Look | Style | Glow | Glow, Rope, Chain |
 | Look | Tether color (Glow only) | `#28D7FF` | |
 | Look | Anchor color | `#FFC02E` | |
@@ -216,9 +232,10 @@ read a file that this one has written, and moves it aside as `.unreadable`.
 
 ## Status
 
-Everything above is built. It was checked by unit tests (`./gradlew test`, 302 tests), by scripted runs in the real
+Everything above is built. It was checked by unit tests (`./gradlew test`, 318 tests), by scripted runs in the real
 game on the Vulkan backend with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and with two
-players (see "Test in the game"). Not yet tried: physical key and mouse presses, the OpenGL backend with the current
+players (see "Test in the game"). Not yet tried: the click with a pickaxe, the spool for the place aimed at and its sign
+in the running game, physical key and mouse presses, the OpenGL backend with the current
 drawing, the styles in motion or under water, and a client and server whose versions do not understand each other.
 
 ## Build
@@ -247,13 +264,16 @@ compiled against are in `gradle.properties`; keep them in step with the installe
 | `src/main/resources` | `fabric.mod.json` and the English texts |
 | `src/client/java/.../render` | Drawing: cell meshes, pipelines, styles |
 | `src/client/java/.../client` | Keys, clicks, the client's command, the spool, the hint, the inventory icon, the menu of marks, which poles are lit, following a server |
+| `src/client/java/.../mixin` | The one change to the game's own code |
 | `src/client/java/.../compat` | Mod Menu, YetAnotherConfigLib and LambDynamicLights, each in the one class that touches it |
 | `src/client/java/.../dev` | The scripted self-tests; they run only when asked for on the command line |
-| `src/client/resources` | Shaders |
+| `src/client/resources` | Shaders and the list of mixins |
 | `src/test/java` | Unit tests |
 | `tools/launch_test.py` | Starts the game for a self-test without the launcher (macOS, Apple Silicon) |
 
-There are no mixins and no access wideners.
+There is one mixin, on the client's `Minecraft` class: it offers the mod each use of the use key before the game
+does anything with it, and tells it of a click that the game had no use for. Both are for placing a tether with a
+pickaxe in the hand. There are no access wideners.
 
 ## Test in the game
 
@@ -297,6 +317,11 @@ each and what `/tetherline relink` and `clear <radius>` do to them, and saves `s
 `marks` lays the trail once more, places a tether and an anchor on the floor and on a wall and a tether on a ceiling, and
 marks them with the menu, by real mouse events, and with Shift and `U`. It saves `screenshots/marks-menu*.png` and
 `screenshots/marks-<view>-<style>.png`. It needs a save without tethers and no `config/tetherline.json`.
+`pickaxe` lays the trail and clicks the use key past its end, through the game's own key handling: with a pickaxe,
+connected, behind a wall and out of range, with other things in the hand, with a torch in the other hand, with Shift
+held at a wall that is in range while the player is not, on a crafting table, with the key held down on the way, and with the setting off. It checks which
+clicks place a pole, what the spool shows for the place aimed at, and its sign for the pole just placed. It
+saves `screenshots/pickaxe-*.png`. It needs a save without tethers and no `config/tetherline.json`.
 `play-verify`, started after `play`, `mounts` or `marks` on the same save, checks that the same tethers were loaded from the
 save, and then clears them. It also checks the move of old files: before it, put a file with tethers in the old format
 at `<game folder>/tetherline/singleplayer/<save folder>/minecraft%3Athe_nether.dat`.
@@ -312,7 +337,7 @@ It expects the default settings and leaves others, so delete `<game folder>/conf
 
 `perf` measures what the mod costs, by the Java Flight Recorder: counts go to the log and recordings to `<game folder>/perf`.
 `-Dtetherline.perf=<stage>,...` picks from `unused`, `far`, `ordinary`, `torches`, `styles`, `heavy`, `server`, `keys`, `churn`, `lights` and `shaft`.
-`stills` takes the same 265 pictures of poles and of the spool on every copy of a save, to compare two builds pixel by pixel.
+`stills` takes the same 277 pictures of poles and of the spool on every copy of a save, to compare two builds pixel by pixel.
 
 The modes for a server need a throwaway one in offline mode, with the default rules. They log `Self-test: WAITING for
 someone to ...` when something has to be done from its console, such as making the player an operator, changing a rule
