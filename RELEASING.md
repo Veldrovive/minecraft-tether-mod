@@ -30,8 +30,10 @@ color nor the game's own logo.
 - A project made with the help of AI must switch on "Contains AI-generated content" in its settings, on the Disclosures
   tab. Here that is for code and text.
 
-The code of this mod was written by an AI assistant to Aidan's design. Whether that passes is Modrinth's decision. See
-the [rules](https://modrinth.com/legal/rules) and the
+All of this mod's code was written by an AI coding agent, to Aidan's design and direction, and the disclosure says
+exactly that: the code is entirely written by a coding agent, and the page text was written with one. Aidan read the
+rules on 2026-12-25 and judges the mod to be within them. Every image on the page (the icon, the gallery, anything in
+the description) is his own work. See the [rules](https://modrinth.com/legal/rules) and the
 [announcement](https://modrinth.com/news/article/ai-policy-and-disclosures/).
 
 **The projects.** Create one on each site, by hand and in Aidan's own account:
