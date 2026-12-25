@@ -11,7 +11,11 @@ Aidan's own server and its hostname, and every commit carries his email address.
 it may be public, or publish from a fresh history.
 
 **The icon.** A square PNG made by Aidan himself, a drawing or an in-game screenshot, at
-`src/main/resources/assets/tethercrumbs/icon.png`, and `"icon": "assets/tethercrumbs/icon.png"` in `fabric.mod.json`.
+`src/main/resources/assets/tethercrumbs/icon.png`, which `fabric.mod.json` names as the mod's icon. The file there now
+is a placeholder: the spool joined to an anchor, filled in from the rectangles the mod's own code draws
+(`publish/icon-reference/` has it at more sizes). It is the output of AI-written code, so replace it with his own
+drawing before a jar that holds it, or a page that shows it, is published; until then the disclosure's sentences about
+the artwork and about the jar holding no images do not cover it.
 The same image is the logo on both sites. CurseForge wants at least 400 × 400 pixels, and neither a blank square of one
 color nor the game's own logo.
 
