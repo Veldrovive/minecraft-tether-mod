@@ -234,8 +234,8 @@ read a file that this one has written, and moves it aside as `.unreadable`.
 
 Everything above is built. It was checked by unit tests (`./gradlew test`, 318 tests), by scripted runs in the real
 game on the Vulkan backend with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and with two
-players (see "Test in the game"). Not yet tried: the click with a pickaxe, the spool for the place aimed at and its sign
-in the running game, physical key and mouse presses, the OpenGL backend with the current
+players (see "Test in the game"). Not yet tried: the click with a pickaxe while a block is being mined, physical key
+and mouse presses, the OpenGL backend with the current
 drawing, the styles in motion or under water, and a client and server whose versions do not understand each other.
 
 ## Build
