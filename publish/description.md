@@ -39,4 +39,4 @@ All keys can be changed in the "Tether Crumbs" category of the Controls screen, 
 
 ## How it was made
 
-All of this mod's code was written by an AI coding agent (Claude), to the author's design and direction, and checked by unit tests and by scripted runs in the game. The artwork and screenshots on this page are the author's own.
+All of this mod's code was written by an AI coding agent (Claude), to the author's design and direction, and checked by unit tests and by scripted runs in the game. The icon is a placeholder for now, a picture of the spool as that code draws it in the game; the screenshots on this page are the author's own.

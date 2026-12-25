@@ -13,9 +13,9 @@ it may be public, or publish from a fresh history.
 **The icon.** A square PNG made by Aidan himself, a drawing or an in-game screenshot, at
 `src/main/resources/assets/tethercrumbs/icon.png`, which `fabric.mod.json` names as the mod's icon. The file there now
 is a placeholder: the spool joined to an anchor, filled in from the rectangles the mod's own code draws
-(`publish/icon-reference/` has it at more sizes). It is the output of AI-written code, so replace it with his own
-drawing before a jar that holds it, or a page that shows it, is published; until then the disclosure's sentences about
-the artwork and about the jar holding no images do not cover it.
+(`publish/icon-reference/` has it at more sizes). It is the output of AI-written code, not of an image generator, and
+Aidan chose to show it on both sites until his own drawing exists. The disclosure and the description say that the icon
+is such a placeholder; when his drawing replaces it, take those sentences out again.
 The same image is the logo on both sites. CurseForge wants at least 400 × 400 pixels, and neither a blank square of one
 color nor the game's own logo.
 
@@ -36,8 +36,8 @@ color nor the game's own logo.
 
 All of this mod's code was written by an AI coding agent, to Aidan's design and direction, and the disclosure says
 exactly that: the code is entirely written by a coding agent, and the page text was written with one. Aidan read the
-rules on 2026-12-25 and judges the mod to be within them. Every image on the page (the icon, the gallery, anything in
-the description) is his own work. See the [rules](https://modrinth.com/legal/rules) and the
+rules on 2026-12-25 and judges the mod to be within them. Every image on the page (the gallery, anything in the
+description) is his own work, except the placeholder icon described above. See the [rules](https://modrinth.com/legal/rules) and the
 [announcement](https://modrinth.com/news/article/ai-policy-and-disclosures/).
 
 **The projects.** Create one on each site, by hand and in Aidan's own account:
