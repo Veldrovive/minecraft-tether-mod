@@ -7,7 +7,11 @@
 	"authors": [
 		"Aidan Dempster"
 	],
-	"license": "All-Rights-Reserved",
+	"contact": {
+		"sources": "https://github.com/Veldrovive/minecraft-tether-mod",
+		"issues": "https://github.com/Veldrovive/minecraft-tether-mod/issues"
+	},
+	"license": "MIT",
 	"environment": "*",
 	"entrypoints": {
 		"main": [

@@ -1,6 +1,7 @@
 plugins {
 	// The non-remapping Loom for unobfuscated Minecraft (26.1 and later).
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'me.modmuss50.mod-publish-plugin' version "${mod_publish_plugin_version}"
 }
 
 repositories {
@@ -61,4 +62,50 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = 25
+}
+
+jar {
+	// A local, because the configuration cache does not allow the closure to refer to the project.
+	def projectName = project.name
+	inputs.property "projectName", projectName
+
+	from("LICENSE") {
+		rename { "${it}_${projectName}" }
+	}
+}
+
+// Publishing to the mod sites: see RELEASING.md.
+publishMods {
+	// A dry run unless asked otherwise, so that nothing is uploaded by accident.
+	dryRun = providers.gradleProperty("publishForReal").map { it != "true" }.orElse(true)
+
+	file = jar.archiveFile
+	modLoaders.add("fabric")
+	type = STABLE
+	displayName = "Tether Crumbs ${project.version}"
+	changelog = providers.fileContents(layout.projectDirectory.file("publish/changelog.md")).asText
+
+	// A site is left out until its project exists and its id is in gradle.properties.
+	if (project.modrinth_project_id) {
+		modrinth {
+			accessToken = providers.environmentVariable("MODRINTH_TOKEN")
+			projectId = project.modrinth_project_id
+			minecraftVersions.add(project.minecraft_version)
+			requires("fabric-api")
+			optional("modmenu", "yacl", "lambdynamiclights")
+		}
+	}
+
+	if (project.curseforge_project_id) {
+		curseforge {
+			accessToken = providers.environmentVariable("CURSEFORGE_TOKEN")
+			projectId = project.curseforge_project_id
+			minecraftVersions.add(project.minecraft_version)
+			// The plugin's names since 2.0 for clientRequired and serverRequired.
+			client = true
+			server = false
+			requires("fabric-api")
+			optional("modmenu", "yacl", "lambdynamiclights")
+		}
+	}
 }

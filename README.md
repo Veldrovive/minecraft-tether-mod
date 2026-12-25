@@ -248,7 +248,8 @@ mise exec -- ./gradlew build
 ```
 
 The jar lands in `build/libs/tetherline-<version>.jar`. The versions of Minecraft, Fabric and the optional mods it is
-compiled against are in `gradle.properties`; keep them in step with the installed jars.
+compiled against are in `gradle.properties`; keep them in step with the installed jars. How a build is published on the
+mod sites is in `RELEASING.md`.
 
 ## Layout
 
@@ -270,6 +271,9 @@ compiled against are in `gradle.properties`; keep them in step with the installe
 | `src/client/resources` | Shaders and the list of mixins |
 | `src/test/java` | Unit tests |
 | `tools/launch_test.py` | Starts the game for a self-test without the launcher (macOS, Apple Silicon) |
+| `publish/` | The page text and the changelog for the mod sites |
+| `RELEASING.md` | How to publish a release |
+| `LICENSE` | The MIT license |
 
 There is one mixin, on the client's `Minecraft` class: it offers the mod each use of the use key before the game
 does anything with it, and tells it of a click that the game had no use for. Both are for placing a tether with a
@@ -353,4 +357,4 @@ Every launch opens a game window. A build goes into the real `mods` folder only 
 
 ## License
 
-All rights reserved. This is Aidan Dempster's private project.
+MIT, see `LICENSE`.
