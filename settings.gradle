@@ -10,4 +10,4 @@ pluginManagement {
 }
 
 // Matches the mod id.
-rootProject.name = 'tetherline'
+rootProject.name = 'tethercrumbs'

@@ -25,7 +25,7 @@ loom {
 	splitEnvironmentSourceSets()
 
 	mods {
-		tetherline {
+		tethercrumbs {
 			sourceSet sourceSets.main
 			sourceSet sourceSets.client
 		}
@@ -90,6 +90,8 @@ publishMods {
 		modrinth {
 			accessToken = providers.environmentVariable("MODRINTH_TOKEN")
 			projectId = project.modrinth_project_id
+			// Needed on the client, optional on the server.
+			environment = CLIENT_ONLY_SERVER_OPTIONAL
 			minecraftVersions.add(project.minecraft_version)
 			requires("fabric-api")
 			optional("modmenu", "yacl", "lambdynamiclights")
@@ -101,9 +103,9 @@ publishMods {
 			accessToken = providers.environmentVariable("CURSEFORGE_TOKEN")
 			projectId = project.curseforge_project_id
 			minecraftVersions.add(project.minecraft_version)
-			// The plugin's names since 2.0 for clientRequired and serverRequired.
+			// The environments the mod runs in, not where it is required: a server may have it too.
 			client = true
-			server = false
+			server = true
 			requires("fabric-api")
 			optional("modmenu", "yacl", "lambdynamiclights")
 		}

@@ -1,4 +1,4 @@
-# Tetherline
+# Tether Crumbs
 
 A Fabric mod for Minecraft Java 26.4. You drop tether poles as you go; poles that can see each other join
 with a drooping line, and the lines show the way back to an **anchor** (a base, a portal, a mine entrance). The idea is
@@ -19,7 +19,7 @@ jar on the server, everyone there who has the mod shares one set, kept in the wo
 - Optional: **Mod Menu** and **YetAnotherConfigLib** for the settings screen, **LambDynamicLights** for light from the
   poles. Without them the rest works the same, and the settings are changed in the config file.
 
-Put `tetherline-<version>.jar` (from `build/libs` after a build, see below) into the `mods` folder of the game folder
+Put `tethercrumbs-<version>.jar` (from `build/libs` after a build, see below) into the `mods` folder of the game folder
 of a Fabric 26.4 profile. On Aidan's Mac that is
 `~/Library/Application Support/minecraft/instances/fabric-26.4/mods`. The version number does not change between
 builds yet, so a jar is identified by the commit it was built from.
@@ -37,15 +37,15 @@ builds yet, so a jar is identified by the commit it was built from.
 | Right click with a pickaxe in the hand | While the spool shows a line, place a tether where you stand, if the click does nothing else; with Shift held, on the block you look at, before anything else |
 | Left click on a pole | Remove it, and leave what is behind it alone; holding the button to mine never removes one |
 | Anchor icon in the inventory | Place an anchor where you stand |
-| `/tetherline clear <radius>` | Remove all tethers within so many blocks, and link what is left around them; repeat within 10 seconds to confirm |
-| `/tetherline clear all` | Remove all tethers of this dimension; repeat within 10 seconds to confirm |
-| `/tetherline relink <radius>` | Choose the links anew among the tethers within so many blocks |
+| `/tethercrumbs clear <radius>` | Remove all tethers within so many blocks, and link what is left around them; repeat within 10 seconds to confirm |
+| `/tethercrumbs clear all` | Remove all tethers of this dimension; repeat within 10 seconds to confirm |
+| `/tethercrumbs relink <radius>` | Choose the links anew among the tethers within so many blocks |
 
-In single-player and on a server with the mod, `/tetherline` is the server's command instead (see "Server"), which
+In single-player and on a server with the mod, `/tethercrumbs` is the server's command instead (see "Server"), which
 does not ask for confirmation.
 
-The keys are in the "Tetherline" category of the Controls screen; the clicks are whatever the game's own attack and use
-keys are.
+The keys are in the "Tether Crumbs" category of the Controls screen; the clicks are whatever the game's own attack and
+use keys are.
 
 **With a pickaxe.** Without Shift the right click places a tether only if it does nothing else: a chest opens, and a torch
 in the other hand is placed, as usual. With Shift held and a block in reach the tether comes first, also before the
@@ -62,16 +62,16 @@ pole is between them: one that both have a clear line to and that is nearer to e
 other. Between equally long lines, where the poles stand decides. So poles in a row form a line, there are
 no triangles, a pole placed between two linked poles takes their link over, whatever can be connected is, and it does
 not matter in which order the poles were placed. Only the links around a pole change when it is placed or removed.
-`/tetherline clear <radius>` decides anew about all links within the link distance of what it removed.
+`/tethercrumbs clear <radius>` decides anew about all links within the link distance of what it removed.
 
 The spool tests the 8 nearest poles for a clear line. While it shows a connection, a pole placed now links. When it
 shows none, a pole can still link if more than 8 poles are in range and the first one in sight comes after those 8.
 
 In a crowd the work is bounded: a pole that is placed or removed changes links only among the 48 nearest, and tests at
-most 256 lines. A link that is missing after that comes with `/tetherline relink`.
+most 256 lines. A link that is missing after that comes with `/tethercrumbs relink`.
 
 A change of the link distance leaves the links that stand as they are, also those that are now too long;
-`/tetherline relink <radius>` decides anew about the links of all poles within so many blocks of you (up to 256), as
+`/tethercrumbs relink <radius>` decides anew about the links of all poles within so many blocks of you (up to 256), as
 far as the chunks are loaded. A linked pair counts as having a clear line, so a wall built through a line does not cut it.
 
 **On walls and ceilings.** With Shift held, `J` and `K` place a pole on the side of the block under the crosshair, as
@@ -171,7 +171,7 @@ and so is "Poles cast light" where the server does not allow it.
 | Light | Pole brightness | level 8 | 1 to 15 |
 | Light | Anchor brightness | level 12 | 1 to 15 |
 
-The settings and the last color used for marking are kept in `config/tetherline.json` in the game folder, which can also be edited by hand while the game
+The settings and the last color used for marking are kept in `config/tethercrumbs.json` in the game folder, which can also be edited by hand while the game
 is closed. Values out of range are brought into range, and a file that cannot be read gives the defaults.
 
 Light from the poles is only for the eye: mobs spawn as if it were not there. Only the 64 poles nearest you within 48
@@ -181,18 +181,18 @@ at dawn, the nearest ones first on and last off, at most four a second.
 ## Where the tethers are kept
 
 In single-player and on a server with the mod, in the world save:
-`<save>/dimensions/<namespace>/<dimension>/data/tetherline/tethers.dat`. The game writes it together with the rest of
+`<save>/dimensions/<namespace>/<dimension>/data/tethercrumbs/tethers.dat`. The game writes it together with the rest of
 the world, and a copy of the save has its tethers. A file that cannot be read is moved aside as `.unreadable`.
 
 Single-player tethers from before the mod kept them in the save, in
-`<game folder>/tetherline/singleplayer/<save folder>`, are moved into the save the first time that it is opened; the old
-files stay beside with `.imported` added to the name.
+`<game folder>/tethercrumbs/singleplayer/<save folder>`, are moved into the save the first time that it is opened; the
+old files stay beside with `.imported` added to the name.
 
-On a server without the mod, in `<game folder>/tetherline/multiplayer/<server address>/<dimension>.dat`: one file per
+On a server without the mod, in `<game folder>/tethercrumbs/multiplayer/<server address>/<dimension>.dat`: one file per
 dimension, so the Overworld, the Nether, the End and each world of a multi-world server have their own set. The previous
 file is kept beside it as `.bak`, and a file that cannot be read is moved aside as `.unreadable` instead of being
 overwritten. Changes are saved two seconds after the last one and on leaving. To move tethers to another computer, copy
-the `tetherline` folder.
+the `tethercrumbs` folder.
 
 Known limit: a proxy network that puts several servers behind one address, each with its own `minecraft:overworld`,
 shares one set between them.
@@ -204,7 +204,7 @@ need nothing: whoever has the mod sees and changes the shared tethers, and whoev
 integrated server of a single-player world works the same way, except that its rules are the player's own settings.
 
 At its start the server logs its rules and how many tethers each dimension has. A dedicated server has its
-rules in `config/tetherline-server.json`, written with the defaults at the first start. What it holds beside these keys is ignored:
+rules in `config/tethercrumbs-server.json`, written with the defaults at the first start. What it holds beside these keys is ignored:
 
 | Key | Default | Range | What it does |
 | --- | --- | --- | --- |
@@ -213,17 +213,17 @@ rules in `config/tetherline-server.json`, written with the defaults at the first
 | `tethersPerPlayer` | 0 | 0 or more | How many a player can have over all dimensions; 0 is no limit |
 | `whoMayRemove` | `anyone` | or `placer_and_operators` | Who may remove a pole, switch it between tether and anchor, or mark it |
 
-`/tetherline reload` applies a changed file and tells the players. The commands are for operators (level 2), the
+`/tethercrumbs reload` applies a changed file and tells the players. The commands are for operators (level 2), the
 console and RCON, and the owner of a single-player world, except `upload`:
 
 | Command | What it does |
 | --- | --- |
-| `/tetherline count` | How many tethers each dimension has |
-| `/tetherline clear <radius>` | Remove those within so many blocks of whoever gives the command, and link what is left around them |
-| `/tetherline clear all [dimension]` | Remove all of a dimension, by default the one the command is given in |
-| `/tetherline relink <radius>` | Choose the links anew among those within 1 to 256 blocks, by the rules as they are now |
-| `/tetherline reload` | Read the rules again; dedicated servers only |
-| `/tetherline upload` | For every player: add the tethers this client kept for this server and dimension before the server had the mod, up to 5,000 at once. The local file stays |
+| `/tethercrumbs count` | How many tethers each dimension has |
+| `/tethercrumbs clear <radius>` | Remove those within so many blocks of whoever gives the command, and link what is left around them |
+| `/tethercrumbs clear all [dimension]` | Remove all of a dimension, by default the one the command is given in |
+| `/tethercrumbs relink <radius>` | Choose the links anew among those within 1 to 256 blocks, by the rules as they are now |
+| `/tethercrumbs reload` | Read the rules again; dedicated servers only |
+| `/tethercrumbs upload` | For every player: add the tethers this client kept for this server and dimension before the server had the mod, up to 5,000 at once. The local file stays |
 
 A client and a server with versions of the mod that do not understand each other show no tethers; the client says so
 when joining. Poles on walls and ceilings and marks changed what they say to each other: a build with them and one from
@@ -247,7 +247,7 @@ the libraries into `~/.gradle` (about 600 MB).
 mise exec -- ./gradlew build
 ```
 
-The jar lands in `build/libs/tetherline-<version>.jar`. The versions of Minecraft, Fabric and the optional mods it is
+The jar lands in `build/libs/tethercrumbs-<version>.jar`. The versions of Minecraft, Fabric and the optional mods it is
 compiled against are in `gradle.properties`; keep them in step with the installed jars. How a build is published on the
 mod sites is in `RELEASING.md`.
 
@@ -289,7 +289,7 @@ token is a dummy, so it can join only servers in offline mode. Add `--quickPlayS
 into a world in `<game folder>/saves`, or `--quickPlayMultiplayer <address>` to join a server, and `--player=<name>`
 for another name than TetherDev.
 
-With nobody at the keyboard, add `-Dtetherline.selftest=config-screen`: the game opens the mod's settings screen
+With nobody at the keyboard, add `-Dtethercrumbs.selftest=config-screen`: the game opens the mod's settings screen
 from the title screen, saves a screenshot of each tab to `<game folder>/screenshots`, clicks through the styles without
 saving, and quits.
 
@@ -316,19 +316,19 @@ which of them link, what is refused, by the client and by the server, and that `
 saves `screenshots/mounts-<view>-<style>.png` close up in every style. It too needs a save without tethers.
 `links` places poles with `J` in the arrangements that decide whether the links look right: a cluster, a straight
 run, two trails side by side, a grid, a pole in the middle of a link, one removed from a trail. It checks the links of
-each and what `/tetherline relink` and `clear <radius>` do to them, and saves `screenshots/links-*.png` from above. It needs a save without tethers and no
-`config/tetherline.json`.
+each and what `/tethercrumbs relink` and `clear <radius>` do to them, and saves `screenshots/links-*.png` from above. It needs a save without tethers and no
+`config/tethercrumbs.json`.
 `marks` lays the trail once more, places a tether and an anchor on the floor and on a wall and a tether on a ceiling, and
 marks them with the menu, by real mouse events, and with Shift and `U`. It saves `screenshots/marks-menu*.png` and
-`screenshots/marks-<view>-<style>.png`. It needs a save without tethers and no `config/tetherline.json`.
+`screenshots/marks-<view>-<style>.png`. It needs a save without tethers and no `config/tethercrumbs.json`.
 `pickaxe` lays the trail and clicks the use key past its end, through the game's own key handling: with a pickaxe,
 connected, behind a wall and out of range, with other things in the hand, with a torch in the other hand, with Shift
 held at a wall that is in range while the player is not, on a crafting table, with the key held down on the way, and with the setting off. It checks which
 clicks place a pole, what the spool shows for the place aimed at, and its sign for the pole just placed. It
-saves `screenshots/pickaxe-*.png`. It needs a save without tethers and no `config/tetherline.json`.
+saves `screenshots/pickaxe-*.png`. It needs a save without tethers and no `config/tethercrumbs.json`.
 `play-verify`, started after `play`, `mounts` or `marks` on the same save, checks that the same tethers were loaded from the
 save, and then clears them. It also checks the move of old files: before it, put a file with tethers in the old format
-at `<game folder>/tetherline/singleplayer/<save folder>/minecraft%3Athe_nether.dat`.
+at `<game folder>/tethercrumbs/singleplayer/<save folder>/minecraft%3Athe_nether.dat`.
 
 `ribbon` lays the same trail and watches where the ribbon to the player meets it: standing beside it at regular steps,
 in every tick of a run past its poles, behind a corner, between two branches, and close up while the line sways. It
@@ -337,10 +337,10 @@ needs a save without tethers and the default settings, and leaves others.
 `settings` lays the same trail, changes one setting after another, those of the wave animation in the settings screen,
 by night for the light, and saves
 `screenshots/settings-*.png` along with `PASS` and `FAIL` lines. It too needs a save without tethers.
-It expects the default settings and leaves others, so delete `<game folder>/config/tetherline.json` before and after.
+It expects the default settings and leaves others, so delete `<game folder>/config/tethercrumbs.json` before and after.
 
 `perf` measures what the mod costs, by the Java Flight Recorder: counts go to the log and recordings to `<game folder>/perf`.
-`-Dtetherline.perf=<stage>,...` picks from `unused`, `far`, `ordinary`, `torches`, `styles`, `heavy`, `server`, `keys`, `churn`, `lights` and `shaft`.
+`-Dtethercrumbs.perf=<stage>,...` picks from `unused`, `far`, `ordinary`, `torches`, `styles`, `heavy`, `server`, `keys`, `churn`, `lights` and `shaft`.
 `stills` takes the same 277 pictures of poles and of the spool on every copy of a save, to compare two builds pixel by pixel.
 
 The modes for a server need a throwaway one in offline mode, with the default rules. They log `Self-test: WAITING for
@@ -351,7 +351,7 @@ or restarting it.
 | --- | --- |
 | `server-without-mod` | On a server without the mod the client keeps the tethers itself, as ever. Leaves a trail in the local file |
 | `server` | After the mod was installed there: uploading that trail, every request, a refusal, the locked settings, the Nether, joining again, a restart, 70,000 tethers |
-| `server-first-player`, `server-second-player` | Two games at once, each in a game folder of its own and with `-Dtetherline.selftest.peer=<the other's folder>`: both have the same poles, ids and links after every change, and `placer_and_operators` holds. The second player must be called TetherB and not be an operator; start it when the first waits for it |
+| `server-first-player`, `server-second-player` | Two games at once, each in a game folder of its own and with `-Dtethercrumbs.selftest.peer=<the other's folder>`: both have the same poles, ids and links after every change, and `placer_and_operators` holds. The second player must be called TetherB and not be an operator; start it when the first waits for it |
 
 Every launch opens a game window. A build goes into the real `mods` folder only after it was reviewed.
 

@@ -6,17 +6,13 @@ told otherwise. The texts for the sites are in `publish/`.
 
 ## Once, before the first release
 
-**The name.** The shown name is Tether Crumbs, while the mod id, the command and the files are still called
-`tetherline`. If those are to be renamed too, it has to happen before the first release: afterwards it would break the
-settings and tethers of everyone who has the mod.
-
 **The repo.** Make the GitHub repo public. Before that, look at the git history: old versions of `DESIGN.md` name
 Aidan's own server and its hostname, and every commit carries his email address. None of it is a secret. Decide whether
 it may be public, or publish from a fresh history.
 
 **The icon.** A square PNG made by Aidan himself, a drawing or an in-game screenshot, at
-`src/main/resources/assets/tetherline/icon.png`, and `"icon": "assets/tetherline/icon.png"` in `fabric.mod.json`. The
-same image is the logo on both sites. CurseForge wants at least 400 × 400 pixels, and neither a blank square of one
+`src/main/resources/assets/tethercrumbs/icon.png`, and `"icon": "assets/tethercrumbs/icon.png"` in `fabric.mod.json`.
+The same image is the logo on both sites. CurseForge wants at least 400 × 400 pixels, and neither a blank square of one
 color nor the game's own logo.
 
 **The gallery.** His own in-game screenshots, for example:

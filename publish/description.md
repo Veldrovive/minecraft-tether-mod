@@ -1,4 +1,4 @@
-Tetherline lets you leave a trail of tether poles as you explore. Poles that can see each other join with a line, and slow waves on the lines run toward the nearest **anchor**, so following them always leads back to your base, your portal or the mine entrance. The idea comes from the tethers in Astroneer.
+Tether Crumbs lets you leave a trail of tether poles as you explore. Poles that can see each other join with a line, and slow waves on the lines run toward the nearest **anchor**, so following them always leads back to your base, your portal or the mine entrance. The idea comes from the tethers in Astroneer.
 
 Nothing is placed in the world. Poles are not blocks or entities: they cannot be bumped into, broken by accident or pushed, and players without the mod see nothing.
 
@@ -18,7 +18,7 @@ Nothing is placed in the world. Poles are not blocks or entities: they cannot be
 - **Needs** Minecraft Java 26.4, Fabric Loader 0.20.1 or newer and Fabric API.
 - **On your own client only** it works on any server, vanilla ones too. Nothing is sent to the server, and the tethers are kept on your computer, one set per server and dimension.
 - **On a server** it is optional. Put the same jar into the server's `mods` folder and the tethers are kept in the world save and shared. Players without the mod are sent nothing. The server sets the link distance, whether poles may give light, a limit per player and who may remove a pole.
-- **Optional mods:** Mod Menu and YetAnotherConfigLib give the settings screen; without them the settings are in `config/tetherline.json`. LambDynamicLights gives the light.
+- **Optional mods:** Mod Menu and YetAnotherConfigLib give the settings screen; without them the settings are in `config/tethercrumbs.json`. LambDynamicLights gives the light.
 - It is built for very many poles: thousands in one world cost nothing where none of them is near you.
 
 ## Controls
@@ -33,9 +33,9 @@ Nothing is placed in the world. Poles are not blocks or entities: they cannot be
 | Left click on a pole | Remove it |
 | Right-click with a pickaxe | Place a tether, while the spool shows |
 | Anchor icon in the inventory | Place an anchor where you stand |
-| `/tetherline clear <radius>` or `clear all` | Remove many at once |
+| `/tethercrumbs clear <radius>` or `clear all` | Remove many at once |
 
-All keys can be changed in the "Tetherline" category of the Controls screen, and each on-screen element can be switched off in the settings.
+All keys can be changed in the "Tether Crumbs" category of the Controls screen, and each on-screen element can be switched off in the settings.
 
 ## How it was made
 

@@ -1,4 +1,4 @@
-# Tetherline: design
+# Tether Crumbs: design
 
 Status (2026-12-23): everything in the build order is built: drawing, model, playable client, settings, pole
 light, the interaction round, the three styles and the server side (steps 1 to 7). The same jar goes into a client
@@ -28,7 +28,7 @@ rules (section 9).
 
 ## 2. Placing and removing
 
-Three key binds in their own "Tetherline" category of the vanilla Controls screen (Fabric's key mapping API), so
+Three key binds in their own "Tether Crumbs" category of the vanilla Controls screen (Fabric's key mapping API), so
 Controlling's search and Amecs' modifier keys work on them.
 
 | Action | Default key | What it does |
@@ -118,8 +118,8 @@ own eye is inside is not looked at (otherwise sneaking right after placing one w
 it), and none is while a screen is open or the camera is not the player's. Poles are not blocks or entities, so the
 game's own targeting does not see them.
 
-**Bulk removal.** A client-side command: `/tetherline clear <radius>` (the poles left around it are linked again by
-the rule) and `/tetherline clear all` (this dimension),
+**Bulk removal.** A client-side command: `/tethercrumbs clear <radius>` (the poles left around it are linked again by
+the rule) and `/tethercrumbs clear all` (this dimension),
 confirmed by repeating the command within 10 seconds. On a server with the mod, clearing is the server's decision
 (section 9). Ids go on counting after `clear all`: a pole placed afterwards never gets the id of one that is
 gone, so a request still on its way for an old pole cannot hit a new one.
@@ -171,7 +171,7 @@ restricted to pairs in range and sight.
   change. Beside a settled line a placement casts 1 ray.
 - **Bounds,** for packed clusters only: a change looks at the 48 nearest poles and casts at most 256 rays; what
   is not reached stays as it is until `relink`. Within these bounds the result is exact.
-- **`/tetherline relink <radius>`** applies the rule to every pair around the player: for networks laid under the
+- **`/tethercrumbs relink <radius>`** applies the rule to every pair around the player: for networks laid under the
   first rule, and after lowering `L` (links that are now too long go only then, or when a pole comes between). On
   a server for operators (the owner of a single-player world counts); in the client's own command for its own
   tethers on servers without the mod. Poles in unloaded chunks, and their links, are left as they are. A wall
@@ -376,7 +376,7 @@ to the player. Errors from the GPU itself are not caught, so a lost device still
 They have their own small shader, because vanilla's position-and-colour shader has no fog. In the Glow style they ignore world
 light, so posts look a little light at night; in the lit styles they take it as the lines do (section 6a).
 
-**Shaders** are small GLSL files in the mod's assets, `assets/tetherline/shaders/`: `core/ribbon.vsh` is the
+**Shaders** are small GLSL files in the mod's assets, `assets/tethercrumbs/shaders/`: `core/ribbon.vsh` is the
 line's vertex shader for every style, `core/glow.fsh`, `rope.fsh` and `chain.fsh` paint the line of one style
 each, `core/pole.vsh|fsh` draw the poles, and `include/frame.glsl`, `waves.glsl` and `texels.glsl` are shared.
 There are two pole pipelines (unlit and lit) and one line pipeline per style.
@@ -397,7 +397,7 @@ There are two pole pipelines (unlit and lit) and one line pipeline per style.
   is not measured.
 - **Open:** the one OpenGL run (with improved transparency) showed holes in the terrain. Tethers drew correctly;
   whether the holes come from OpenGL, improved transparency, Distant Horizons on a busy machine or this mod is not
-  settled. To settle: the same run without Tetherline. Aidan's Mac uses Vulkan, where it did not appear.
+  settled. To settle: the same run without Tether Crumbs. Aidan's Mac uses Vulkan, where it did not appear.
 
 Ribbons are depth-tested: rock hides them. Seeing the trail through walls is not planned.
 
@@ -447,9 +447,9 @@ brightness: they stay fully lit by the world, like blocks.
 This section is about a server that does not have the mod. In the player's own world and on a server with the mod
 the tethers are in the world save (section 9).
 
-- **Settings:** `config/tetherline.json` in the game folder, written by the mod itself, so it runs without a
+- **Settings:** `config/tethercrumbs.json` in the game folder, written by the mod itself, so it runs without a
   config-screen library.
-- **Tethers:** `tetherline/<world>/<dimension>.dat` in the game folder: `<world>` is `singleplayer/<save folder>`
+- **Tethers:** `tethercrumbs/<world>/<dimension>.dat` in the game folder: `<world>` is `singleplayer/<save folder>`
   or `multiplayer/<server address>`. One set per entry in the multiplayer list (an entry is known by its address).
 - **Every world has its own set** (Aidan's requirement): the file is named by the dimension's id, so the
   Overworld, the Nether, the End, a datapack dimension and each world of a multi-world server (which the server
@@ -533,7 +533,7 @@ world runs the same server code inside the game, so single player goes through i
 - **One shared set** for everyone on the server (Aidan's decision), as in Astroneer co-op. Each pole remembers who
   placed it.
 - **Storage.** The game's own saved data, one file per dimension in the world save
-  (`dimensions/<namespace>/<dimension>/data/tetherline/tethers.dat`, format 3: format 2 added the owners, 3 the
+  (`dimensions/<namespace>/<dimension>/data/tethercrumbs/tethers.dat`, format 3: format 2 added the owners, 3 the
   mounts and marks, each left out when no pole has one; older formats still load, an older jar moves a format 3
   file aside as unreadable), so it is
   written and backed up with the world and obeys `save-off`. There is no `.bak` beside it: the world's backups are
@@ -546,8 +546,8 @@ world runs the same server code inside the game, so single player goes through i
   it and tells everyone in the dimension, in the order things happened. A client never applies its own request; it
   shows what the server sends. A refusal goes back with its reason and shows above the hotbar. Requests are limited
   to a burst of 20 and then 10 a second per player.
-- **Rules.** On a dedicated server they are in `config/tetherline-server.json` (written with defaults at first
-  start, re-read by `/tetherline reload`) and override the client's settings, which then show as set by the server
+- **Rules.** On a dedicated server they are in `config/tethercrumbs-server.json` (written with defaults at first
+  start, re-read by `/tethercrumbs reload`) and override the client's settings, which then show as set by the server
   and cannot be changed:
 
   | Rule | Default |
@@ -560,15 +560,15 @@ world runs the same server code inside the game, so single player goes through i
   In a player's own world, also when opened to LAN, there is no such file: the rules are the host's own settings
   (link distance from the settings screen, no limit, anyone may remove), and a change there
   takes effect at once. Who may remove is a server setting by Aidan's decision.
-- **Commands.** `/tetherline count`, `clear <radius>`, `clear all [dimension]`, `relink <radius>` and `reload` for operators and the
+- **Commands.** `/tethercrumbs count`, `clear <radius>`, `clear all [dimension]`, `relink <radius>` and `reload` for operators and the
   console (each answers in one line, with English text for a console or a client without the mod);
-  `/tetherline upload` for every player with the mod.
+  `/tethercrumbs upload` for every player with the mod.
 - **Tethers from before.** A player's own world takes over the local files of that save once, the first time a
-  dimension has no saved set, and renames the old file. On a server, `/tetherline upload` adds the player's local
+  dimension has no saved set, and renames the old file. On a server, `/tethercrumbs upload` adds the player's local
   set of that server and dimension to the shared one (at most 5,000 poles at a time, only after the player gives the
   command): a pole that would stand too close to one already there is taken to be that pole, so doing it twice adds
   nothing; whether blocks are in the way of the links is not tested again.
-- **Protocol** (version 2, which added placing on a face, marks and the link changes; Fabric's play payloads, which reach a receiver on the server thread). `tetherline:hello`
+- **Protocol** (version 2, which added placing on a face, marks and the link changes; Fabric's play payloads, which reach a receiver on the server thread). `tethercrumbs:hello`
   keeps its name and beginning for ever and carries the version and the rules; every other name contains the
   version, so two versions never misread each other: a client told another version shows no tethers and says so.
   To the client: `set` (whole dimension), `pole_placed` (id, position, anchor, owner, links, other links removed
@@ -617,7 +617,7 @@ same view with light off.
 
 Mod Menu's `modmenu` entrypoint opens a screen built with YetAnotherConfigLib (four of Aidan's mods already
 require it; Cloth Config is required by one). Both are optional at runtime: without them the file
-`config/tetherline.json` is the way to change settings. Every value is clamped on load, so a hand-edited file
+`config/tethercrumbs.json` is the way to change settings. Every value is clamped on load, so a hand-edited file
 cannot break the game. Changes take effect on save, without a restart: values in the per-frame uniform block apply
 at once, values baked into meshes (droop, pole colours, draw distance) re-mesh the cells in range.
 
@@ -652,7 +652,7 @@ its phase is advanced frame by frame.
   spool and which poles are lit; `mixin` is the one mixin; `dev` is the self-test scaffolding; `compat` the optional
   integrations (Mod Menu, YACL, LambDynamicLights), each in the one class that touches it.
 - **Testing in the game:** `tools/launch_test.py` starts 26.4 in a throwaway game folder beside a copy of the real
-  mod set; `-Dtetherline.selftest=<mode>` makes the game run a scripted check, save screenshots and quit.
+  mod set; `-Dtethercrumbs.selftest=<mode>` makes the game run a scripted check, save screenshots and quit.
 - Implementation is done by subagents from briefs; the design and the review of what comes back stay with the
   main session (Aidan's instruction).
 

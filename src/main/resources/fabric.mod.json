@@ -1,8 +1,8 @@
 {
 	"schemaVersion": 1,
-	"id": "tetherline",
+	"id": "tethercrumbs",
 	"version": "${version}",
-	"name": "Tetherline",
+	"name": "Tether Crumbs",
 	"description": "Drop tether poles that link into a glowing trail showing the way back. Purely visual; on a server too, everyone shares one set.",
 	"authors": [
 		"Aidan Dempster"
@@ -15,21 +15,21 @@
 	"environment": "*",
 	"entrypoints": {
 		"main": [
-			"com.aidandevelops.tetherline.Tetherline"
+			"com.aidandevelops.tethercrumbs.TetherCrumbs"
 		],
 		"client": [
-			"com.aidandevelops.tetherline.TetherlineClient"
+			"com.aidandevelops.tethercrumbs.TetherCrumbsClient"
 		],
 		"lambdynlights:initializer": [
-			"com.aidandevelops.tetherline.compat.LambDynamicLightsIntegration"
+			"com.aidandevelops.tethercrumbs.compat.LambDynamicLightsIntegration"
 		],
 		"modmenu": [
-			"com.aidandevelops.tetherline.compat.ModMenuIntegration"
+			"com.aidandevelops.tethercrumbs.compat.ModMenuIntegration"
 		]
 	},
 	"mixins": [
 		{
-			"config": "tetherline.client.mixins.json",
+			"config": "tethercrumbs.client.mixins.json",
 			"environment": "client"
 		}
 	],
