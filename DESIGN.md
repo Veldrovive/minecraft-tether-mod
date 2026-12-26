@@ -2,7 +2,7 @@
 
 Status (2026-12-23): everything in the build order is built: drawing, model, playable client, settings, pole
 light, the interaction round, the three styles and the server side (steps 1 to 7). The same jar goes into a client
-and into a server. How to install, use, build and test it is in `README.md`; this file is how it works and why.
+and into a server. A second jar with craftable tether blocks is being built: section 14. How to install, use, build and test it is in `README.md`; this file is how it works and why.
 
 A Fabric mod for Minecraft Java 26.4. You press a key to drop a tether pole; poles that can see each other join with
 a bright, drooping, glowing ribbon, so the ribbons show the path you took. Some poles are **anchors** (the "special
@@ -16,7 +16,7 @@ rules (section 9).
 
 ## 1. Principles
 
-- **Nothing real is placed.** No blocks, entities or items. A pole cannot be bumped into, broken or pushed. Players
+- **Nothing real is placed** by the client-only jar (section 14 is the version with real blocks). No blocks, entities or items. A pole cannot be bumped into, broken or pushed. Players
   without the mod see nothing and are not affected.
 - **Efficient with very many tethers.** People will put down thousands. No work per tether per frame and none per
   tether per tick; the costs are listed in section 8, and every design choice below is made against them.
@@ -685,6 +685,146 @@ its phase is advanced frame by frame.
    replaced with each reviewed build. Still to do: Aidan removes Footsteps Trail once he is happy with the
    tethers.
 
+## 14. Blocks and crafting
+
+Status (2026-12-26): designed, being built on the branch `crafted`. Sections 1 to 13 describe the mod as it was
+before; each stage of the build order below brings them up to date as it lands.
+
+Aidan wants a version in which tethers are crafted and are real blocks, and keeps the version that is only drawn.
+
+### Two jars from one code base
+
+- **Tether Crumbs (Client Only)**: the mod as it is, id `tethercrumbs`. Nothing real is placed. It runs on any
+  server; put on a server too, it only shares the tethers between the players who have it.
+- **Tether Crumbs**: a second, small jar, id `tethercrumbs_crafted`, built from the subproject `crafted/`, with the
+  first jar inside it (jar-in-jar), so that everyone installs one file. It adds the blocks, items and recipes. Client
+  and server both need it. This is the one Aidan expects people to take, hence the plain name.
+- **Why a jar and not a setting.** Blocks and items are registered when the game starts and must be the same on
+  both sides. A server that has them refuses every client that does not: Fabric's registry sync disconnects a client
+  that cannot take the registry packet ("This server requires Fabric Loader and Fabric API installed on your
+  client", `RegistrySyncManager.configureClient`, read in fabric-registry-sync-v0 8.1.15 for 26.4). So a mod that
+  always registered them could no longer sit on a server unnoticed by players without it, and a setting would have
+  to match on both sides and need a restart. A jar that is there or not says the same thing in the way launchers,
+  mod lists and the sites' dependencies understand.
+- **Why not two mods with a shared library.** The model, the linking rule, the protocol, the drawing and the spool
+  are the same. Two mod ids would be two protocols and two save formats.
+- Both jars have the same version and protocol number and are released together; the second requires exactly the
+  version of the first that is inside it. Each has its own page on Modrinth and CurseForge, and the pages link to
+  each other. Blocks and items are in the namespace `tethercrumbs`.
+
+### Kinds of pole
+
+Every pole has a **kind**: drawn only (0), a tether block (1) or a torch tether block (2). It is stored (format 4,
+left out when every pole is drawn only), sent with the set and with `pole_placed`, and decides how the pole is
+drawn (a torch tether has a lit tip in every style). The model and everything after it treat all kinds alike:
+links, path distances, waves, the spool.
+
+A world with the second jar can hold drawn poles too: those from before, and new ones where the rule **free
+placing** allows them. The rule is always on without the second jar. With it, it is off by default: on a dedicated
+server a line in `tethercrumbs-server.json`, in a player's own world a setting ("Tethers must be crafted", on by
+default). So there are not two modes in the code, only two kinds of pole and one rule.
+
+### Positions are on the block grid
+
+In both jars a new pole takes one block cell and a mount: on a floor its base is the middle of the cell's bottom,
+on a ceiling the middle of its top, on a wall the middle of the cell's side against the wall. Aidan decided to drop
+the placing to a sixteenth (half-height on a slab, set back on a pane or fence) in both, as long as the spool stays
+right. `PolePosition` keeps its fields, so poles from before stay where they are and no file changes for this.
+
+- **At the feet:** the cell whose bottom is nearest the floor under the player (floor heights from `y - 0.5`,
+  exclusive, to `y + 0.5` give cell `y`). A drawn pole on a bottom slab or a carpet stands in that block's cell,
+  sunk into it; on a dirt path it is a sixteenth above.
+- **On a face (Shift):** the cell next to the face, mounted by the face. On a partial block the pole stands off it.
+- **One pole a cell,** and no base within half a block of another (was one block: a floor pole and a wall pole in
+  neighbouring cells can be 0.71 apart).
+- **The spool** asks about the position the same function gives, so it stays right by construction.
+- **A block pole goes where a torch goes:** the cell must be replaceable and the block behind the mount must hold
+  it (centre support for a floor or ceiling, a sturdy face for a wall). Where it cannot, placing is refused; when
+  the support goes, it drops as an item. A tether can stand in water (waterlogged); a torch tether cannot and is
+  washed away like a torch.
+
+### The blocks and items
+
+| Thing | Recipe | Notes |
+| --- | --- | --- |
+| `tethercrumbs:tether` | iron nugget over stick, makes 4 | no light |
+| `tethercrumbs:torch_tether` | coal or charcoal over iron nugget over stick, makes 4 | block light 14 |
+| `tethercrumbs:line_light` | none, no item | invisible, like air; block light 10 |
+
+- A pole block has no collision, breaks at once, drops itself, is destroyed by a piston, and has a torch-like
+  outline. It is **not drawn by the game**: the mod draws the pole from the set as before, so styles, marks and
+  anchors need nothing new. Its state holds the mount (six values) and, for the tether, waterlogged.
+- **No new pictures.** The item models are small box models that use vanilla textures; block particles likewise.
+  Aidan draws icons if he wants others (he makes all artwork himself).
+- **Anchors and marks stay free** (Aidan's decision): `K` and `U` work on any pole as before and live in the set,
+  not in the block.
+
+### The blocks are the truth, the set is the index
+
+For kinds 1 and 2 the block decides whether the pole exists. The set follows it and still decides the links.
+
+- **Block added** (any way: the item, a command, a dispenser later): the block's own hook tells `TetherServer`,
+  which places the pole in the set with that kind and tells the players. Who placed it and whether it is an anchor
+  come from a placing context that is set around the call that puts the block there.
+- **Block gone** (broken, washed away, blown up, pushed, support removed, `/fill`): the hook removes the pole.
+- **Chunk loaded:** poles of kinds 1 and 2 in the chunk without their block are removed, pole blocks without a
+  pole are added. Only sections whose palette has such a block are looked through. This covers what no hook sees:
+  a crash between two saves, a restored region, an editor.
+- **Placing by key.** `J`, `K`, Shift with either, and the pickaxe click ask the server as before. Without free
+  placing the server takes one tether from the player (the hands first, then the inventory in order; none in
+  creative) and sets the block; with none left it refuses. Using the item itself is the game's own placing, so
+  tethers in the off hand work beside a pickaxe.
+- **Removing.** A block pole is broken like a torch; the click that removes a drawn pole leaves block poles to the
+  game. `J` on a block pole breaks it for the player, with its drop. "Who may remove" still governs drawn poles,
+  anchors and marks; the limit per player counts drawn poles only.
+- **Commands.** `clear` takes block poles out of the world without drops where the chunk is loaded; one in an
+  unloaded chunk comes back with its chunk. `upload` adds drawn poles and needs free placing.
+- The player sees their own block pole when the server's `pole_placed` arrives, as now.
+
+### Real light
+
+- A torch tether lights like a torch, so it keeps mobs from spawning.
+- **A line is lit when both its poles are torch tethers** (Aidan's decision). Along the straight line between the
+  heads, `floor(length / 6)` points at equal distances get a `line_light` block, in the cell of the point if that
+  is air, else the cell above, else none. At level 10 and at most 6 apart the ground stays above light 0, where
+  mobs spawn, for about 6 blocks to either side.
+- **Derived, like the links.** The wanted cells follow from the two heads alone. When links or kinds change, the
+  server works out the wanted cells before and after around the change and sets only the difference; a cell that
+  another lit line wants stays. Unloaded chunks are left alone and put right when they load, in the same pass as
+  the poles. A `line_light` nobody wants is removed there too.
+- Cost: every changed light is a real block change, as a torch is.
+- A server with the second jar switches the drawn light of poles (section 10) off by default.
+
+### Light in the client-only jar
+
+A setting "Lines cast light" (off by default) and "Line brightness" (default 6), through LambDynamicLights as for
+poles (section 10). Aidan wants it light: a few sources that do not move, at a constant spacing: every link has
+`ceil(length / 8) - 1` of them at equal distances (one in the middle of a 16-block link, none on a link of 8 or
+less). They share the 64 lights and the one-switch-per-update pacing with the poles, nearest first.
+
+### Rules and protocol
+
+Protocol 3: `hello` carries free placing; the set and `pole_placed` carry kinds; new refusals for "no tethers
+left" and "no room here". The first jar holds a small seam, `PoleBodies`, that the second fills in: place a block
+pole for a player, break one, and hear about changes to links and kinds. Nothing in the first jar refers to a
+block or item of the second.
+
+### Build order
+
+1. First jar, shared and server code: grid positions and the spacing rule, kinds, format 4, protocol 3, the free
+   placing rule, the seam. Unit tests.
+2. First jar, client: torch tip, hint text for block poles, the click leaves block poles alone, line light and
+   its settings.
+3. Second jar: the Gradle subproject, blocks, items, recipes, hooks, the chunk pass, line lights.
+4. In the game: scripted self-tests for both jars, a dedicated server with two clients. Needs Aidan's go-ahead,
+   because it opens game windows.
+5. Pages, texts and release steps for two projects (`RELEASING.md`, `publish/`). The pages themselves are Aidan's.
+
+### Not settled
+
+- haven's server runs the first jar, and players without the mod can join. With the second jar they could not.
+- In Mod Menu the second jar shows the first as a second entry.
+
 ## Open questions
 
-None. Decided last: links follow the "third pole between" rule (section 3a).
+See "Not settled" in section 14.
