@@ -48,6 +48,8 @@ final class LookSelfTest extends TrailSelfTest {
 	/** Together one round of the wiggle. */
 	private static final int WIGGLE_STILLS = 8;
 	private static final int TICKS_BETWEEN_STILLS = 9;
+	/** At which one round takes 5.6 seconds. */
+	private static final float STILLS_WAVE_SPEED = 3.0F;
 
 	private final TetherRenderer renderer;
 	private TestTethers chain;
@@ -146,6 +148,7 @@ final class LookSelfTest extends TrailSelfTest {
 				(int) TetherCrumbsConfig.WIGGLE_HEIGHT_CM.max(), defaults.wiggleLength);
 		script.run(() -> change(settings -> {
 			settings.waveAnimation = WaveAnimation.AUTO;
+			settings.waveSpeed = defaults.waveSpeed;
 			settings.wiggleHeightCm = defaults.wiggleHeightCm;
 			settings.wiggleLength = defaults.wiggleLength;
 		}));
@@ -157,6 +160,7 @@ final class LookSelfTest extends TrailSelfTest {
 		use(style);
 		script.screenshot(view + "-rest-" + nameOf(style)).run(() -> change(settings -> {
 			settings.waveAnimation = WaveAnimation.WIGGLE;
+			settings.waveSpeed = STILLS_WAVE_SPEED;
 			settings.wiggleHeightCm = height;
 			settings.wiggleLength = length;
 		})).waitTicks(TICKS_TO_SHOW);

@@ -92,6 +92,8 @@ public final class YaclConfigScreen {
 								serverRules == null ? null : !serverRules.freePlacing(),
 								settings -> settings.tethersMustBeCrafted, value -> config.tethersMustBeCrafted = value)
 								.controller(TickBoxControllerBuilder::create).build()),
+						tickBox("keys_place_poles",
+								settings -> settings.keysPlacePoles, value -> config.keysPlacePoles = value),
 						tickBox("click_removes_pole",
 								settings -> settings.clickRemovesPole, value -> config.clickRemovesPole = value),
 						tickBox("pickaxe_places_pole",

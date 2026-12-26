@@ -9,6 +9,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import net.minecraft.world.item.DyeColor;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,7 +37,7 @@ class TetherCrumbsConfigTest {
 	private TetherCrumbsConfig read(String json) throws IOException {
 		Files.createDirectories(file.getParent());
 		Files.writeString(file, json);
-		return TetherCrumbsConfig.read(file);
+		return TetherCrumbsConfig.read(file, false);
 	}
 
 	/** Goes through all settings, so that none that is added later is forgotten. */
@@ -68,6 +69,7 @@ class TetherCrumbsConfigTest {
 		TetherCrumbsConfig config = new TetherCrumbsConfig();
 		config.linkDistance = 32;
 		config.drawDistance = 128;
+		config.keysPlacePoles = false;
 		config.clickRemovesPole = false;
 		config.pickaxePlacesPole = false;
 		config.tethersMustBeCrafted = false;
@@ -98,7 +100,7 @@ class TetherCrumbsConfigTest {
 		config.lineBrightness = 14;
 		config.lastMarkColor = DyeColor.LIGHT_BLUE;
 		JsonFile.write(file, config);
-		assertSameSettings(config, TetherCrumbsConfig.read(file));
+		assertSameSettings(config, TetherCrumbsConfig.read(file, false));
 	}
 
 	@Test
@@ -111,13 +113,58 @@ class TetherCrumbsConfigTest {
 	@Test
 	void defaultsAreWithinTheirRanges() throws IOException {
 		JsonFile.write(file, new TetherCrumbsConfig());
-		assertSameSettings(new TetherCrumbsConfig(), TetherCrumbsConfig.read(file));
+		assertSameSettings(new TetherCrumbsConfig(), TetherCrumbsConfig.read(file, false));
 	}
 
 	@Test
 	void aPickaxePlacesPolesUnlessItIsSwitchedOff() throws IOException {
 		assertTrue(read("{\"clickRemovesPole\": false}").pickaxePlacesPole);
 		assertFalse(read("{\"pickaxePlacesPole\": false}").pickaxePlacesPole);
+	}
+
+	/** Those for which it matters whether tethers can be crafted, in the order of the settings screen. */
+	private static List<Boolean> waysAndLight(TetherCrumbsConfig config) {
+		return List.of(config.keysPlacePoles, config.clickRemovesPole, config.pickaxePlacesPole, config.showInventoryButton,
+				config.polesCastLight);
+	}
+
+	@Test
+	void withTethersToCraftOnlyTheItemPlacesThemUnlessThePlayerSaysOtherwise() throws IOException {
+		TetherCrumbsConfig drawn = new TetherCrumbsConfig(false);
+		TetherCrumbsConfig crafted = new TetherCrumbsConfig(true);
+		assertEquals(List.of(true, true, true, true, true), waysAndLight(drawn));
+		assertEquals(List.of(false, false, false, false, false), waysAndLight(crafted));
+
+		assertSameSettings(crafted, TetherCrumbsConfig.read(file, true));
+		Files.createDirectories(file.getParent());
+		Files.writeString(file, "gibberish");
+		assertSameSettings(crafted, TetherCrumbsConfig.read(file, true));
+		Files.writeString(file, "{\"pickaxePlacesPole\": true, \"clickRemovesPole\": false}");
+		assertEquals(List.of(false, false, true, false, false), waysAndLight(TetherCrumbsConfig.read(file, true)));
+		assertEquals(List.of(true, false, true, true, true), waysAndLight(TetherCrumbsConfig.read(file, false)));
+
+		// Nothing else differs.
+		crafted.keysPlacePoles = true;
+		crafted.clickRemovesPole = true;
+		crafted.pickaxePlacesPole = true;
+		crafted.showInventoryButton = true;
+		crafted.polesCastLight = true;
+		assertSameSettings(drawn, crafted);
+	}
+
+	@Test
+	void theDefaultsAreTheOnesAidanChose() {
+		TetherCrumbsConfig config = new TetherCrumbsConfig();
+		assertEquals(List.of(16, 256, 5, 10, 30, 10, 4, 4, 14, 14, 8), List.of(config.linkDistance, config.drawDistance,
+				config.droopPercent, config.waveSpacing, config.waveDepthPercent, config.wiggleHeightCm, config.spoolOffsetX,
+				config.spoolOffsetY, config.poleBrightness, config.anchorBrightness, config.lineBrightness));
+		assertEquals(List.of(0.1F, 1.5F, 1.25F, 1.0F),
+				List.of(config.ribbonWidth, config.waveSpeed, config.wiggleLength, config.spoolScale));
+		assertEquals(TetherStyle.ROPE, config.style);
+		assertEquals(WaveAnimation.AUTO, config.waveAnimation);
+		assertEquals(Corner.BOTTOM_RIGHT, config.spoolCorner);
+		assertTrue(config.waves && config.showSpool && config.ribbonToPlayer && config.showPoleHint
+				&& config.tethersMustBeCrafted && !config.linesCastLight);
 	}
 
 	@Test
@@ -138,7 +185,7 @@ class TetherCrumbsConfigTest {
 
 	@Test
 	void withoutAUsableFileThereAreTheDefaults() throws IOException {
-		assertSameSettings(new TetherCrumbsConfig(), TetherCrumbsConfig.read(file));
+		assertSameSettings(new TetherCrumbsConfig(), TetherCrumbsConfig.read(file, false));
 		for (String broken : new String[] {"", "null", "[]", "{", "gibberish", "{\"linkDistance\": \"far\"}",
 				"{\"linkDistance\": 99999999999}", "{\"tetherColor\": \"blue\"}", "{\"tetherColor\": {}}"}) {
 			assertSameSettings(new TetherCrumbsConfig(), read(broken));
@@ -153,7 +200,7 @@ class TetherCrumbsConfigTest {
 				"lastMarkColor": "TURQUOISE"}
 				"""));
 		assertEquals(Corner.BOTTOM_RIGHT, read("{\"spoolCorner\": null}").spoolCorner);
-		assertEquals(TetherStyle.GLOW, read("{\"style\": null}").style);
+		assertEquals(TetherStyle.ROPE, read("{\"style\": null}").style);
 		assertEquals(WaveAnimation.AUTO, read("{\"waveAnimation\": null}").waveAnimation);
 		assertEquals(WaveAnimation.BOTH, read("{\"waveAnimation\": \"BOTH\"}").waveAnimation);
 	}

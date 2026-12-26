@@ -11,10 +11,10 @@ public final class TetherLook {
 	public static final int DEFAULT_ANCHOR_COLOR = 0xFFC02E;
 	public static final float DEFAULT_RIBBON_WIDTH = 0.1F;
 	public static final int DEFAULT_DROOP_PERCENT = 5;
-	public static final float DEFAULT_WAVE_SPEED = 3.0F;
+	public static final float DEFAULT_WAVE_SPEED = 1.5F;
 	public static final int DEFAULT_WAVE_SPACING = 10;
 	public static final int DEFAULT_WAVE_DEPTH_PERCENT = 30;
-	public static final int DEFAULT_WIGGLE_HEIGHT_CM = 20;
+	public static final int DEFAULT_WIGGLE_HEIGHT_CM = 10;
 	public static final float DEFAULT_WIGGLE_LENGTH = 1.25F;
 
 	/** Links longer than this droop no deeper: poles are too short for it, and a ribbon must stay off the ground. */
@@ -22,7 +22,7 @@ public final class TetherLook {
 	public static final double BLOCKS_PER_SEGMENT = 1.5;
 	public static final int MIN_SEGMENTS = 4;
 	/**
-	 * How far a wave that moves at the wave speed gets in one round of the wiggle: 5.6 seconds at the default speed. The
+	 * How far a wave that moves at the wave speed gets in one round of the wiggle: 11.2 seconds at the default speed. The
 	 * waves of the wiggle are measured in links, not in blocks, so the speed sets their tempo, whatever their length.
 	 */
 	public static final double WIGGLE_ROUND = 16.8;

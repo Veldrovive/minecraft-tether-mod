@@ -71,6 +71,8 @@ final class SettingsSelfTest extends TrailSelfTest {
 		viewLastLink();
 		script.screenshot("settings-01-defaults");
 		change("orange tethers, purple anchors", settings -> {
+			// The only style that shows the colour of tethers.
+			settings.style = TetherStyle.GLOW;
 			settings.tetherColor = 0xFF6A1E;
 			settings.anchorColor = 0xB060FF;
 		});

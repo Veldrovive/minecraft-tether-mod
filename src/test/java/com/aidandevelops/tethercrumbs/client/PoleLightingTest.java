@@ -8,6 +8,7 @@ import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tethercrumbs.TetherCrumbsConfig;
@@ -32,6 +33,13 @@ class PoleLightingTest {
 	/** What the engine was told, in order: + or - and where the light is along x, with "line" if it is on one. */
 	private final List<String> told = new ArrayList<>();
 	private final List<TetherLight> inEngine = new ArrayList<>();
+
+	@BeforeEach
+	void chooseBrightness() {
+		config.poleBrightness = 8;
+		config.anchorBrightness = 12;
+		config.lineBrightness = 6;
+	}
 
 	private int place(int x, boolean anchor) {
 		return place(set, x, anchor);

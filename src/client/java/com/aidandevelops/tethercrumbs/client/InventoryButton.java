@@ -65,7 +65,7 @@ public final class InventoryButton {
 	private Component tooltip() {
 		List<Component> lines = new ArrayList<>();
 		lines.add(Component.translatable("tethercrumbs.inventory.place_anchor"));
-		addKeyLine(lines, "tethercrumbs.inventory.anchor_key", keys.anchorKeyName());
+		addKeyLine(lines, "tethercrumbs.inventory.anchor_key", config.keysPlacePoles ? keys.anchorKeyName() : null);
 		addKeyLine(lines, "tethercrumbs.inventory.tether_key", keys.tetherKeyName());
 		return CommonComponents.joinLines(lines);
 	}

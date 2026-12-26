@@ -10,6 +10,7 @@ import java.nio.ByteOrder;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.phys.AABB;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tethercrumbs.TetherCrumbsConfig;
@@ -28,6 +29,11 @@ class CellGeometryTest {
 
 	private final TetherSet set = new TetherSet();
 	private final TetherCrumbsConfig config = new TetherCrumbsConfig();
+
+	@BeforeEach
+	void chooseStyle() {
+		config.style = TetherStyle.GLOW;
+	}
 
 	private void place(int x, int z, boolean anchor) {
 		set.place(PolePosition.onFloor(x, 64 * 16, z), anchor, TetherRules.DEFAULT, TestSets.CLEAR);

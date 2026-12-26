@@ -9,10 +9,12 @@ import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tethercrumbs.TetherCrumbs;
+import com.aidandevelops.tethercrumbs.TetherCrumbsConfig;
 
 /**
  * The mod's keys, in a category of their own on the Controls screen. Each does something else
  * with Shift held: the first two place a pole on the block looked at, the third marks with the last colour used.
+ * A setting stops them from placing and removing; then the first does nothing and the second only switches the pole looked at.
  */
 public final class TetherKeys {
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
@@ -35,6 +37,7 @@ public final class TetherKeys {
 		}
 	}
 
+	private final TetherCrumbsConfig config = TetherCrumbsConfig.get();
 	private final TetherActions actions;
 	private final PoleMarking marking;
 	private final ShiftableKey placeTether = register("place_tether", InputConstants.KEY_J, 0);
@@ -58,8 +61,9 @@ public final class TetherKeys {
 		return key.isUnbound() ? null : key.getTranslatedKeyMessage();
 	}
 
+	/** Null also if the settings leave the key without anything to do. */
 	@Nullable Component tetherKeyName() {
-		return nameOf(placeTether);
+		return config.keysPlacePoles ? nameOf(placeTether) : null;
 	}
 
 	@Nullable Component anchorKeyName() {
@@ -70,8 +74,9 @@ public final class TetherKeys {
 		return nameOf(mark);
 	}
 
-	InputConstants.Key tetherKey() {
-		return KeyMappingHelper.getBoundKeyOf(placeTether);
+	/** Null if the settings leave it without anything to do. */
+	InputConstants.@Nullable Key tetherKey() {
+		return config.keysPlacePoles ? KeyMappingHelper.getBoundKeyOf(placeTether) : null;
 	}
 
 	InputConstants.Key anchorKey() {
@@ -87,6 +92,9 @@ public final class TetherKeys {
 			return;
 		}
 		while (placeTether.consumeClick()) {
+			if (!config.keysPlacePoles) {
+				continue;
+			}
 			if (placeTether.withShift) {
 				actions.placeOnSurface(client.player, false);
 			} else {
@@ -94,7 +102,9 @@ public final class TetherKeys {
 			}
 		}
 		while (placeAnchor.consumeClick()) {
-			if (placeAnchor.withShift) {
+			if (!config.keysPlacePoles) {
+				actions.switchLookedAt();
+			} else if (placeAnchor.withShift) {
 				actions.placeOnSurface(client.player, true);
 			} else {
 				actions.placeOrSwitchAnchor(client.player);

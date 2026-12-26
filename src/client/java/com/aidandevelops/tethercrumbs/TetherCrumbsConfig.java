@@ -15,6 +15,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.item.DyeColor;
 import org.jspecify.annotations.Nullable;
 
+import com.aidandevelops.tethercrumbs.client.BlockPoles;
 import com.aidandevelops.tethercrumbs.config.JsonFile;
 import com.aidandevelops.tethercrumbs.config.Range;
 import com.aidandevelops.tethercrumbs.config.ServerRules;
@@ -31,6 +32,9 @@ import com.aidandevelops.tethercrumbs.render.WaveAnimation;
  * <p>There is one instance for as long as the game runs, so it can be held on to, and its fields read every frame.
  * Whoever changes them calls {@link #save()} afterwards, which is what makes a change take effect everywhere.
  * Game thread only.
+ *
+ * <p>Some defaults depend on whether the mod with the tethers to craft is there: with it, a tether is placed by using the
+ * item, and all other ways to place or remove one are off. What is in the file counts in both cases.
  */
 public final class TetherCrumbsConfig {
 	public static final Range DRAW_DISTANCE = new Range(64, 512, 32);
@@ -85,12 +89,14 @@ public final class TetherCrumbsConfig {
 	/** In blocks, as are all lengths here. */
 	public int linkDistance = (int) TetherRules.DEFAULT.linkDistance();
 	public int drawDistance = TetherLook.DEFAULT_DRAW_DISTANCE;
-	public boolean clickRemovesPole = true;
-	public boolean pickaxePlacesPole = true;
+	/** Whether the keys place poles, and the one for tethers removes them. Switching to an anchor and marking always work. */
+	public boolean keysPlacePoles;
+	public boolean clickRemovesPole;
+	public boolean pickaxePlacesPole;
 	/** In this player's own world. Without the mod that has the tethers to craft, placing is free all the same. */
 	public boolean tethersMustBeCrafted = true;
 
-	public TetherStyle style = TetherStyle.GLOW;
+	public TetherStyle style = TetherStyle.ROPE;
 	/** Colours are 0xRRGGBB. */
 	@JsonAdapter(HexColor.class)
 	public int tetherColor = TetherLook.DEFAULT_TETHER_COLOR;
@@ -125,24 +131,38 @@ public final class TetherCrumbsConfig {
 	public float spoolScale = 1.0F;
 	public boolean ribbonToPlayer = true;
 	public boolean showPoleHint = true;
-	public boolean showInventoryButton = true;
+	public boolean showInventoryButton;
 
-	public boolean polesCastLight = true;
+	public boolean polesCastLight;
 	/** Light levels, as of a torch or a lamp. */
-	public int poleBrightness = 8;
-	public int anchorBrightness = 12;
+	public int poleBrightness = 14;
+	public int anchorBrightness = 14;
 	public boolean linesCastLight = false;
-	public int lineBrightness = 6;
+	public int lineBrightness = 8;
 
 	/** The colour a pole was last marked with, or null if none ever was. Not a setting: it is kept here to be remembered. */
 	public @Nullable DyeColor lastMarkColor;
 
 	private final transient List<Runnable> listeners = new ArrayList<>();
 
-	/** The settings in use. A {@code new TetherCrumbsConfig()} has the defaults. */
+	/** The defaults. */
+	public TetherCrumbsConfig() {
+		this(BlockPoles.hasBlocks());
+	}
+
+	/** @param crafted whether there are tethers to craft */
+	TetherCrumbsConfig(boolean crafted) {
+		keysPlacePoles = !crafted;
+		clickRemovesPole = !crafted;
+		pickaxePlacesPole = !crafted;
+		showInventoryButton = !crafted;
+		polesCastLight = !crafted;
+	}
+
+	/** The settings in use. */
 	public static TetherCrumbsConfig get() {
 		if (instance == null) {
-			instance = read(file());
+			instance = read(file(), BlockPoles.hasBlocks());
 		}
 		return instance;
 	}
@@ -182,10 +202,10 @@ public final class TetherCrumbsConfig {
 	}
 
 	/** Always gives usable settings, whatever is in the file and also if there is none. */
-	static TetherCrumbsConfig read(Path file) {
-		TetherCrumbsConfig config = JsonFile.read(file, TetherCrumbsConfig.class);
+	static TetherCrumbsConfig read(Path file, boolean crafted) {
+		TetherCrumbsConfig config = JsonFile.read(file, TetherCrumbsConfig.class, () -> new TetherCrumbsConfig(crafted));
 		if (config == null) {
-			return new TetherCrumbsConfig();
+			return new TetherCrumbsConfig(crafted);
 		}
 		config.clamp();
 		return config;

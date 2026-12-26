@@ -5,8 +5,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import com.aidandevelops.tethercrumbs.core.PoleKinds;
 
 /**
- * Whether a pole is a block for this client, so that a click on it is the game's. Without the mod that has the blocks, those
- * left of it in a set are only drawn, as the server too sees it.
+ * What is different for this client with the mod that has tethers as blocks and items. All that the first mod knows of it is
+ * here. Without it, the blocks left of it in a set are only drawn, as the server too sees it.
  */
 public final class BlockPoles {
 	/** The mod with the tethers that can be crafted. */
@@ -17,7 +17,16 @@ public final class BlockPoles {
 	private BlockPoles() {
 	}
 
-	/** @param kind one of the {@link PoleKinds} */
+	/** Whether the mod with the tethers that can be crafted is there. */
+	public static boolean hasBlocks() {
+		return HAS_BLOCKS;
+	}
+
+	/**
+	 * Whether a pole is a block, so that a click on it is the game's.
+	 *
+	 * @param kind one of the {@link PoleKinds}
+	 */
 	static boolean isBlock(int kind) {
 		return isBlock(kind, HAS_BLOCKS);
 	}

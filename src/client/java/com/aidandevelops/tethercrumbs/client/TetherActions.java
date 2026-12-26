@@ -37,15 +37,24 @@ public final class TetherActions {
 
 	/** Switches the pole looked at between tether and anchor, or places an anchor if there is none. */
 	public void placeOrSwitchAnchor(LocalPlayer player) {
+		if (!switchLookedAt()) {
+			placeAnchor(player);
+		}
+	}
+
+	/** @return whether a pole was looked at */
+	boolean switchLookedAt() {
 		int pole = lookedAt.id();
 		if (pole == TetherSet.NO_POLE) {
-			placeAnchor(player);
-		} else if (world.keptByServer()) {
+			return false;
+		}
+		if (world.keptByServer()) {
 			ClientPlayNetworking.send(new TetherPayloads.SwitchAnchor(pole));
 		} else {
 			TetherSet tethers = world.tethers();
 			tethers.setAnchor(pole, !tethers.isAnchor(pole));
 		}
+		return true;
 	}
 
 	/** Whatever pole is looked at. */
