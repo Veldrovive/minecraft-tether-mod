@@ -262,6 +262,15 @@ public final class TetherServer {
 		}
 	}
 
+	/** The block of the pole in this position's cell shows this now. Does nothing if the set has no such pole or knows it. */
+	public void bodyAnchor(ServerLevel level, PolePosition position, boolean anchor) {
+		TetherData data = TetherData.of(level);
+		int pole = data.tethers().poleInCell(position.cellX(), position.cellY(), position.cellZ());
+		if (isBody(data.tethers(), pole)) {
+			setAnchor(level, data, pole, anchor);
+		}
+	}
+
 	private void tellBodies(ServerLevel level, TetherSet tethers, LineChanges lines, @Nullable PolePosition pole) {
 		if (bodies != null && (pole != null || !lines.isEmpty())) {
 			bodies.changed(level, tethers, lines, pole);
@@ -272,10 +281,24 @@ public final class TetherServer {
 
 	private void switchAnchor(ServerPlayer player, int pole) {
 		TetherData data = TetherData.of(player.level());
-		if (mayChange(player, data.tethers(), pole)) {
-			boolean anchor = !data.tethers().isAnchor(pole);
-			data.tethers().setAnchor(pole, anchor);
-			changed(player.level(), data, new TetherPayloads.AnchorSwitched(pole, anchor));
+		TetherSet tethers = data.tethers();
+		if (!mayChange(player, tethers, pole)) {
+			return;
+		}
+		boolean anchor = !tethers.isAnchor(pole);
+		if (!isBody(tethers, pole)) {
+			setAnchor(player.level(), data, pole, anchor);
+			return;
+		}
+		Refusal refusal = bodies.setAnchor(player.level(), tethers.position(pole), anchor);
+		if (refusal != null) {
+			refuse(player, refusal);
+		}
+	}
+
+	private void setAnchor(ServerLevel level, TetherData data, int pole, boolean anchor) {
+		if (data.tethers().setAnchor(pole, anchor)) {
+			changed(level, data, new TetherPayloads.AnchorSwitched(pole, anchor));
 		}
 	}
 

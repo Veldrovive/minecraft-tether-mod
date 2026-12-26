@@ -1,0 +1,6 @@
+{
+	"parent": "minecraft:item/generated",
+	"textures": {
+		"layer0": "tethercrumbs:item/torch_anchor_tether"
+	}
+}

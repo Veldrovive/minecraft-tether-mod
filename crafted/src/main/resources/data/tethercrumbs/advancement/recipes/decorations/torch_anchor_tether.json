@@ -1,0 +1,32 @@
+{
+	"parent": "minecraft:recipes/root",
+	"criteria": {
+		"has_torch_tether": {
+			"conditions": {
+				"items": [
+					{
+						"items": "tethercrumbs:torch_tether"
+					}
+				]
+			},
+			"trigger": "minecraft:inventory_changed"
+		},
+		"has_the_recipe": {
+			"conditions": {
+				"recipes": "tethercrumbs:torch_anchor_tether"
+			},
+			"trigger": "minecraft:recipe_unlocked"
+		}
+	},
+	"requirements": [
+		[
+			"has_the_recipe",
+			"has_torch_tether"
+		]
+	],
+	"rewards": {
+		"recipes": [
+			"tethercrumbs:torch_anchor_tether"
+		]
+	}
+}

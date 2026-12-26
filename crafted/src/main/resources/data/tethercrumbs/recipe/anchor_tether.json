@@ -1,0 +1,10 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		"tethercrumbs:tether"
+	],
+	"result": {
+		"count": 1,
+		"id": "tethercrumbs:anchor_tether"
+	}
+}

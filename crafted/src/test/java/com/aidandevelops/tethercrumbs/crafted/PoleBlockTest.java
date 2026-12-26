@@ -2,7 +2,6 @@ package com.aidandevelops.tethercrumbs.crafted;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -102,13 +101,20 @@ class PoleBlockTest {
 		for (PoleBlock block : List.of(CraftedBlocks.TETHER, CraftedBlocks.TORCH_TETHER)) {
 			for (BlockState state : block.getStateDefinition().getPossibleStates()) {
 				assertEquals(block == CraftedBlocks.TORCH_TETHER ? 14 : 0, state.getLightEmission());
-				assertEquals(RenderShape.INVISIBLE, state.getRenderShape());
+				assertEquals(RenderShape.MODEL, state.getRenderShape());
 				assertTrue(state.getCollisionShape(EmptyBlockGetter.INSTANCE, CELL).isEmpty());
 				assertFalse(state.canOcclude());
 				assertEquals(0.0F, state.getDestroySpeed(EmptyBlockGetter.INSTANCE, CELL));
 				assertEquals(PushReaction.POPPED, state.getPistonPushReaction());
 			}
-			assertInstanceOf(PoleItem.class, block.asItem());
+			assertFalse(block.defaultBlockState().getValue(PoleBlock.ANCHOR));
+			for (boolean anchor : new boolean[] {false, true}) {
+				PoleItem item = CraftedBlocks.item(block, anchor);
+				assertEquals(!anchor, block.asItem() == item);
+				assertSame(block, item.getBlock());
+				BlockState state = block.defaultBlockState().setValue(PoleBlock.ANCHOR, anchor);
+				assertSame(item, state.getCloneItemStack(level, CELL, false).getItem());
+			}
 		}
 		assertEquals(PoleKinds.TETHER, CraftedBlocks.TETHER.kind);
 		assertEquals(PoleKinds.TORCH_TETHER, CraftedBlocks.TORCH_TETHER.kind);

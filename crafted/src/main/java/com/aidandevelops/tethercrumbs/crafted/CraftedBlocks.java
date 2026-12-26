@@ -1,5 +1,7 @@
 package com.aidandevelops.tethercrumbs.crafted;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
@@ -11,6 +13,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -23,6 +26,8 @@ import com.aidandevelops.tethercrumbs.core.PoleKinds;
 final class CraftedBlocks {
 	static final String TETHER_ID = "tether";
 	static final String TORCH_TETHER_ID = "torch_tether";
+	static final String ANCHOR_TETHER_ID = "anchor_tether";
+	static final String TORCH_ANCHOR_TETHER_ID = "torch_anchor_tether";
 	static final String LINE_LIGHT_ID = "line_light";
 	private static final int TORCH_LIGHT = 14;
 	private static final int LINE_LIGHT_LEVEL = 10;
@@ -35,15 +40,25 @@ final class CraftedBlocks {
 			.noCollision().instabreak().noLootTable().noSound().noTerrainParticles().lightLevel(state -> LINE_LIGHT_LEVEL)
 			.pushReaction(PushReaction.POPPED));
 
+	/** In the order they have in the creative inventory. */
+	private static final List<PoleItem> POLE_ITEMS = new ArrayList<>();
+
 	private CraftedBlocks() {
 	}
 
 	/** Loading this class registers the blocks. */
 	static void register() {
-		Item tether = registerItem(TETHER_ID, TETHER);
-		Item torchTether = registerItem(TORCH_TETHER_ID, TORCH_TETHER);
+		registerItem(TETHER_ID, TETHER, false);
+		registerItem(TORCH_TETHER_ID, TORCH_TETHER, false);
+		registerItem(ANCHOR_TETHER_ID, TETHER, true);
+		registerItem(TORCH_ANCHOR_TETHER_ID, TORCH_TETHER, true);
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(
-				output -> output.insertAfter(Items.REDSTONE_TORCH, tether, torchTether));
+				output -> output.insertAfter(Items.REDSTONE_TORCH, POLE_ITEMS.toArray(ItemLike[]::new)));
+	}
+
+	/** The item that places such a pole. */
+	static PoleItem item(PoleBlock block, boolean isAnchor) {
+		return POLE_ITEMS.stream().filter(item -> item.getBlock() == block && item.isAnchor == isAnchor).findFirst().orElseThrow();
 	}
 
 	/** As a torch. */
@@ -58,10 +73,12 @@ final class CraftedBlocks {
 		return Registry.register(BuiltInRegistries.BLOCK, key, block.apply(properties.setId(key)));
 	}
 
-	private static Item registerItem(String name, PoleBlock block) {
+	private static void registerItem(String name, PoleBlock block, boolean isAnchor) {
 		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id(name));
-		return Registry.register(BuiltInRegistries.ITEM, key,
-				new PoleItem(block, new Item.Properties().setId(key).useBlockDescriptionPrefix()));
+		Item.Properties properties = new Item.Properties().setId(key);
+		// The block has one name, that of the plain pole.
+		properties = isAnchor ? properties.useItemDescriptionPrefix() : properties.useBlockDescriptionPrefix();
+		POLE_ITEMS.add(Registry.register(BuiltInRegistries.ITEM, key, new PoleItem(block, isAnchor, properties)));
 	}
 
 	private static Identifier id(String name) {

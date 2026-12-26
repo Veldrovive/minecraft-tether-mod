@@ -1,6 +1,8 @@
 {
 	"values": [
 		"tethercrumbs:tether",
-		"tethercrumbs:torch_tether"
+		"tethercrumbs:torch_tether",
+		"tethercrumbs:anchor_tether",
+		"tethercrumbs:torch_anchor_tether"
 	]
 }

@@ -1,5 +1,7 @@
 {
 	"block.tethercrumbs.tether": "Tether",
 	"block.tethercrumbs.torch_tether": "Torch Tether",
-	"block.tethercrumbs.line_light": "Tether Line Light"
+	"block.tethercrumbs.line_light": "Tether Line Light",
+	"item.tethercrumbs.anchor_tether": "Anchor Tether",
+	"item.tethercrumbs.torch_anchor_tether": "Torch Anchor Tether"
 }

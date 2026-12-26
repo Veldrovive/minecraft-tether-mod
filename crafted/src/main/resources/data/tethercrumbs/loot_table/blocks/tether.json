@@ -7,8 +7,24 @@
 			},
 			"entries": [
 				{
-					"type": "minecraft:item",
-					"name": "tethercrumbs:tether"
+					"type": "minecraft:alternatives",
+					"children": [
+						{
+							"type": "minecraft:item",
+							"condition": {
+								"type": "minecraft:match_block",
+								"blocks": "tethercrumbs:tether",
+								"state": {
+									"anchor": "true"
+								}
+							},
+							"name": "tethercrumbs:anchor_tether"
+						},
+						{
+							"type": "minecraft:item",
+							"name": "tethercrumbs:tether"
+						}
+					]
 				}
 			],
 			"rolls": 1

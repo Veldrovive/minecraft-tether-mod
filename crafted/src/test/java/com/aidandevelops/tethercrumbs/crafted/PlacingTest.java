@@ -3,7 +3,6 @@ package com.aidandevelops.tethercrumbs.crafted;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.UUID;
@@ -27,13 +26,13 @@ class PlacingTest {
 	@Test
 	void thePlacerIsKnownOnlyWhilePlacing() {
 		UUID player = new UUID(1, 2);
-		Placer placer = new Placer(player, true);
+		Placer placer = new Placer(player);
 		assertEquals(placer, placer.during(Placer::current));
 		assertNull(Placer.current().player());
 		assertThrows(IllegalStateException.class, () -> placer.during(() -> {
-			assertTrue(Placer.current().anchor());
+			assertEquals(player, Placer.current().player());
 			throw new IllegalStateException();
 		}));
-		assertEquals(new Placer(null, false), Placer.current());
+		assertEquals(new Placer(null), Placer.current());
 	}
 }

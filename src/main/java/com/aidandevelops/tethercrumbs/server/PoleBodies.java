@@ -13,18 +13,26 @@ import com.aidandevelops.tethercrumbs.network.Refusal;
  * What the mod that has the tether blocks does for {@link TetherServer}, see {@link TetherServer#setBodies}. This mod
  * has no blocks itself, and without that other one every pole is only drawn.
  *
- * <p>The block decides whether such a pole exists. So nothing here touches the set of tethers: the block's own hooks tell
- * {@link TetherServer#bodyPlaced} and {@link TetherServer#bodyRemoved}, whatever put the block there or took it away.
+ * <p>The block decides whether such a pole exists and whether it is an anchor. So nothing here touches the set of tethers: the block's own hooks tell
+ * {@link TetherServer#bodyPlaced}, {@link TetherServer#bodyAnchor} and {@link TetherServer#bodyRemoved}, whatever put the
+ * block there, changed it or took it away.
  * Server thread only.
  */
 public interface PoleBodies {
 	/**
-	 * Takes one tether from a player and puts its block where a pole is to stand. A pole that is only drawn may be in the way:
+	 * Takes one tether of any kind from a player, whether it is an anchor or not, and puts its block where a pole is to stand. A pole that is only drawn may be in the way:
 	 * it is gone once the block is there.
 	 *
 	 * @return why not, with nothing taken or changed, or null if the block is there
 	 */
 	@Nullable Refusal place(ServerPlayer player, PolePosition position, boolean anchor);
+
+	/**
+	 * Has the block of a pole show that it is an anchor or not. The block tells {@link TetherServer#bodyAnchor}.
+	 *
+	 * @return why not, with nothing changed: there is no such block; or null if it is done
+	 */
+	@Nullable Refusal setAnchor(ServerLevel level, PolePosition position, boolean anchor);
 
 	/**
 	 * Breaks the block of a pole, with its drop.

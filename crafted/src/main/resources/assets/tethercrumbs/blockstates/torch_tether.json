@@ -1,7 +1,56 @@
 {
 	"variants": {
-		"": {
+		"anchor=false,facing=down": {
+			"model": "tethercrumbs:block/torch_tether",
+			"x": 180
+		},
+		"anchor=false,facing=east": {
+			"model": "tethercrumbs:block/torch_tether",
+			"x": 90,
+			"y": 90
+		},
+		"anchor=false,facing=north": {
+			"model": "tethercrumbs:block/torch_tether",
+			"x": 90
+		},
+		"anchor=false,facing=south": {
+			"model": "tethercrumbs:block/torch_tether",
+			"x": 90,
+			"y": 180
+		},
+		"anchor=false,facing=up": {
 			"model": "tethercrumbs:block/torch_tether"
+		},
+		"anchor=false,facing=west": {
+			"model": "tethercrumbs:block/torch_tether",
+			"x": 90,
+			"y": 270
+		},
+		"anchor=true,facing=down": {
+			"model": "tethercrumbs:block/torch_anchor_tether",
+			"x": 180
+		},
+		"anchor=true,facing=east": {
+			"model": "tethercrumbs:block/torch_anchor_tether",
+			"x": 90,
+			"y": 90
+		},
+		"anchor=true,facing=north": {
+			"model": "tethercrumbs:block/torch_anchor_tether",
+			"x": 90
+		},
+		"anchor=true,facing=south": {
+			"model": "tethercrumbs:block/torch_anchor_tether",
+			"x": 90,
+			"y": 180
+		},
+		"anchor=true,facing=up": {
+			"model": "tethercrumbs:block/torch_anchor_tether"
+		},
+		"anchor=true,facing=west": {
+			"model": "tethercrumbs:block/torch_anchor_tether",
+			"x": 90,
+			"y": 270
 		}
 	}
 }

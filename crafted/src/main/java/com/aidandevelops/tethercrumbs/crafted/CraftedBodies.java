@@ -61,10 +61,14 @@ final class CraftedBodies implements PoleBodies {
 		// As if the cell itself were clicked, so that the blocks decide as they do for the item.
 		BlockPlaceContext context = new BlockPlaceContext(player, InteractionHand.MAIN_HAND, tethers,
 				new BlockHitResult(Vec3.atCenterOf(cell), facing, cell, false));
-		BlockState state = context.replacingClickedOnBlock()
+		BlockState plain = context.replacingClickedOnBlock()
 				? Block.byItem(tethers.getItem()).getStateForPlacement(context) : null;
-		if (state == null || !new Placer(player.getUUID(), anchor).during(
-				() -> level.setBlock(cell, state, Block.UPDATE_ALL_IMMEDIATE))) {
+		if (plain == null) {
+			return Refusal.NO_ROOM;
+		}
+		// By the key that was pressed, whichever item it takes.
+		BlockState state = plain.setValue(PoleBlock.ANCHOR, anchor);
+		if (!new Placer(player.getUUID()).during(() -> level.setBlock(cell, state, Block.UPDATE_ALL_IMMEDIATE))) {
 			return Refusal.NO_ROOM;
 		}
 		BlockSoundSet sounds = state.getSounds(level);
@@ -88,6 +92,17 @@ final class CraftedBodies implements PoleBodies {
 				return stack;
 			}
 		}
+		return null;
+	}
+
+	@Override
+	public @Nullable Refusal setAnchor(ServerLevel level, PolePosition position, boolean anchor) {
+		BlockPos cell = Facings.cell(position);
+		BlockState state = level.getBlockState(cell);
+		if (!(state.getBlock() instanceof PoleBlock)) {
+			return Refusal.GONE;
+		}
+		level.setBlock(cell, state.setValue(PoleBlock.ANCHOR, anchor), Block.UPDATE_CLIENTS);
 		return null;
 	}
 

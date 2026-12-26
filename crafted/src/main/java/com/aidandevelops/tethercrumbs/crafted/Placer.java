@@ -10,10 +10,9 @@ import org.jspecify.annotations.Nullable;
  * thread only.
  *
  * @param player null if it is no player, as with a command
- * @param anchor whether the pole is to be an anchor
  */
-record Placer(@Nullable UUID player, boolean anchor) {
-	private static final Placer NOBODY = new Placer(null, false);
+record Placer(@Nullable UUID player) {
+	private static final Placer NOBODY = new Placer(null);
 	private static Placer current = NOBODY;
 
 	static Placer current() {

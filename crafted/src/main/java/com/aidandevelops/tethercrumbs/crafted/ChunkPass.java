@@ -82,18 +82,25 @@ final class ChunkPass {
 		});
 	}
 
+	/** Adds those that the set does not have, and has the others be anchors where their blocks are. */
 	private static void addPolesOfBlocks(ServerLevel level, LevelChunk chunk, TetherSet tethers, List<BlockPos> poles) {
 		for (BlockPos cell : poles) {
 			BlockState state = chunk.getBlockState(cell);
 			int pole = tethers.poleInCell(cell.getX(), cell.getY(), cell.getZ());
-			if (state.getBlock() instanceof PoleBlock block
-					&& (pole == TetherSet.NO_POLE || !isPoleOf(tethers, pole, state, cell))) {
-				TetherServer.get().bodyPlaced(level, PoleBlock.position(state, cell), block.kind, null, false);
+			if (!(state.getBlock() instanceof PoleBlock block)) {
+				continue;
+			}
+			PolePosition position = PoleBlock.position(state, cell);
+			boolean anchor = state.getValue(PoleBlock.ANCHOR);
+			if (pole == TetherSet.NO_POLE || !isPoleOf(tethers, pole, state, cell)) {
+				TetherServer.get().bodyPlaced(level, position, block.kind, null, anchor);
+			} else {
+				TetherServer.get().bodyAnchor(level, position, anchor);
 			}
 		}
 	}
 
-	/** Whether a block is that of a pole: of the same kind, and pointing the same way. */
+	/** Whether a block is that of a pole: of the same kind, and pointing the same way. It may differ in being an anchor. */
 	private static boolean isPoleOf(TetherSet tethers, int pole, BlockState state, BlockPos cell) {
 		return state.getBlock() instanceof PoleBlock block && block.kind == tethers.kind(pole)
 				&& PoleBlock.position(state, cell).equals(tethers.position(pole));
