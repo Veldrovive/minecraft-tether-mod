@@ -179,7 +179,10 @@ class LinkRuleTest {
 				: new PolePosition(any.cellX(), any.cellY() / 8, any.cellZ(), any.mount());
 	}
 
-	/** Under both bounds of {@link LinkRule}. Placed one at a time with some removed on the way, and then relinked from the first rule's links. */
+	/**
+	 * Under both bounds of {@link LinkRule}. Placed one at a time with some removed on the way, and then relinked from
+	 * other links.
+	 */
 	@ParameterizedTest
 	@ValueSource(longs = {1, 2, 3, 4, 5, 6, 7, 8})
 	void linksAreAlwaysThoseOfTheRule(long seed) {
@@ -369,7 +372,7 @@ class LinkRuleTest {
 		assertTrue(cleared > 100 && linked > 100, cleared + " cleared, " + linked + " linked");
 	}
 
-	/** Links of the first rule show where a decision was made and where not. */
+	/** Links made by another rule show where a decision was made and where not. */
 	@Test
 	void clearingRelinksOnlyWithinTheLinkDistanceAround() {
 		Random random = new Random(6);

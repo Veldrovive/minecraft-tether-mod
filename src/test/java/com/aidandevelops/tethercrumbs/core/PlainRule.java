@@ -90,7 +90,7 @@ final class PlainRule {
 		return sight.clear(a.headX(), a.headY(), a.headZ(), b.headX(), b.headY(), b.headZ());
 	}
 
-	/** The same poles with links by the mod's first rule: each to the four nearest in sight that were there before. */
+	/** The same poles with links by another rule: each to the four nearest in sight that were there before. */
 	static TetherSet linkedToFourNearest(TetherSet set, TetherRules rules, SightTest sight) {
 		TetherSet old = new TetherSet();
 		Set<Link> possible = possible(set, rules, sight);

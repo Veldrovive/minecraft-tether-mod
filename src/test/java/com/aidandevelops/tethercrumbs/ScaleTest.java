@@ -165,7 +165,7 @@ class ScaleTest {
 		TetherSet packed = new TetherSet();
 		for (int i = 0; i < 5_000; i++) {
 			PolePosition position = PolePosition.onFloor(i % 71 * 3, 0, i / 71 * 3);
-			// As the first rule had it: to the four nearest that are there.
+			// Far from what the rule says: to the four nearest that are there.
 			packed.add(i, position, false, null, packed.nearestPoles(position.baseX(), position.baseY(), position.baseZ(), 16, 4));
 		}
 		TetherSnapshot web = packed.snapshot();
