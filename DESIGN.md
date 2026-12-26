@@ -79,18 +79,22 @@ placed and proposed the spool's place.
 There is no separate remove key: looking at the pole and clicking or pressing `J` covers it, and the clear command
 below covers many at once.
 
-**Position.** A pole stands in the block column you are in: x and z snap to the centre of the block, y is your feet.
-In the air or swimming it drops to the first floor within 4 blocks below; with no floor it floats where you are.
-Placing where a pole already stands does nothing, with a short message above the hotbar.
+**Position.** A new pole takes one cell of the block grid and a mount (section 14). At your feet that is the block
+column you are in and the cell whose bottom is nearest to the floor: floors from half a block below the cell's bottom
+(exclusive) to half a block above it belong to it, so on a bottom slab the pole is sunk in and on a dirt path it is a
+sixteenth above. In the air or swimming it drops to the first floor within 4 blocks below; with no floor your feet
+count instead. Placing where a pole already stands does nothing, with a short message above the hotbar.
 
 **On the block you look at** (Aidan's request): Shift+`J` and Shift+`K` put the pole on the face under the
-crosshair, within the game's own reach: a floor, a ceiling or a wall, also slabs, panes, stairs and fences. A pole
-keeps its **mount** (floor, ceiling or one of four walls) and how far its base is inset into the block, to a
-sixteenth, in one byte; a pole dropped where you stand is a floor pole with no inset. It is the same pole turned:
+crosshair, within the game's own reach: a floor, a ceiling or a wall, also slabs, panes, stairs and fences. The pole
+takes the cell next to that block on the side looked at, so beside a block that does not fill its own it stands off
+it. Its base is the middle of the cell's bottom, of its top, or of the side against the wall. A pole keeps its
+**mount** (floor, ceiling or one of four walls) in one byte, together with an inset into the block that only poles
+from before the grid have; those also keep their heights to a sixteenth. It is the same pole turned:
 the head is 0.86 block out along the face's normal, and one class, `PolePosition`, is the only place that works out
-base and head, for links, sight, drawing, the ribbon to the player and the look ray. A server checks reach (8
-blocks) and that there is a surface, and refuses otherwise. Known limits: with Sneak set to Toggle each Shift press
-toggles sneaking; on a fence arm the pole stands a sixteenth off the drawn arm.
+base, head and cell, for links, sight, drawing, the ribbon to the player and the look ray. A server checks reach (8
+blocks), that the position is on the grid and that the block behind it has a collision shape, and refuses otherwise.
+Known limit: with Sneak set to Toggle each Shift press toggles sneaking.
 
 **Marks** (Aidan's request: a way to tell others "already mined out this area"). A pole can carry one of the 16
 dye colours, shown as a band tied round the middle of the post with two hanging ends, in the vocabulary of each
@@ -140,8 +144,8 @@ between them passes through no block.**
 - **The player's connection uses the same rule,** tested against the head of the pole that would be placed if you
   pressed the key now. So "the spool shows a connection" and "a pole placed now will link" are the same fact, which
   is the intuitive behaviour Aidan asked for.
-- **Spacing.** A pole is refused only where one already stands (another base nearer than 1 block); the next block
-  over is allowed.
+- **Spacing.** A pole is refused only where one already stands: in the same cell of the block grid, or with its base
+  nearer than half a block. The next block over is allowed.
 - Links are stored. They are not re-tested for sight when the world changes: wall off a tunnel and the ribbon
   stays. Changing `L` later takes effect where links are next chosen again (section 3a), which also removes links
   that have become too long.
@@ -459,7 +463,8 @@ the tethers are in the world save (section 9).
   Characters a file system refuses are percent-encoded (`minecraft%3Aoverworld.dat`), so two names never collide.
 - **Format:** compressed NBT, the game's own format, with a format number. A few arrays for the whole set, not a
   compound per pole: positions as steps from the previous pole, links as "how many poles back", ids as runs. A
-  trail is then nearly the same few numbers repeated, which compresses to a few bytes a pole. Path distances are
+  trail is then nearly the same few numbers repeated, which compresses to a few bytes a pole. Mounts, kinds
+  (section 14) and marks are a byte a pole each, left out when no pole has one. Path distances are
   not stored; they are recomputed on load. The same encoding is used by the server side and on the wire.
 - **Writing:** 2 seconds after the last change and on leaving the dimension or the game, on a thread of its own
   that handles files one at a time and in order, to a temporary file that is then renamed, with the previous file
@@ -533,9 +538,9 @@ world runs the same server code inside the game, so single player goes through i
 - **One shared set** for everyone on the server (Aidan's decision), as in Astroneer co-op. Each pole remembers who
   placed it.
 - **Storage.** The game's own saved data, one file per dimension in the world save
-  (`dimensions/<namespace>/<dimension>/data/tethercrumbs/tethers.dat`, format 3: format 2 added the owners, 3 the
-  mounts and marks, each left out when no pole has one; older formats still load, an older jar moves a format 3
-  file aside as unreadable), so it is
+  (`dimensions/<namespace>/<dimension>/data/tethercrumbs/tethers.dat`, format 4: format 2 added the owners, 3 the
+  mounts and marks, 4 the kinds, each left out when no pole has one; older formats still load, an older jar moves
+  a file of a newer format aside as unreadable), so it is
   written and backed up with the world and obeys `save-off`. There is no `.bak` beside it: the world's backups are
   the backup. A file that cannot be read is moved aside as `.unreadable`.
 - **Joining.** A client with the mod is sent the rules and the whole set of its dimension (about 4 bytes a pole),
@@ -554,11 +559,12 @@ world runs the same server code inside the game, so single player goes through i
   | --- | --- |
   | Link distance | 16 |
   | Poles may cast light | yes |
-  | Tethers per player (all dimensions, 0 = no limit) | 0 |
+  | Tethers per player (only drawn ones, all dimensions, 0 = no limit) | 0 |
   | Who may remove, switch or mark a pole | `anyone` (or `placer_and_operators`) |
+  | Free placing: poles that are only drawn can be placed | yes, and always without the second jar (section 14) |
 
   In a player's own world, also when opened to LAN, there is no such file: the rules are the host's own settings
-  (link distance from the settings screen, no limit, anyone may remove), and a change there
+  (link distance from the settings screen, no limit, anyone may remove, free placing), and a change there
   takes effect at once. Who may remove is a server setting by Aidan's decision.
 - **Commands.** `/tethercrumbs count`, `clear <radius>`, `clear all [dimension]`, `relink <radius>` and `reload` for operators and the
   console (each answers in one line, with English text for a console or a client without the mod);
@@ -566,12 +572,14 @@ world runs the same server code inside the game, so single player goes through i
 - **Tethers from before.** A player's own world takes over the local files of that save once, the first time a
   dimension has no saved set, and renames the old file. On a server, `/tethercrumbs upload` adds the player's local
   set of that server and dimension to the shared one (at most 5,000 poles at a time, only after the player gives the
-  command): a pole that would stand too close to one already there is taken to be that pole, so doing it twice adds
-  nothing; whether blocks are in the way of the links is not tested again.
-- **Protocol** (version 2, which added placing on a face, marks and the link changes; Fabric's play payloads, which reach a receiver on the server thread). `tethercrumbs:hello`
+  command, and only with free placing): a pole that would stand too close to one already there, or in its cell, is
+  taken to be that pole, so doing it twice adds nothing; whether blocks are in the way of the links is not tested again.
+- **Protocol** (version 3; version 2 added placing on a face, marks and the link changes, version 3 the kinds of
+  pole, free placing and refusals for crafted tethers; Fabric's play payloads, which reach a receiver on the server
+  thread). `tethercrumbs:hello`
   keeps its name and beginning for ever and carries the version and the rules; every other name contains the
   version, so two versions never misread each other: a client told another version shows no tethers and says so.
-  To the client: `set` (whole dimension), `pole_placed` (id, position, anchor, owner, links, other links removed
+  To the client: `set` (whole dimension), `pole_placed` (id, position, kind, anchor, owner, links, other links removed
   and added), `pole_removed` (with the same), `anchor_switched`, `pole_marked`, `refused`, `upload_wanted`. To the
   server: `place`, `place_at`, `remove`, `switch_anchor`, `mark`, `upload`. The
   set may be larger than one packet of the game; Fabric splits and rejoins it.
@@ -811,8 +819,8 @@ block or item of the second.
 
 ### Build order
 
-1. First jar, shared and server code: grid positions and the spacing rule, kinds, format 4, protocol 3, the free
-   placing rule, the seam. Unit tests.
+1. **Done.** First jar, shared and server code: grid positions and the spacing rule, kinds, format 4, protocol 3,
+   the free placing rule, the seam. Unit tests.
 2. First jar, client: torch tip, hint text for block poles, the click leaves block poles alone, line light and
    its settings.
 3. Second jar: the Gradle subproject, blocks, items, recipes, hooks, the chunk pass, line lights.
