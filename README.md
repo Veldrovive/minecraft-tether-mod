@@ -146,14 +146,26 @@ With `tethercrumbs-crafted-<version>.jar` in the game and on the server:
 | --- | --- | --- | --- |
 | Tether | iron nugget, stick | 4 | none |
 | Torch Tether | coal or charcoal, iron nugget, stick | 4 | as a torch |
+| Anchor Tether | one Tether, alone in the grid | 1 | none |
+| Torch Anchor Tether | one Torch Tether, alone in the grid | 1 | as a torch |
+
+An anchor alone in the grid gives the plain one back. All four look like a torch that is taller and has an iron band;
+an anchor has a wider golden band above that.
 
 - They are placed like torches: on the ground, on a wall, and also under a ceiling, as a lantern. They drop when what
   holds them goes. A tether can stand in water; a torch tether is washed away.
-- Using the item is the only way to place one unless you switch on others in the settings: the keys `J` and `K`, the click
-  with a pickaxe and the inventory icon. Those place one that you carry: from the hands first, then from the inventory. In
+- Using the item is the only way to place one unless you switch on others in the settings: the keys `J` and `K`, the
+  click with a pickaxe and the inventory icon. Those place one that you carry: from the hands first, then from the
+  inventory in its order. All four items count, and the key decides whether the pole is an anchor, not the item. In
   creative none is used up.
-- A pole is broken like a torch and drops its item. `K` while looking at a pole makes it an anchor or a tether again, and `U`
-  marks it; both are free.
+- An anchor item places the pole as an anchor. `K` while looking at a pole still makes it an anchor or a tether again,
+  and `U` marks it; both are free.
+- A pole is broken like a torch and drops the item of what it is at that moment.
+- They are ordinary blocks with models: the Style setting and the anchor color do not change them, only their lines
+  and marks, and they are seen as far as the chunks around them are drawn. Their lines are seen up to the draw
+  distance.
+- Poles placed with a build from before the anchor items become plain tethers when their chunk is loaded: make them
+  anchors again with `K`.
 - While a tether is in either hand, the spool shows what one placed on the block you look at would do.
 - **A line between two torch tethers gives real light** along its length, from points at most 6 blocks apart, so mobs do
   not spawn beside it. Any other line gives none.
@@ -174,7 +186,8 @@ the mod noticing. It does when the chunk is loaded the next time.
 
 ## Styles
 
-The Style setting changes the whole look. Rules, links and files are the same in all three.
+The Style setting changes the look of lines and of poles that are only drawn. Rules, links and files are the same in
+all three.
 
 | Style | Pole | Anchor | Line |
 | --- | --- | --- | --- |
@@ -185,6 +198,52 @@ The Style setting changes the whole look. Rules, links and files are the same in
 A mark is the same band in every style, as wide as the post needs. Glow shines the same in the dark, the mark too. Rope and Chain are lit by the world like blocks, with no minimum brightness
 (Aidan's choice): in an unlit cave they are nearly black unless the poles cast light. After a torch is placed they take
 a few seconds to follow.
+
+## Changing the looks with a resource pack
+
+All looks are PNG files that a resource pack can replace. Those in the mod are placeholders, put together from the
+game's torch, iron and coal and from the mod's earlier colors by `tools/make_placeholder_textures.py`. In a pack a
+file has the same path as here, under `assets/tethercrumbs/textures/`, and F3 + T loads a changed one.
+
+In the jar with tethers to craft (`crafted/src/main/resources/assets/tethercrumbs/textures/`):
+
+| File | Size | Shows |
+| --- | --- | --- |
+| `item/tether.png` | 16×16 | The item in the inventory and the hand |
+| `item/torch_tether.png` | 16×16 | The same with coal and a flame |
+| `item/anchor_tether.png` | 16×16 | The same with the golden band |
+| `item/torch_anchor_tether.png` | 16×16 | The same with both |
+| `block/tether.png` | 16×16 | The placed pole from the side, one pixel for each sixteenth of a block |
+| `block/torch_tether.png` | 16×32 | The placed pole, with its foot at the bottom edge |
+| `block/anchor_tether.png` | 16×32 | The same |
+| `block/torch_anchor_tether.png` | 16×32 | The same |
+
+The block's model shows only what is on the post (columns 8 and 9, counted from 1), the iron band (7 to 10) and the
+golden band (6 to 11), the same on all four sides. To move or resize parts, a pack replaces `models/block/<name>.json`
+as well. The pieces that fly off a pole when it breaks come from the same picture.
+
+In both jars (`src/client/resources/assets/tethercrumbs/textures/`), one for each style:
+
+| File | Size | Shows |
+| --- | --- | --- |
+| `line/rope.png` | 4×5 | The line, as wide as the picture and repeated along it from top to bottom. Transparent pixels are holes |
+| `line/chain.png` | 3×8 | The same |
+| `line/glow.png` | 32×32 | The same for the glowing line: black is the tether color and white is white, the more opaque the more solid |
+| `pole/rope.png` | 32×32 | The parts of a pole that is only drawn, and of its mark |
+| `pole/chain.png` | 32×32 | The same |
+| `pole/glow.png` | 32×32 | The same |
+
+- A picture for a line can have any size, as its pixels are square on the line: with 16 columns a rope has four times
+  the detail.
+- A picture for a pole can be larger in the same layout, such as 64×64. Each rectangle on it is what one part shows on
+  each of its four sides; its top shows the first row and its underside the last. White rectangles get their color in
+  the game: that of tethers, of anchors, or of the mark (the two at the top right). Which part is where is in
+  `TetherStyle.java` and, for the mark and the torch, `PoleShape.java`.
+- The spool's thread does not follow the picture of the line.
+
+To paint one, open the file in a pixel editor that keeps transparency, save it under the same name and size, and
+either put it into a pack or over the one in the repository and build again. The script overwrites all of them; with
+`--only item/tether` it makes that one alone.
 
 ## Settings
 
@@ -201,9 +260,9 @@ and so are "Poles cast light" and "Lines cast light" where the server does not a
 | Tethers | Keys place and remove tethers | on; off with tethers to craft | |
 | Tethers | Click a pole to remove it | on; off with tethers to craft | only drawn poles; a block is broken like a torch |
 | Tethers | Right-click with a pickaxe places a tether | on; off with tethers to craft | |
-| Look | Style | Rope | Glow, Rope, Chain |
+| Look | Style | Rope | Glow, Rope, Chain; for lines and drawn poles |
 | Look | Tether color (Glow only) | `#28D7FF` | |
-| Look | Anchor color | `#FFC02E` | |
+| Look | Anchor color | `#FFC02E` | drawn poles only |
 | Look | Ribbon width | 0.10 block | 0.04 to 0.30; rope is 1.25 and chain 1.5 times this |
 | Look | Droop | 5% of the length | 0 to 8% |
 | Waves | Show waves | on | |
@@ -289,13 +348,15 @@ read a file that this one has written, and moves it aside as `.unreadable`.
 
 ## Status
 
-Everything above is built. The jar with tethers to craft was tried in the game by Aidan once and otherwise checked by unit
-tests only: it has had no scripted run and has not been on a server. The defaults, the switches for the ways to place, the
-spool with a tether in the hand and the stop of the waves in a paused game have not been seen in the game yet. The client-only jar was checked by unit tests (`./gradlew test`, 406 tests for both), by scripted runs
-in the real game on the Vulkan backend with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and
-with two players (see "Test in the game"). Not yet tried: the click with a pickaxe while a block is being mined,
-physical key and mouse presses, the OpenGL backend with the current drawing, the styles in motion or under water, light
-from lines, and a client and server whose versions do not understand each other.
+Everything above is built. The jar with tethers to craft was tried in the game by Aidan once and otherwise checked by
+unit tests only: it has had no scripted run and has not been on a server. The defaults, the switches for the ways to
+place, the spool with a tether in the hand, the stop of the waves in a paused game, the anchor items, the block models
+and all textures have not been seen in the game yet. The client-only jar was checked by unit tests (`./gradlew test`,
+421 tests for both), by scripted runs in the real game on the Vulkan backend with Aidan's full mod set, and on a
+dedicated Fabric 26.4 server with one and with two players (see "Test in the game"). Not yet tried: the click with a
+pickaxe while a block is being mined, physical key and mouse presses, the OpenGL backend with the current drawing, the
+styles in motion or under water, light from lines, and a client and server whose versions do not understand each
+other.
 
 ## Build
 
@@ -335,12 +396,13 @@ mod sites is in `RELEASING.md`.
 | `src/client/java/.../mixin` | The one change to the game's own code |
 | `src/client/java/.../compat` | Mod Menu, YetAnotherConfigLib and LambDynamicLights, each in the one class that touches it |
 | `src/client/java/.../dev` | The scripted self-tests; they run only when asked for on the command line |
-| `src/client/resources` | Shaders and the list of mixins |
+| `src/client/resources` | Shaders, the textures of lines and drawn poles, and the list of mixins |
 | `src/test/java` | Unit tests |
 | `crafted/src/main/java` | The second jar: blocks, items, placing and breaking, light of lines, checking loaded chunks |
-| `crafted/src/main/resources` | Its `fabric.mod.json`, recipes, drops, models and English names |
+| `crafted/src/main/resources` | Its `fabric.mod.json`, recipes, drops, models, textures and English names |
 | `crafted/src/test/java` | Its unit tests |
 | `tools/launch_test.py` | Starts the game for a self-test without the launcher (macOS, Apple Silicon) |
+| `tools/make_placeholder_textures.py` | Makes the placeholder textures anew, over those that are there |
 | `publish/` | The page text and the changelog for the mod sites |
 | `RELEASING.md` | How to publish a release |
 | `LICENSE` | The MIT license |

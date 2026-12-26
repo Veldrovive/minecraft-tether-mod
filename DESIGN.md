@@ -118,12 +118,13 @@ is one key press each. The last colour is kept in the config file; "No mark" doe
 the crosshair gains a line for the key. On a server a mark is shared, and who may set one is decided as for
 switching an anchor. One byte a pole in the file, none when no pole is marked.
 
-**The pole.** Drawn geometry, not a block and not a model with legs: a flat-coloured dark post 1 block tall with a
-wider dark head and a bright cyan band, after Astroneer's tether. Ribbons attach at the middle of the band, 0.86
-block up, on poles and anchors alike: the line-of-sight test and the drawn ribbon then always agree, and switching
-a pole to an anchor changes no link. An anchor has a gold band and, above the head, a short mast with a gold tip. A
-torch tether (section 14) has a lit tip on top of either, 0.18 block more, which counts for looking at it too.
-The shape can be iterated later without touching anything else.
+**The pole.** Drawn geometry in the client-only jar and for free placing; a crafted pole is a block with a model
+(section 14). In the Glow style it is a dark post 1 block tall with a wider dark head and a bright cyan band, after
+Astroneer's tether. Ribbons attach at the middle of the band, 0.86 block up, on poles and anchors alike: the
+line-of-sight test and the drawn ribbon then always agree, and switching a pole to an anchor changes no link. An
+anchor has a gold band and, above the head, a short mast with a gold tip. A torch tether (section 14) has a lit tip on
+top of either, 0.18 block more, which counts for looking at it too. The shape can be iterated later without touching
+anything else.
 
 **How a pole is looked at:** a ray from the eye against the pole's box, slightly widened, within 6 blocks. It is
 found once per tick, and the keys, the click and the hint all use that one answer. A block with a collision shape
@@ -386,7 +387,7 @@ to the player. Errors from the GPU itself are not caught, so a lost device still
   is cut into a segment per block and a half or so.
 - Each segment is a 4-vertex quad. The vertex shader turns the quad to face the camera (the technique vanilla uses
   for its own lines, but with a width in blocks, not pixels, so it thins with distance like a real cable).
-- The fragment shader shades across the width: a near-white core, the tether colour around it, and a soft edge that
+- Its texture shades it across the width: a near-white core, the tether colour around it, and a soft edge that
   fades out. That profile is what reads as a round, glowing tube. Fog is applied the way vanilla does, so distant
   ribbons fade like terrain.
 - A ribbon is never drawn thinner than about 1.2 pixels, so a distant one stays a line instead of breaking into
@@ -395,14 +396,16 @@ to the player. Errors from the GPU itself are not caught, so a lost device still
   the true width would cover the middle of the view.
 - Not done yet: fewer segments per link in far cells (the droop is invisible at that distance).
 
-**Poles** are flat-coloured boxes with vanilla's fixed per-face shading, in the same buffer as the cell's ribbons.
-They have their own small shader, because vanilla's position-and-colour shader has no fog. In the Glow style they ignore world
-light, so posts look a little light at night; in the lit styles they take it as the lines do (section 6a).
+**Poles** that no block stands for are textured boxes with vanilla's fixed per-face shading, in the same buffer as the
+cell's ribbons. They have their own small shader, because they combine a cell origin, the lightmap and fog. In the
+Glow style they ignore world light, so posts look a little light at night; in the lit styles they take it as the lines
+do (section 6a).
 
-**Shaders** are small GLSL files in the mod's assets, `assets/tethercrumbs/shaders/`: `core/ribbon.vsh` is the
-line's vertex shader for every style, `core/glow.fsh`, `rope.fsh` and `chain.fsh` paint the line of one style
-each, `core/pole.vsh|fsh` draw the poles, and `include/frame.glsl`, `waves.glsl` and `texels.glsl` are shared.
-There are two pole pipelines (unlit and lit) and one line pipeline per style.
+**Shaders** are small GLSL files in the mod's assets, `assets/tethercrumbs/shaders/`: `core/ribbon.vsh` is the line's
+vertex shader for every style, `core/glow.fsh` draws the line that gives off light and `core/lit_line.fsh` the others,
+`core/pole.vsh|fsh` draw the poles, and `include/frame.glsl` and `waves.glsl` are shared. There are two pipelines for
+poles and two for lines (unlit and lit). A unit test compiles the shaders of all four with the game's compiler and
+checks that they fit their vertex data and textures.
 
 **What the look test established** (Vulkan on MoltenVK, three runs; OpenGL 4.1, one run):
 
@@ -426,9 +429,10 @@ Ribbons are depth-tested: rock hides them. Seeing the trail through walls is not
 
 ## 6a. Styles
 
-Aidan asked for alternative looks, "like a stick and rope instead of the glowing ribbon". A style is a complete
-look chosen in the settings (first option of the Look tab), applied on save: the pole's shape and colours, the
-line's surface, and whether the line glows or is lit by the world.
+Aidan asked for alternative looks, "like a stick and rope instead of the glowing ribbon". A style is a complete look
+chosen in the settings (first option of the Look tab), applied on save: the drawn pole's shape, the textures of pole
+and line, and whether they glow or are lit by the world. A pole that is a block looks the same in every style (section
+14). All three stay for now: Aidan wants to see them as textures in the game before he decides which to keep.
 
 | Style | Pole | Anchor | Line | Line width |
 | --- | --- | --- | --- | --- |
@@ -437,23 +441,33 @@ line's surface, and whether the line glows or is lit by the world.
 | Chain | Iron rod with a collar | Collar and a ring on top in the anchor colour | Chain links with see-through holes | 1.5 x |
 
 - **One description per style** (`render/TetherStyle`): pole parts, line width, lit or not, the colour that stands
-  for the line on the spool. The line's surface is the fragment shader `core/<style>.fsh` (`glow`, `rope`,
-  `chain`); waves and the texel pattern are shared includes. A fourth style is one enum constant, one fragment
-  shader and a name.
+  for the line on the spool. A fourth style is one enum constant, two textures and a name.
+- **The look is in textures** (Aidan's decision): `textures/line/<style>.png` and `textures/pole/<style>.png`, which
+  the game's texture manager holds (`render/StyleTextures`), so a resource pack replaces them and F3+T loads them
+  again. What each file shows is in `README.md`. Code keeps what a texture cannot say: the droop, the waves and the
+  wiggle, the width, the boxes of a pole, fog and light. Colours from the settings multiply white parts of a pole's
+  texture; for the glowing line the texture says how much white is added to the tether colour (its RGB) and how opaque
+  the line is (its alpha). The waves dim that white faster than the colour, or it would turn grey.
+- **A pole's texture is one sheet:** each box shows a rectangle of it, `PoleShape.Patch`, given with the box. The
+  places are worked out once for each mount, so that the picture turns with the pole. Nearest texel, no smaller
+  levels: they would mix neighbouring rectangles.
 - **Same geometry and cost in every style:** the same strips, buffers and draw calls. Rope and Chain are opaque
   (Chain discards its holes); only Glow is blended.
-- **Pixel-art surface:** patterns are quantised to texels and fade to their average colour where a texel is
-  smaller than about half a pixel, so distant lines do not shimmer. The pattern runs on a coordinate along each
-  link (a float in the vertex), since the wave's path distance mirrors at the middle of a link.
+- **Pixel-art surface:** a lit line shows single texels, and fades to the average colour of its texture where a texel
+  is smaller than about half a pixel, so distant lines do not shimmer. A texture of 8 columns or more steps down
+  through its smaller levels first. These are the mod's own (`LineTextureProvider`), down to a single texel, which is
+  the average: the game's stop at the first odd size, and holes would count as black. The pattern runs on a coordinate
+  along each link (a float in the vertex), since the wave's path distance mirrors at the middle of a link.
 - **World light (Rope, Chain):** block and sky light are baked per vertex when a cell is meshed (lines at every
   joint, on the straight line between the pole heads because the droop can dip into a block; poles at the head)
   and looked up in the game's own lightmap, so time of day, the brightness setting, night vision and dynamic
   lights behave as for blocks. The game does not say where light changed, so the cells within 48 blocks of the
   player take turns to be re-meshed, one every 10 ticks; a new torch can take a few seconds to show. Farther cells
   keep the light they were meshed with. Glow ignores world light.
-- **Vertices:** line 32 bytes: position, tangent with the side of the strip, path distance, cell origin, the
-  distance in links `D` as a float and how it changes along the link, the place on the link (exactly 0 and 1 at
-  its ends) and the link's length as 16-bit fractions, light as two bytes. Pole 20. Glow carries the light bytes unused, so there is one mesh format.
+- **Vertices:** line 32 bytes: position, tangent with the side of the strip, path distance, cell origin, the distance
+  in links `D` as a float and how it changes along the link, the place on the link (exactly 0 and 1 at its ends) and
+  the link's length as 16-bit fractions, light as two bytes. Pole 24: position, tint, light and the place on the
+  texture. Glow carries the light bytes unused, so there is one mesh format.
 - **Torch tethers** (section 14) have the same tip in every style, on whatever is topmost: a dark box of coal and on it
   a smaller flame. The flame's vertices carry full block light in place of the world's, so it shines in the lit styles
   too; the coal is shaded and lit like the rest of the pole.
@@ -546,6 +560,11 @@ sampled into one number and the cell is meshed again only if the number differs 
 buffer made or freed in steady light: 0 of 96 meshes in 35 s, 18 before); faces of a pole that lie inside another of
 its boxes are not meshed (Rope 28,944 → 24,272 vertices for 300 poles). GPU time for the mod's draws is 3 to 160
 microseconds a frame in every scene and style, not separable from noise, before and after. Pole light: section 10.
+
+**The textures (2026-12-26), not measured yet.** No work per link or pole was added to a frame: it looks up two
+textures by name and binds them. A pole's vertex has 4 bytes more (24), a fragment of a line reads two texels in place
+of working out the pattern, one of a pole reads one. With the second jar the mod's meshes hold no block poles; those
+are in the game's own chunk meshes.
 
 **Decided against, so that nobody tries again:** fewer draw calls by taller cells (the draws are 1.3 to 1.6 ms a
 second for 70 cells; culling would get coarser); the shaders (all the mod's drawing is under 0.2 ms of GPU a frame);
@@ -770,9 +789,9 @@ Aidan wants a version in which tethers are crafted and are real blocks, and keep
 ### Kinds of pole
 
 Every pole has a **kind**: drawn only (0), a tether block (1) or a torch tether block (2). It is stored (format 4,
-left out when every pole is drawn only), sent with the set and with `pole_placed`, and decides how the pole is
-drawn (a torch tether has a lit tip in every style). The model and everything after it treat all kinds alike:
-links, path distances, waves, the spool.
+left out when every pole is drawn only), sent with the set and with `pole_placed`, and decides how the pole is drawn
+(one of a kind that is a block by the game, without the second jar by the mod, where a torch tether has a lit tip in
+every style). The model and everything after it treat all kinds alike: links, path distances, waves, the spool.
 
 A world with the second jar can hold drawn poles too: those from before, and new ones where the rule **free
 placing** allows them. The rule is always on without the second jar. With it, it is off by default: on a dedicated
@@ -808,43 +827,57 @@ right. `PolePosition` keeps its fields, so poles from before stay where they are
 | --- | --- | --- |
 | `tethercrumbs:tether` | iron nugget over stick, makes 4 | no light |
 | `tethercrumbs:torch_tether` | coal or charcoal over iron nugget over stick, makes 4 | block light 14 |
+| `tethercrumbs:anchor_tether` | one tether alone, makes 1, and the reverse | an item only: the tether block as an anchor |
+| `tethercrumbs:torch_anchor_tether` | one torch tether alone, makes 1, and the reverse | the same for the torch tether |
 | `tethercrumbs:line_light` | none, no item | invisible, like air; block light 10 |
 
 - A pole block has no collision, breaks at once, drops itself, is destroyed by a piston, and has an outline half a
-  block wide along the whole cell. It is **not drawn by the game**: the mod draws the pole from the set as before, so
-  styles, marks and anchors need nothing new. Its state holds the mount (six values) and, for the tether, waterlogged.
-- **No new pictures.** The item models are small box models that use vanilla textures; block particles likewise.
-  Aidan draws icons if he wants others (he makes all artwork himself).
-- **Anchors and marks stay free** (Aidan's decision): `K` and `U` work on any pole as before and live in the set,
-  not in the block.
+  block wide along the whole cell. Its state holds the mount (six values), `anchor` and, for the tether, waterlogged.
+- **The game draws it,** from a box model for each of the four combinations of torch and anchor, those with a torch
+  without shading, like the vanilla torch: a post two sixteenths thick with an iron band at 13 to 15 sixteenths, where
+  the lines are tied (13.76), and for an anchor a mast up to 1.32 blocks with a wider golden band. The heights are
+  those of the drawn poles, so looking at a pole, lines and links need nothing new; a unit test compares them. That is
+  why coal and flame are 2.88 sixteenths tall and not 3. The mod still draws the lines and the mark, which is fitted
+  to this post. Giving up the Style setting and the anchor colour for these poles is Aidan's decision. It also
+  means that they are seen only as far as the game draws chunks, while their lines go on to the draw distance.
+- **Items are flat pictures** like the vanilla torch's. All pictures are placeholders made by
+  `tools/make_placeholder_textures.py` out of the game's torch, iron and coal; Aidan paints the final ones himself.
+- **Anchors as items** (Aidan's decision): one tether alone in the grid becomes an anchor and back. The block has one
+  item that stands for it, the plain one; picking a block and its drop go by its `anchor`. `K` on a pole that stands
+  stays and is free, as are marks, which live in the set only.
 
 ### The blocks are the truth, the set is the index
 
-For kinds 1 and 2 the block decides whether the pole exists. The set follows it and still decides the links.
+For kinds 1 and 2 the block decides whether the pole exists and whether it is an anchor. The set follows it and still
+decides the links.
 
 - **Block added** (any way: the item, a command, a dispenser later): the block's own hook, `onPlace`, tells
-  `TetherServer`, which places the pole in the set with that kind and tells the players. Who placed it and whether it is
-  an anchor come from a placing context (`Placer`) that is set around the call that puts the block there. The game
-  calls `onPlace` for every change of the block's state, so a change of only the water in the cell is passed over, and
-  a block that was turned is a new pole.
+  `TetherServer`, which places the pole in the set with that kind and tells the players. Who placed it comes from a
+  placing context (`Placer`) that is set around the call that puts the block there. The game calls `onPlace` for every
+  change of the block's state: one of only the water in the cell is passed over, one of `anchor` switches the pole in
+  the set and keeps its links and mark, and a block that was turned is a new pole.
+- **Anchor switched by key:** the server has the block changed (`PoleBodies.setAnchor`), and the block's hook changes
+  the set, so there is one way in for the key, `/setblock` and the rest.
 - **Block gone** (broken, washed away, blown up, pushed, support removed, `/fill`): the hook
   `affectNeighborsAfterRemoval` removes the pole. `/setblock` and `/fill` call it only after the `onPlace` of the new
   block, so it does nothing if there is a pole block in the cell again: that one has replaced the pole already.
 - **What the hooks do not see:** `/setblock`, `/fill` and `/clone` with `strict`, the source of `/clone ... move`,
   structure blocks and editors that ask the game for no side effects. The set follows when the chunk is loaded the
   next time; until then `J` on a pole left over answers that it is gone.
-- **Chunk loaded:** poles of kinds 1 and 2 in the chunk without their block are removed, pole blocks without a
-  pole are added, without an owner or a mark and never as an anchor. Only sections whose palette has such a block are
-  looked through. This covers what no hook sees: a crash between two saves, a restored region, an editor. It runs as a
-  task of the server right after Fabric's chunk load event, because during the event the game does not hand the
-  chunk out yet, and it never loads another chunk.
+- **Chunk loaded:** poles of kinds 1 and 2 in the chunk without their block are removed, pole blocks without a pole
+  are added, without an owner or a mark, and a pole that differs from its block in being an anchor follows the block.
+  Blocks saved before they had `anchor` read as plain ones, so anchors from builds before 2026-12-26 are lost that
+  way. Only sections whose palette has such a block are looked through. This covers what no hook sees: a crash between
+  two saves, a restored region, an editor. It runs as a task of the server right after Fabric's chunk load event,
+  because during the event the game does not hand the chunk out yet, and it never loads another chunk.
 - **Placing by the item** is the only way that is on by default in this jar (section 2).
 - **Placing by key,** where that is switched on. `J`, `K`, Shift with either, and the pickaxe click ask the server as
-  before. Without free placing the server takes one tether from the player (the hands first, then the inventory in order; none in
-  creative, where a plain tether is placed if none is carried) and sets the block; with none left it refuses. It also
-  refuses where the game would not let the player build (adventure mode, spawn protection, spectators: "not allowed")
-  and where the block cannot be ("no room"). Using the item itself is the game's own placing, so tethers in the off
-  hand work beside a pickaxe.
+  before. Without free placing the server takes one tether from the player (the hands first, then the inventory in
+  order; none in creative, where a plain tether is placed if none is carried) and sets the block. Any of the four
+  items will do, and `J` or `K` decides whether it is an anchor, since the items turn into each other for free; with
+  none left it refuses. It also refuses where the game would not let the player build (adventure mode, spawn
+  protection, spectators: "not allowed") and where the block cannot be ("no room"). Using the item itself is the
+  game's own placing, so tethers in the off hand work beside a pickaxe.
 - **Removing.** A block pole is broken like a torch; the click that removes a drawn pole leaves block poles to the
   game. `J` on a block pole breaks it for the player, with its drop, or answers why not: it is gone, or the player may
   not break blocks there. "Who may remove" still governs drawn poles,
@@ -885,10 +918,10 @@ poles does not govern them, but a server that forbids light from poles forbids t
 ### Rules and protocol
 
 Protocol 3: `hello` carries free placing; the set and `pole_placed` carry kinds; new refusals for "no tethers left",
-"no room here" and "not allowed here". Whether poles may cast drawn light (section 10) stays the server owner's choice,
-with the same default in both jars. The first jar holds a small seam, `PoleBodies`, that the second fills in: place a
-block pole for a player, break one, and hear about changes to links and kinds. Nothing in the first jar refers to a
-block or item of the second.
+"no room here" and "not allowed here". Whether poles may cast drawn light (section 10) stays the server owner's
+choice, with the same default in both jars. The first jar holds a small seam, `PoleBodies`, that the second fills in:
+place a block pole for a player, break one, make one an anchor or not, and hear about changes to links and kinds.
+Nothing in the first jar refers to a block or item of the second.
 
 ### Build order
 
