@@ -46,7 +46,7 @@ description) is his own work, except the placeholder icon described above. See t
 | --- | --- |
 | Name | `Tether Crumbs` |
 | Summary | `Drop tether poles that link into a trail of lines leading back to your base. Works on any server; shared with everyone when the server has it too.` |
-| Description | The text of `publish/description.md` |
+| Description | The text of `publish/README-client.md` (client-only page) or `publish/README-crafted.md` (crafted page), with the picture links changed to full addresses |
 | License | MIT |
 | Source | `https://github.com/Veldrovive/minecraft-tether-mod` |
 | Issues | `https://github.com/Veldrovive/minecraft-tether-mod/issues` |
@@ -73,7 +73,7 @@ in `fabric.mod.json`.
    the jar changes with it: remove the older jar from every `mods` folder it is in, and if a server's start script
    names the file, change the name there.
 2. Write `publish/changelog.md`.
-3. Build with `mise exec -- ./gradlew build`. With that jar, run the self-tests of README "Test in the game", and start
+3. Build with `mise exec -- ./gradlew build`. With that jar, run the self-tests of `AGENTS.md`, "Test in the game", and start
    the game once with Fabric API as the only other mod, in single-player and on a server.
 4. Release the file those tests ran on. Note its checksum (`shasum build/libs/*.jar`) and change nothing that goes into
    it afterwards. `publishMods` builds the jar again if something did change, and a build with another JDK or Loom may

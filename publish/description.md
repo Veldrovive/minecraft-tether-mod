@@ -1,42 +1,83 @@
-Tether Crumbs lets you leave a trail of tether poles as you explore. Poles that can see each other join with a line, and slow waves on the lines run toward the nearest **anchor**, so following them always leads back to your base, your portal or the mine entrance. The idea comes from the tethers in Astroneer.
+![Two tether poles joined by a rope in a mineshaft](images/tethers.png)
 
-Nothing is placed in the world. Poles are not blocks or entities: they cannot be bumped into, broken by accident or pushed, and players without the mod see nothing.
+Tether Crumbs lets you leave a trail of tether poles to mark where you have been as you explore caves. Poles within line of sight of each other join into a line that allow you to find your wait back out.
 
-## What it does
+This idea comes directly from Astroneer and the initial versions are basically a replication of the Astroneer tether mechanic.
 
-- **Tethers and anchors.** `J` drops a pole where you stand and `K` an anchor. With Shift held they go on the block face you look at instead: floors, walls and ceilings.
-- **The way back.** Every line carries waves that travel toward the nearest anchor, measured along the lines. Lines that reach no anchor stay still.
-- **A spool on screen.** While a pole is in reach, a small spool shows how much line is left before a new pole would no longer link. It turns red when the line is about to break and shows a bar when a wall is in the way. With Shift held it goes by the spot you are aiming at. For a moment after you place a pole it shows whether that pole joined the lines.
-- **Placing while mining.** With a pickaxe in your hand and the spool showing, a right-click that does nothing else places a tether where you stand. Shift and right-click places it on the block you look at, before anything in your other hand is used.
-- **Marks.** A pole can carry a band in any of the 16 dye colors, to tell others something about the place, such as "mined out".
-- **Three styles.** Glow (a glowing ribbon), Rope and Chain. Colors, width, droop and the waves can all be changed.
-- **Light.** With LambDynamicLights installed, poles and anchors light up dark places. This is for the eye only: mobs spawn as if the light were not there.
-- **Shared on a server.** With the mod on a server too, everyone who has it sees and extends the same lines.
+## This version
+[Client side]
+This is the client side version of the mod. You can play with it on any server as long as you are ok making cave exploration easier without any material input.
 
-## Before you install
+Alternatively, there is a version of the mod that requires you to craft the tethers. It is available [here](PLACEHOLDER).
 
-- **Needs** Minecraft Java 26.4, Fabric Loader 0.20.1 or newer and Fabric API.
-- **On your own client only** it works on any server, vanilla ones too. Nothing is sent to the server, and the tethers are kept on your computer, one set per server and dimension.
-- **On a server** it is optional. Put the same jar into the server's `mods` folder and the tethers are kept in the world save and shared. Players without the mod are sent nothing. The server sets the link distance, whether poles may give light, a limit per player and who may remove a pole.
-- **Optional mods:** Mod Menu and YetAnotherConfigLib give the settings screen; without them the settings are in `config/tethercrumbs.json`. LambDynamicLights gives the light.
-- It is built for very many poles: thousands in one world cost nothing where none of them is near you.
+[Crafted version]
+This version of the mod adds tethers as craftable items similar to torches. You will not be able to use it on servers that do not have Tether Crumbs installed.
+
+Alternatively, there is a version of the mod that is client-side and allows you to use it on servers. However, in that version the tethers are not crafted which may be seen as a cheat.
+
+## Tethers
+<table>
+<tr>
+<td>
+
+**Tether** poles connect to each other to guide your way back out of complex cave systems. **Anchors** are special tether poles that mark places you want to be able to find your way back to. Tethers wave subtly in the direction of the nearest anchor in the network. Tethers may also be marked with a colored flag to communicate things such as "mined out".
+
+</td>
+<td><img src="images/anchor.png" alt="An anchor tether with a blue mark" width="220"></td>
+</tr>
+</table>
+
+Tethers only reach 16 blocks and cannot pass through walls. 
+
+| Within range | Almost out of range | Out of range | Behind a wall |
+| :---: | :---: | :---: | :---: |
+| ![A spool with thread](images/spool-connected.png) | ![A red spool with little thread](images/spool-low.png) | ![An empty red spool](images/spool-empty.png) | ![A red spool whose line ends at a bar](images/spool-blocked.png) |
+
+[Client side]
+Place tether poles under you with `J` or by right clicking with only a pickaxe in your main hand. Hold shift while placing a tether to position it under your crosshair.
+
+Integrates with LambDynamicLights to make tethers case client side light. This will not prevent mob spawning as it is client only.
+
+If a server has Tether Crumbs installed, tethers will be shared between players. Otherwise they are local to only you.
+
+[Crafted version]
+Craft tethers using a stick and an iron nugget. Alternatively, to have the tether also cast light, craft with a stick, an iron nugget, and coal.
+
+| Tether | Torch tether |
+| :---: | :---: |
+| ![Iron nugget over a stick gives four tethers](images/recipe-tether.png) | ![Coal over an iron nugget over a stick gives four torch tethers](images/recipe-torch-tether.png) |
+
+Transform back and forth between a normal tether and an anchor by putting it alone in the crafting grid.
+
+| Tether to anchor | Anchor to tether |
+| :---: | :---: |
+| ![A tether alone in the grid gives an anchor](images/recipe-anchor-tether.png) | ![An anchor alone in the grid gives a tether](images/recipe-anchor-tether-back.png) |
 
 ## Controls
 
-| Default | What it does |
+[Client side]
+| Default | Behavior |
 | --- | --- |
-| `J` | Place a tether where you stand; while looking at a pole, remove it |
-| `K` | Place an anchor; while looking at a pole, switch it between tether and anchor |
-| Shift + `J` or `K` | Place on the block face you look at |
+| `J` | Place a tether where you stand. Removes a pole that you are looking at. |
+| `K` | Place an anchor. Switches an existing pole between an anchor and normal tether. |
+| Shift + `J` or `K` | Place on the block face you are looking at |
 | `U` | While looking at a pole, choose a color to mark it with |
 | Shift + `U` | Mark the pole with the last color used, or take that mark away |
-| Left click on a pole | Remove it |
-| Right-click with a pickaxe | Place a tether, while the spool shows |
-| Anchor icon in the inventory | Place an anchor where you stand |
-| `/tethercrumbs clear <radius>` or `clear all` | Remove many at once |
+| Left click on a pole | Remove the pole |
+| Right-click with a pickaxe | Place a tether on the surface you are looking at. |
 
-All keys can be changed in the "Tether Crumbs" category of the Controls screen, and each on-screen element can be switched off in the settings.
+[Crafted version]
+| Default | Behavior |
+| --- | --- |
+| `K` | Switches an existing pole between an anchor and normal tether. |
+| `U` | While looking at a pole, choose a color to mark it with |
+| Shift + `U` | Mark the pole with the last color used, or take that mark away |
 
-## How it was made
+## Integrations
+[Client side]
+- Client side light requires [LambDynamicLights](PLACEHOLDER)
+[All]
+- [Mod Menu](PLACEHOLDER) and [YetAnotherConfigLib](PLACEHOLDER) are required for the settings screen. Otherwise settings are in `config/tethercrumbs.json`.
 
-All of this mod's code was written by an AI coding agent (Claude), to the author's design and direction, and checked by unit tests and by scripted runs in the game. The icon is a placeholder for now, a picture of the spool as that code draws it in the game; the screenshots on this page are the author's own.
+## AI Usage Statement
+The code for this mod is AI written. No art was generated using an AI, but the torch texture was copied into the new tether block using AI since I was not sure how to do it. This was a mod I had been wanting for a long time and I have been playing with it and tweaking it for while now so I am confident in its quality.

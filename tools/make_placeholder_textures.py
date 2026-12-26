@@ -7,7 +7,7 @@ It OVERWRITES the files, so a texture that was painted by hand is lost: use --on
 
 Items and blocks are made of pixels of the game's torch, iron block and block of coal, which are read from the Minecraft
 jar. Lines and drawn poles have the colours that the mod's shaders and shapes had before they took them from textures.
-README.md, "Changing the looks with a resource pack", says what each file shows. Needs only Python's own library.
+AGENTS.md, "Changing the looks with a resource pack", says what each file shows. Needs only Python's own library.
 """
 import argparse
 import struct

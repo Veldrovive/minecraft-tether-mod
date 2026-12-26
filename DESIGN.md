@@ -3,7 +3,7 @@
 Status (2026-12-23): everything in the build order is built: drawing, model, playable client, settings, pole
 light, the interaction round, the three styles and the server side (steps 1 to 7). The same jar goes into a client
 and into a server. A second jar with craftable tether blocks is built and was tried once in the game: section 14. How to
-install, use, build and test it is in `README.md`; this file is how it works and why.
+install, use, build and test it is in `AGENTS.md`; this file is how it works and why.
 
 A Fabric mod for Minecraft Java 26.4. You press a key to drop a tether pole; poles that can see each other join with
 a bright, drooping, glowing ribbon, so the ribbons show the path you took. Some poles are **anchors** (the "special
@@ -443,7 +443,7 @@ and line, and whether they glow or are lit by the world. A pole that is a block 
   for the line on the spool. A fourth style is one enum constant, two textures and a name.
 - **The look is in textures** (Aidan's decision): `textures/line/<style>.png` and `textures/pole/<style>.png`, which
   the game's texture manager holds (`render/StyleTextures`), so a resource pack replaces them and F3+T loads them
-  again. What each file shows is in `README.md`. Code keeps what a texture cannot say: the droop, the waves and the
+  again. What each file shows is in `AGENTS.md`. Code keeps what a texture cannot say: the droop, the waves and the
   wiggle, the width, the boxes of a pole, fog and light. Colours from the settings multiply white parts of a pole's
   texture; for the glowing line the texture says how much white is added to the tether colour (its RGB) and how opaque
   the line is (its alpha). The waves dim that white faster than the colour, or it would turn grey.
