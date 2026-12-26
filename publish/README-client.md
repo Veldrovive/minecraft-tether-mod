@@ -1,4 +1,4 @@
-# Tether Crumbs (Client Only)
+# Tether Crumbs (Client Side)
 
 ![Two tether poles joined by a rope in a mineshaft](images/tethers.png)
 

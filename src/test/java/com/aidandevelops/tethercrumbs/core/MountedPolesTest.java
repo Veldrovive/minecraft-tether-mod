@@ -65,13 +65,13 @@ class MountedPolesTest {
 	void aLinkFromAFloorToAWallGoesFromHeadToHead() {
 		int floor = place(PolePosition.onFloor(0, 0, 0));
 		List<double[]> lines = new ArrayList<>();
-		// Its base is at 10, 2.5, 0.5 and its head at 9.14, 2.5, 0.5.
+		// Its base is at 10, 2.5, 0.5 and its head at 9.265, 2.5, 0.5.
 		Placement placed = set.place(new PolePosition(9, 2, 0, Mount.WEST), true, TetherRules.DEFAULT,
 				(ax, ay, az, bx, by, bz) -> lines.add(new double[] {ax, ay, az, bx, by, bz}));
 		int wall = assertInstanceOf(Placement.Placed.class, placed).id();
 		assertEquals(1, lines.size());
-		assertArrayEquals(new double[] {0.5, 0.86, 0.5, 9.14, 2.5, 0.5}, lines.getFirst(), 1e-9);
-		double length = Math.hypot(9.14 - 0.5, 2.5 - 0.86);
+		assertArrayEquals(new double[] {0.5, 0.735, 0.5, 9.265, 2.5, 0.5}, lines.getFirst(), 1e-9);
+		double length = Math.hypot(9.265 - 0.5, 2.5 - 0.735);
 		assertEquals(length, set.length(floor, wall), 1e-9);
 		assertEquals(set.length(floor, wall), set.length(wall, floor));
 		assertEquals(length, set.distance(floor), 1e-9);
@@ -86,7 +86,7 @@ class MountedPolesTest {
 				set.probe(PolePosition.onFloor(0, 17, 0), TetherRules.DEFAULT, CLEAR).state());
 		ConnectionProbe fromCeiling = set.probe(new PolePosition(0, 16, 0, Mount.CEILING), TetherRules.DEFAULT, CLEAR);
 		assertEquals(ConnectionProbe.State.CONNECTED, fromCeiling.state());
-		assertEquals(17 - 2 * 0.86, fromCeiling.distance(), 1e-9);
+		assertEquals(17 - 2 * 0.735, fromCeiling.distance(), 1e-9);
 
 		// 15 blocks from base to base, but the poles point away from each other.
 		TetherSet apart = new TetherSet();

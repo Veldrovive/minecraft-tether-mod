@@ -15,7 +15,7 @@ There are two jars, built from this one repository. Install one of them:
 | Jar | Name in the game | What it is | Short guide |
 | --- | --- | --- | --- |
 | `tethercrumbs-crafted-<version>.jar` | Tether Crumbs | Tethers are crafted and are real blocks. Server and all players need it | [Tether Crumbs](publish/README-crafted.md) |
-| `tethercrumbs-<version>.jar` | Tether Crumbs (Client Only) | Tethers are only drawn, and free. Works on any server | [Tether Crumbs (Client Only)](publish/README-client.md) |
+| `tethercrumbs-<version>.jar` | Tether Crumbs (Client Side) | Tethers are only drawn, and free. Works on any server | [Tether Crumbs (Client Side)](publish/README-client.md) |
 
 **The client-only jar** is purely visual: nothing is placed in the world. On its own the client works on any server:
 nothing is sent to it, other players see nothing, and the tethers are kept on this computer, one set per server and
@@ -274,7 +274,7 @@ and so are "Poles cast light" and "Lines cast light" where the server does not a
 | Look | Tether color (Glow only) | `#28D7FF` | |
 | Look | Anchor color | `#FFC02E` | drawn poles only |
 | Look | Ribbon width | 0.10 block | 0.04 to 0.30; rope is 1.25 and chain 1.5 times this |
-| Look | Droop | 5% of the length | 0 to 8% |
+| Look | Droop | 5% of the length | 0 to 7% |
 | Waves | Show waves | on | |
 | Waves | Wave animation | Auto | Auto, Dimming, Wiggle, Both; Auto is Dimming for Glow and Wiggle for Rope and Chain |
 | Waves | Wave speed | 1.5 blocks/s | 0.5 to 16; sets the tempo of the wiggle too, whose waves take 11.2 seconds each at 1.5 blocks/s |

@@ -121,7 +121,7 @@ publishMods {
 	file = jar.archiveFile
 	modLoaders.add("fabric")
 	type = STABLE
-	displayName = "Tether Crumbs ${project.version}"
+	displayName = "Tether Crumbs (Client Side) ${project.version}"
 	changelog = providers.fileContents(layout.projectDirectory.file("publish/changelog.md")).asText
 
 	// A site is left out until its project exists and its id is in gradle.properties.

@@ -99,7 +99,7 @@ crosshair, within the game's own reach: a floor, a ceiling or a wall, also slabs
 takes the cell next to that block on the side looked at, so beside a block that does not fill its own it stands off
 it. Its base is the middle of the cell's bottom, of its top, or of the side against the wall. A pole's position
 is its cell and its **mount** (floor, ceiling or one of four walls). It is the same pole turned:
-the head is 0.86 block out along the face's normal, and one class, `PolePosition`, is the only place that works out
+the head is 0.735 block out along the face's normal, and one class, `PolePosition`, is the only place that works out
 base and head, for links, sight, drawing, the ribbon to the player and the look ray. A server checks reach (8
 blocks) and that the block behind it has a collision shape, and refuses otherwise.
 Known limit: with Sneak set to Toggle each Shift press toggles sneaking.
@@ -118,8 +118,8 @@ the crosshair gains a line for the key. On a server a mark is shared, and who ma
 switching an anchor. One byte a pole in the file, none when no pole is marked.
 
 **The pole.** Drawn geometry in the client-only jar and for free placing; a crafted pole is a block with a model
-(section 14). In the Glow style it is a dark post 1 block tall with a wider dark head and a bright cyan band, after
-Astroneer's tether. Ribbons attach at the middle of the band, 0.86 block up, on poles and anchors alike: the
+(section 14). In the Glow style it is a dark post 0.875 block tall with a wider dark head and a bright cyan band, after
+Astroneer's tether. Ribbons attach at the middle of the band, 0.735 block up, on poles and anchors alike: the
 line-of-sight test and the drawn ribbon then always agree, and switching a pole to an anchor changes no link. An
 anchor has a gold band and, above the head, a short mast with a gold tip. A torch tether (section 14) has a lit tip on
 top of either, 0.18 block more, which counts for looking at it too. The shape can be iterated later without touching
@@ -287,8 +287,8 @@ a line sways while the bands of dimming run along it, each with its own motion.
   advance, so switching between the four values makes neither pattern jump. Cell bounds allow for the greatest
   height, so nothing is culled wrongly.
 - **Known limits:** line segments are 1.5 blocks long, so at 30 cm with the shortest wiggle length the sway shows corners;
-  world light is not recomputed for the moved line; with the greatest droop (8%) a height
-  of 20 cm dips a 16-block link about 14 cm into level ground (at the default 5% it stays 16 cm above).
+  world light is not recomputed for the moved line; with the greatest droop (7%) a height
+  of 20 cm dips a 16-block link about 17 cm into level ground (at the default 5% it stays about 3 cm above).
 
 ## 5. The spool
 
@@ -382,7 +382,7 @@ to the player. Errors from the GPU itself are not caught, so a lost device still
 **The ribbon** looks like a glowing cylinder and costs like a flat strip:
 
 - Each link is a curve with a droop (a parabola, deepest in the middle: 5% of the length by default, a setting
-  from 0 to 8%, growing with length up to 10 blocks and constant beyond, so at most half a block by default). It
+  from 0 to 7%, growing with length up to 10 blocks and constant beyond, so at most half a block by default). It
   is cut into a segment per block and a half or so.
 - Each segment is a 4-vertex quad. The vertex shader turns the quad to face the camera (the technique vanilla uses
   for its own lines, but with a width in blocks, not pixels, so it thins with distance like a real cable).
@@ -682,7 +682,7 @@ in the screen go back to the defaults of the jar that is there.
 | Group | Settings |
 | --- | --- |
 | Tethers | Link distance (8 to 48, default 16), draw distance (64 to 512, default 256), tethers must be crafted (default on, greyed out without the second jar), keys place and remove tethers, click a pole to remove it, right-click with a pickaxe places a tether (all three on, or off with the second jar) |
-| Look | Style (Glow, Rope, Chain; default Rope), tether colour, anchor colour, ribbon width (0.04 to 0.30 block, default 0.10), droop (0 to 8%, default 5%) |
+| Look | Style (Glow, Rope, Chain; default Rope), tether colour, anchor colour, ribbon width (0.04 to 0.30 block, default 0.10), droop (0 to 7%, default 5%) |
 | Waves | On/off, animation (Auto, Dimming, Wiggle, Both), speed (0.5 to 16 blocks/s, default 1.5), spacing (4 to 40 blocks, default 10), depth (5 to 80%, default 30%), wiggle height (2 to 30 cm, default 10), wiggle length (0.5 to 6 links, default 1.25) |
 | On screen | Spool on/off, corner, offsets, size (50 to 300%); ribbon to the player on/off; hint when looking at a pole; inventory button (on, or off with the second jar) |
 | Light | Poles cast light (on, or off with the second jar), pole brightness (default 14), anchor brightness (default 14); lines cast light (default off), line brightness (default 8). All greyed out where tethers must be crafted |
@@ -758,7 +758,7 @@ Aidan wants a version in which tethers are crafted and are real blocks, and keep
 
 ### Two jars from one code base
 
-- **Tether Crumbs (Client Only)**: the mod as it is, id `tethercrumbs`. Nothing real is placed. It runs on any
+- **Tether Crumbs (Client Side)**: the mod as it is, id `tethercrumbs`. Nothing real is placed. It runs on any
   server; put on a server too, it only shares the tethers between the players who have it.
 - **Tether Crumbs**: a second, small jar, id `tethercrumbs_crafted`, built from the subproject `crafted/`, with the
   first jar inside it (jar-in-jar), so that everyone installs one file. It adds the blocks, items and recipes. Client
@@ -827,8 +827,8 @@ right. `PolePosition`, the file and the protocol hold the cell and the mount, so
 - A pole block has no collision, breaks at once, drops itself, is destroyed by a piston, and has an outline half a
   block wide along the whole cell. Its state holds the mount (six values), `anchor` and, for the tether, waterlogged.
 - **The game draws it,** from a box model for each of the four combinations of torch and anchor, those with a torch
-  without shading, like the vanilla torch: a post two sixteenths thick with an iron band at 13 to 15 sixteenths, where
-  the lines are tied (13.76), and for an anchor a mast up to 1.32 blocks with a wider golden band. The heights are
+  without shading, like the vanilla torch: a post two sixteenths thick and 14 tall with an iron band at 11 to 13 sixteenths, where
+  the lines are tied (11.76), and for an anchor a mast up to 1.195 blocks with a wider golden band. The heights are
   those of the drawn poles, so looking at a pole, lines and links need nothing new; a unit test compares them. That is
   why coal and flame are 2.88 sixteenths tall and not 3. The mod still draws the lines and the mark, which is fitted
   to this post. Giving up the Style setting and the anchor colour for these poles is Aidan's decision. It also

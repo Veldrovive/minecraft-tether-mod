@@ -40,7 +40,7 @@ public final class TetherCrumbsConfig {
 	public static final Range DRAW_DISTANCE = new Range(64, 512, 32);
 	public static final Range RIBBON_WIDTH = new Range(0.04F, 0.3F, 0.01F);
 	/** At the upper end a ribbon over level ground just stays clear of it. */
-	public static final Range DROOP_PERCENT = new Range(0, 8, 1);
+	public static final Range DROOP_PERCENT = new Range(0, 7, 1);
 	public static final Range WAVE_SPEED = new Range(0.5F, 16, 0.5F);
 	public static final Range WAVE_SPACING = new Range(4, 40, 1);
 	public static final Range WAVE_DEPTH_PERCENT = new Range(5, 80, 5);

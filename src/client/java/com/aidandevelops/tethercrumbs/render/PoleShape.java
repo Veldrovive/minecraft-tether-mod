@@ -21,9 +21,9 @@ public final class PoleShape {
 	static final int VERTEX_BYTES = 24;
 	/** No part of a pole is farther out than this. */
 	public static final double MAX_RADIUS = 0.22;
-	static final double POLE_HEIGHT = 1.0;
+	static final double POLE_HEIGHT = 0.875;
 	/** Well below the eyes of someone who has just placed it where they stand. */
-	static final double ANCHOR_HEIGHT = 1.32;
+	static final double ANCHOR_HEIGHT = 1.195;
 	/** On top of either, a torch tether has its coal and on that the flame, together about as large as the head of a torch. */
 	private static final double COAL_HEIGHT = 0.09;
 	private static final double COAL_RADIUS = 0.065;

@@ -11,7 +11,7 @@ There are two versions, built from this one repository. Install one of them:
 | Version | What it is | Guide |
 | --- | --- | --- |
 | Tether Crumbs | Tethers are crafted and are real blocks. The server and all players need it | [publish/README-crafted.md](publish/README-crafted.md) |
-| Tether Crumbs (Client Only) | Tethers are only drawn, and free. Works on any server | [publish/README-client.md](publish/README-client.md) |
+| Tether Crumbs (Client Side) | Tethers are only drawn, and free. Works on any server | [publish/README-client.md](publish/README-client.md) |
 
 ## Technical summary
 

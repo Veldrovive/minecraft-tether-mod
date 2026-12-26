@@ -63,19 +63,19 @@ class PolePickerTest {
 	@Test
 	void anAnchorCanBePickedByItsMast() {
 		int pole = place(3, 0, false);
-		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, 0.5, 1.2, 0.5, 1, 0, 0, 6));
+		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, 0.5, 1.1, 0.5, 1, 0, 0, 6));
 		set.setAnchor(pole, true);
-		assertEquals(pole, PolePicker.pick(set, 0.5, 1.2, 0.5, 1, 0, 0, 6));
+		assertEquals(pole, PolePicker.pick(set, 0.5, 1.1, 0.5, 1, 0, 0, 6));
 	}
 
 	@Test
 	void aTorchTetherCanBePickedByItsFlame() {
 		int anchor = place(3, 0, true);
-		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, 0.5, 1.45, 0.5, 1, 0, 0, 6));
+		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, 0.5, 1.325, 0.5, 1, 0, 0, 6));
 		set.remove(anchor);
 		int torch = ((Placement.Placed) set.place(PolePosition.onFloor(3, 0, 0), PoleKinds.TORCH_TETHER, true, null,
 				TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> true)).id();
-		assertEquals(torch, PolePicker.pick(set, 0.5, 1.45, 0.5, 1, 0, 0, 6));
+		assertEquals(torch, PolePicker.pick(set, 0.5, 1.325, 0.5, 1, 0, 0, 6));
 	}
 
 	@Test
@@ -89,15 +89,15 @@ class PolePickerTest {
 		int wall = place(new PolePosition(3, 1, 0, Mount.WEST));
 		int ceiling = place(new PolePosition(-3, 2, 0, Mount.CEILING));
 		int north = place(new PolePosition(0, 0, 3, Mount.NORTH));
-		// From x = 3 to 4 at a height of 1.5; above it a pole on a floor would be.
+		// From x = 3.125 to 4 at a height of 1.5; above it a pole on a floor would be.
 		assertEquals(wall, PolePicker.pick(set, 3.5, 1.55, -2, 0, 0, 1, 6));
 		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, 3.5, 2, -2, 0, 0, 1, 6));
 		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, 2.9, 1.5, -2, 0, 0, 1, 6));
 		set.setAnchor(wall, true);
 		assertEquals(wall, PolePicker.pick(set, 2.9, 1.5, -2, 0, 0, 1, 6));
-		// Down from 3 to 2.
-		assertEquals(ceiling, PolePicker.pick(set, -2.5, 2.1, -2, 0, 0, 1, 6));
-		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, -2.5, 1.9, -2, 0, 0, 1, 6));
+		// Down from 3 to 2.125.
+		assertEquals(ceiling, PolePicker.pick(set, -2.5, 2.2, -2, 0, 0, 1, 6));
+		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, -2.5, 2, -2, 0, 0, 1, 6));
 		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, -2.5, 3.1, -2, 0, 0, 1, 6));
 		// Its base is at z = 4.
 		assertEquals(north, PolePicker.pick(set, -2, 0.5, 3.99, 1, 0, 0, 6));

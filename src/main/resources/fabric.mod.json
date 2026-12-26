@@ -2,13 +2,13 @@
 	"schemaVersion": 1,
 	"id": "tethercrumbs",
 	"version": "${version}",
-	"name": "Tether Crumbs (Client Only)",
+	"name": "Tether Crumbs (Client Side)",
 	"description": "Drop tether poles that link into a glowing trail showing the way back. Only drawn, nothing is placed in the world; on a server too, it shares the tethers between the players who have it.",
 	"authors": [
 		"Aidan Dempster"
 	],
 	"contact": {
-		"homepage": "https://modrinth.com/mod/tether-crumbs",
+		"homepage": "https://modrinth.com/mod/tether-crumbs-client-side",
 		"sources": "https://github.com/Veldrovive/minecraft-tether-mod",
 		"issues": "https://github.com/Veldrovive/minecraft-tether-mod/issues"
 	},

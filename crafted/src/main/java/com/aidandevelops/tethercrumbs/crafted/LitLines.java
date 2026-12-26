@@ -19,7 +19,7 @@ final class LitLines {
 	/**
 	 * How much farther apart than the link distance the bases of two poles can be whose lines want the same cell, in blocks. A
 	 * light is at most half its line from the nearer head; two points for one cell are less than 2.5 apart, because one can be
-	 * in the cell below; and a head is 0.86 from its base.
+	 * in the cell below; and a head is 0.735 from its base.
 	 */
 	static final int SLACK = 5;
 

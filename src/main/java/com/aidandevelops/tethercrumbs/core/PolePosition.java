@@ -12,7 +12,7 @@ public record PolePosition(int cellX, int cellY, int cellZ, Mount mount) {
 	 * Lines are tied this far from a pole's base, in blocks, on anchors too: at the middle of the drawn pole's bright band.
 	 * Lines of sight and link lengths are measured between these points, the heads.
 	 */
-	public static final double HEAD_HEIGHT = 0.86;
+	public static final double HEAD_HEIGHT = 0.735;
 
 	public static PolePosition onFloor(int cellX, int cellY, int cellZ) {
 		return new PolePosition(cellX, cellY, cellZ, Mount.FLOOR);

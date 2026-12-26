@@ -64,7 +64,7 @@ uploaded, so its page has to be finished by then.
 | Page | Jar | Modrinth | CurseForge |
 | --- | --- | --- | --- |
 | Tether Crumbs (`tether-crumbs`) | `tethercrumbs-crafted-<version>.jar` | `DBoYh4sh` | `1903860` |
-| Tether Crumbs (Client Only) (`tether-crumbs-client-only`) | `tethercrumbs-<version>.jar` | `hbGxi1H8` | `1907006` |
+| Tether Crumbs (Client Side) (`tether-crumbs-client-side`) | `tethercrumbs-<version>.jar` | `hbGxi1H8` | `1907006` |
 
 The table of fields above is for the client-only page. The crafted page differs in its summary (`Craft tether poles,
 much like torches, that link into a trail of lines leading back to your base. The server and every player need the

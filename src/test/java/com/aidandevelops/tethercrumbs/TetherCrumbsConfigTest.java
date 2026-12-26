@@ -229,7 +229,7 @@ class TetherCrumbsConfigTest {
 		assertEquals(48, high.linkDistance);
 		assertEquals(512, high.drawDistance);
 		assertEquals(0.3F, high.ribbonWidth);
-		assertEquals(8, high.droopPercent);
+		assertEquals(7, high.droopPercent);
 		assertEquals(16, high.waveSpeed);
 		assertEquals(40, high.waveSpacing);
 		assertEquals(80, high.waveDepthPercent);

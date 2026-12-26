@@ -332,17 +332,17 @@ class CellGeometryTest {
 
 	@Test
 	void aRibbonMeetsTheHeadsOfTurnedPoles() {
-		// Heads at 9.14, 0.5, 0.5 and 0.5, 4.14, 0.5.
+		// Heads at 9.265, 0.5, 0.5 and 0.5, 4.265, 0.5.
 		set.place(new PolePosition(9, 0, 0, Mount.WEST), true, TetherRules.DEFAULT, TestSets.CLEAR);
 		set.place(new PolePosition(0, 4, 0, Mount.CEILING), false, TetherRules.DEFAULT, TestSets.CLEAR);
 		try (CellGeometry geometry = build(0)) {
 			int first = ribbonVertex(0);
 			int last = ribbonVertex(geometry.ribbonVertices - 1);
-			assertEquals(9.14F, geometry.data.getFloat(first), 1e-5);
+			assertEquals(9.265F, geometry.data.getFloat(first), 1e-5);
 			assertEquals(0.5F, geometry.data.getFloat(first + 4), 1e-5);
 			assertEquals(0.5F, geometry.data.getFloat(first + 8), 1e-5);
 			assertEquals(0.5F, geometry.data.getFloat(last), 1e-5);
-			assertEquals(4.14F, geometry.data.getFloat(last + 4), 1e-5);
+			assertEquals(4.265F, geometry.data.getFloat(last + 4), 1e-5);
 			assertEquals(0.5F, geometry.data.getFloat(last + 8), 1e-5);
 		}
 	}
@@ -367,7 +367,7 @@ class CellGeometryTest {
 	private void assertPoleVertices(int expected, TetherSet single, boolean hasBlocks) {
 		try (CellGeometry geometry = CellGeometry.build(single, single.cellOf(0), config, hasBlocks, LIGHT)) {
 			assertEquals(expected, geometry.poleVertices);
-			assertTrue(geometry.bounds.getYsize() >= 1);
+			assertTrue(geometry.bounds.getYsize() >= PoleShape.POLE_HEIGHT);
 			assertEquals(CellGeometry.ORIGIN_BYTES + expected * PoleShape.VERTEX_BYTES, geometry.data.limit());
 		}
 	}
