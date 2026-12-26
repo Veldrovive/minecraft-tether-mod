@@ -19,7 +19,8 @@ import com.aidandevelops.tethercrumbs.render.TetherLook;
 /**
  * Draws the {@link SpoolGauge}: an upright spool, two flanges and a core, with thread wound on it. The end of the thread
  * runs off toward the middle of the screen, unless a wall stops it. Just after the player has placed a pole, that pole
- * stands there, with the line running to it or without one. Greyed while the player holds a tether and aims it at nothing. Made of rectangles, at a {@link SpoolPlace}.
+ * stands there, with the line running to it or without one. Greyed while the player
+ * holds a tether and aims it at nothing. Made of rectangles, at a {@link SpoolPlace}.
  */
 public final class SpoolHud implements HudElement {
 	/** The spool's parts, in units. */
