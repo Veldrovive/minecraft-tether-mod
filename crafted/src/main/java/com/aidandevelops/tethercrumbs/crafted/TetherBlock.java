@@ -1,0 +1,60 @@
+package com.aidandevelops.tethercrumbs.crafted;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SimpleWaterloggedBlock;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
+import org.jspecify.annotations.Nullable;
+
+/** The pole without a flame, which can stand in water. */
+final class TetherBlock extends PoleBlock implements SimpleWaterloggedBlock {
+	private static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
+
+	TetherBlock(int kind, BlockBehaviour.Properties properties) {
+		super(kind, properties);
+		registerDefaultState(defaultBlockState().setValue(WATERLOGGED, false));
+	}
+
+	@Override
+	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+		super.createBlockStateDefinition(builder);
+		builder.add(WATERLOGGED);
+	}
+
+	@Override
+	public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
+		BlockState state = super.getStateForPlacement(context);
+		FluidState fluid = context.getLevel().getFluidState(context.getClickedPos());
+		return state == null ? null : state.setValue(WATERLOGGED, fluid.isSourceOfType(Fluids.WATER));
+	}
+
+	@Override
+	boolean canStandIn(BlockPlaceContext context) {
+		return true;
+	}
+
+	@Override
+	protected FluidState getFluidState(BlockState state) {
+		return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource() : super.getFluidState(state);
+	}
+
+	@Override
+	protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos cell,
+			Direction side, BlockPos neighbour, BlockState neighbourState, RandomSource random) {
+		if (state.getValue(WATERLOGGED)) {
+			ticks.scheduleTick(cell, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+		}
+		return super.updateShape(state, level, ticks, cell, side, neighbour, neighbourState, random);
+	}
+}

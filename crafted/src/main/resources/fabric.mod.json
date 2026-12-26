@@ -1,0 +1,30 @@
+{
+	"schemaVersion": 1,
+	"id": "tethercrumbs_crafted",
+	"version": "${version}",
+	"name": "Tether Crumbs",
+	"description": "Craft tether poles that link into a trail showing the way back. Torch tethers light the way, and so do the lines between them.",
+	"authors": [
+		"Aidan Dempster"
+	],
+	"contact": {
+		"homepage": "https://github.com/Veldrovive/minecraft-tether-mod",
+		"sources": "https://github.com/Veldrovive/minecraft-tether-mod",
+		"issues": "https://github.com/Veldrovive/minecraft-tether-mod/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/tethercrumbs_crafted/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.aidandevelops.tethercrumbs.crafted.TetherCrumbsCrafted"
+		]
+	},
+	"depends": {
+		"tethercrumbs": "${version}",
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

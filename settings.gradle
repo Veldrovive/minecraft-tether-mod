@@ -11,3 +11,6 @@ pluginManagement {
 
 // Matches the mod id.
 rootProject.name = 'tethercrumbs'
+
+// The second jar, with the tethers that are crafted. It has the first one inside.
+include 'crafted'

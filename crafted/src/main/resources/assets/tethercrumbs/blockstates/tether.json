@@ -1,0 +1,7 @@
+{
+	"variants": {
+		"": {
+			"model": "tethercrumbs:block/tether"
+		}
+	}
+}

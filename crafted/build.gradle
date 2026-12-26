@@ -1,0 +1,61 @@
+// The version of Loom is the one that the root project names.
+plugins {
+	id 'net.fabricmc.fabric-loom'
+}
+
+base {
+	archivesName = 'tethercrumbs-crafted'
+}
+
+loom {
+	// As in the root project: src/main cannot refer to a client class. There is no client code here.
+	splitEnvironmentSourceSets()
+
+	mods {
+		tethercrumbs_crafted {
+			sourceSet sourceSets.main
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Compiled against the first jar's main sources, and the finished jar is put inside this one.
+	implementation project(':')
+	include project(':')
+
+	testImplementation platform("org.junit:junit-bom:6.1.3")
+	testImplementation "org.junit.jupiter:junit-jupiter"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+test {
+	useJUnitPlatform()
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+
+	// Both mods have the same icon.
+	from(rootProject.file("src/main/resources/assets/tethercrumbs/icon.png")) {
+		into "assets/tethercrumbs_crafted"
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+jar {
+	from(rootProject.file("LICENSE")) {
+		rename { "${it}_tethercrumbs_crafted" }
+	}
+}
