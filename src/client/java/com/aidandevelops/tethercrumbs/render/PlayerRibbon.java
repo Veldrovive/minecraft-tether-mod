@@ -9,7 +9,6 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
@@ -113,8 +112,9 @@ final class PlayerRibbon implements AutoCloseable {
 	 * line both keep still.
 	 *
 	 * @param wiggleHeight as the lines have it in this frame, like the phase
+	 * @param now as from {@link WorldClock#playerNanos}
 	 */
-	void write(double wiggleHeight, double wigglePhase) {
+	void write(double wiggleHeight, double wigglePhase, long now) {
 		indices = 0;
 		Minecraft client = Minecraft.getInstance();
 		LocalPlayer player = client.player;
@@ -129,7 +129,7 @@ final class PlayerRibbon implements AutoCloseable {
 
 		TetherCrumbsConfig config = TetherCrumbsConfig.get();
 		attachment.follow(wanted.waistX, wanted.waistY, wanted.waistZ, config.droopPercent, wiggleHeight, config.wiggleLength,
-				wigglePhase, Util.getNanos());
+				wigglePhase, now);
 		wanted.lineX = attachment.x;
 		wanted.lineY = attachment.y;
 		wanted.lineZ = attachment.z;

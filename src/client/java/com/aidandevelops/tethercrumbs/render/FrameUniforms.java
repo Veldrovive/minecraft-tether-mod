@@ -5,15 +5,15 @@ import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import net.minecraft.util.Util;
 import org.joml.Matrix4fc;
 import org.lwjgl.system.MemoryStack;
 
 import com.aidandevelops.tethercrumbs.TetherCrumbsConfig;
 
 /**
- * The one small buffer the mod writes per frame, the {@code TetherFrame} block of {@code frame.glsl}. The waves use
- * their own clock because the game's shader clock follows the server's tick count, which jumps when a server lags.
+ * The one small buffer the mod writes per frame, the {@code TetherFrame} block of {@code frame.glsl}. The waves go
+ * by the {@link WorldClock}, not by the game's shader clock, which follows the server's tick count and jumps when a server
+ * lags.
  */
 final class FrameUniforms implements AutoCloseable {
 	static final String NAME = "TetherFrame";
@@ -25,13 +25,16 @@ final class FrameUniforms implements AutoCloseable {
 	private final GpuBufferSlice slice = buffer.slice();
 	private final TetherCrumbsConfig config = TetherCrumbsConfig.get();
 	private final WaveClock clock = new WaveClock();
-	private long lastAdvanceNanos = Util.getNanos();
+	private double lastSeconds;
 
-	/** Moves the waves on to where they are in the frame that begins. */
-	void advanceWaves() {
-		long now = Util.getNanos();
-		clock.advance(now - lastAdvanceNanos, config);
-		lastAdvanceNanos = now;
+	/**
+	 * Moves the waves on to where they are in the frame that begins.
+	 *
+	 * @param seconds as from {@link WorldClock#seconds}
+	 */
+	void advanceWaves(double seconds) {
+		clock.advance(seconds - lastSeconds, config);
+		lastSeconds = seconds;
 	}
 
 	double wigglePhase() {

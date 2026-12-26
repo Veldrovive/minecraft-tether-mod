@@ -9,8 +9,8 @@ import com.aidandevelops.tethercrumbs.core.TetherSet;
 
 class RibbonWavesTest {
 	private static final double UNREACHABLE = TetherSet.UNREACHABLE;
-	private static final long SECOND = 1_000_000_000L;
-	private static final long FRAME = 16_000_000L;
+	private static final double SECOND = 1;
+	private static final double FRAME = 0.016;
 
 	@Test
 	void distanceRunsFromEndToEndOnAShortestPath() {
@@ -120,7 +120,7 @@ class RibbonWavesTest {
 			double spacing = frame < 2_000 ? 10 : 4;
 			double next = RibbonWaves.advance(phase, FRAME, speed, spacing);
 			double step = (next - phase + 1) % 1;
-			assertEquals(FRAME / 1.0e9 * speed / spacing, step, 1e-9);
+			assertEquals(FRAME * speed / spacing, step, 1e-9);
 			moved += step;
 			phase = next;
 		}

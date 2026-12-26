@@ -10,10 +10,10 @@ final class WaveClock {
 	private double dimmingPhase;
 	private double wigglePhase;
 
-	/** @param nanos the time since the last call */
-	void advance(long nanos, TetherCrumbsConfig config) {
-		dimmingPhase = RibbonWaves.advance(dimmingPhase, nanos, config.waveSpeed, config.waveSpacing);
-		wigglePhase = RibbonWaves.advance(wigglePhase, nanos, config.waveSpeed, TetherLook.WIGGLE_ROUND);
+	/** @param seconds the time since the last call */
+	void advance(double seconds, TetherCrumbsConfig config) {
+		dimmingPhase = RibbonWaves.advance(dimmingPhase, seconds, config.waveSpeed, config.waveSpacing);
+		wigglePhase = RibbonWaves.advance(wigglePhase, seconds, config.waveSpeed, TetherLook.WIGGLE_ROUND);
 	}
 
 	/** As a fraction of the wave spacing. */

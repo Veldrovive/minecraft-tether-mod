@@ -17,6 +17,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderPassRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -130,6 +131,7 @@ public final class TetherRenderer {
 
 	private final TetherCrumbsConfig config = TetherCrumbsConfig.get();
 	private final MeshGuard guard = new MeshGuard();
+	private final WorldClock clock = new WorldClock();
 	private TetherSet tethers = new TetherSet();
 	/** The same cells twice: to look one up, and to go through them every frame without an iterator. */
 	private final Long2ObjectMap<Cell> cellsByKey = new Long2ObjectOpenHashMap<>();
@@ -159,7 +161,10 @@ public final class TetherRenderer {
 		// With the solid geometry, not the translucent: that part of the frame is the same in both of the game's
 		// transparency modes, and water and glass in front of a ribbon then blend over it.
 		LevelRenderEvents.AFTER_SOLID_FEATURES.register(this::draw);
-		ClientTickEvents.END_CLIENT_TICK.register(this::updateLight);
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			clock.tick(client.isPaused(), client.level != null && !client.level.tickRateManager().runsNormally());
+			updateLight(client);
+		});
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> close());
 		config.onChange(this::applySettings);
 	}
@@ -269,9 +274,10 @@ public final class TetherRenderer {
 		if (uniforms == null) {
 			uniforms = new FrameUniforms();
 		}
-		uniforms.advanceWaves();
+		DeltaTracker tracker = Minecraft.getInstance().getDeltaTracker();
+		uniforms.advanceWaves(clock.seconds(tracker));
 		if (connected) {
-			playerRibbon.write(uniforms.wiggleHeight(), uniforms.wigglePhase());
+			playerRibbon.write(uniforms.wiggleHeight(), uniforms.wigglePhase(), clock.playerNanos(tracker));
 			maxIndices = Math.max(maxIndices, playerRibbon.indices);
 		}
 		if (maxIndices == 0) {

@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import com.aidandevelops.tethercrumbs.TetherCrumbsConfig;
 
 class WaveClockTest {
-	private static final long FRAME = 10_000_000L;
+	private static final double FRAME = 0.01;
 
 	private final WaveClock clock = new WaveClock();
 	private final TetherCrumbsConfig config = new TetherCrumbsConfig();
@@ -16,7 +16,7 @@ class WaveClockTest {
 	void eachAnimationKeepsItsOwnTempo() {
 		config.waveSpeed = 3;
 		config.waveSpacing = 10;
-		clock.advance(1_000_000_000L, config);
+		clock.advance(1, config);
 		assertEquals(0.3, clock.dimmingPhase(), 1e-9);
 		assertEquals(3 / 16.8, clock.wigglePhase(), 1e-9);
 	}

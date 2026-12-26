@@ -15,7 +15,6 @@ final class RibbonWaves {
 	private static final double FOLD_ROUNDING = 0.25;
 	/** In blocks. A link at least this long wiggles by the full height; {@code ribbon.vsh} has the same. */
 	private static final double FULL_HEIGHT_LENGTH = 12.0;
-	private static final double NANOS_PER_SECOND = 1.0e9;
 
 	private RibbonWaves() {
 	}
@@ -25,11 +24,11 @@ final class RibbonWaves {
 	 * from the phase before, rather than from a clock, keeps it from jumping when the speed or the spacing changes;
 	 * wrapping it here, in double precision, keeps the motion smooth however long the game has been running.
 	 *
-	 * @param nanos the time since the phase before
+	 * @param seconds the time since the phase before
 	 * @return from 0 up to but not including 1
 	 */
-	static double advance(double phase, long nanos, double speed, double spacing) {
-		double moved = phase + nanos / NANOS_PER_SECOND * speed / spacing;
+	static double advance(double phase, double seconds, double speed, double spacing) {
+		double moved = phase + seconds * speed / spacing;
 		return moved - Math.floor(moved);
 	}
 
