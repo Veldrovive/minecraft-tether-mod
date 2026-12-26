@@ -17,7 +17,7 @@ jar on the server, everyone there who has the mod shares one set, kept in the wo
 
 - Minecraft Java **26.4** with Fabric Loader 0.20.1 or newer and Fabric API. Other game versions are refused.
 - Optional: **Mod Menu** and **YetAnotherConfigLib** for the settings screen, **LambDynamicLights** for light from the
-  poles. Without them the rest works the same, and the settings are changed in the config file.
+  poles and lines. Without them the rest works the same, and the settings are changed in the config file.
 
 Put `tethercrumbs-<version>.jar` (from `build/libs` after a build, see below) into the `mods` folder of the game folder
 of a Fabric 26.4 profile. On Aidan's Mac that is
@@ -141,7 +141,7 @@ a few seconds to follow.
 
 The settings screen opens from Mod Menu. A change takes effect on saving, without a restart; the link distance
 counts for poles placed from then on. In your own world it is the rule for everyone in it, also when it is open to LAN. On someone else's server with the mod it is the server's: greyed out, showing its value,
-and so is "Poles cast light" where the server does not allow it.
+and so are "Poles cast light" and "Lines cast light" where the server does not allow it.
 
 | Tab | Setting | Default | Range |
 | --- | --- | --- | --- |
@@ -172,13 +172,16 @@ and so is "Poles cast light" where the server does not allow it.
 | Light | Poles cast light | on | needs LambDynamicLights |
 | Light | Pole brightness | level 8 | 1 to 15 |
 | Light | Anchor brightness | level 12 | 1 to 15 |
+| Light | Lines cast light | off | needs LambDynamicLights |
+| Light | Line brightness | level 6 | 1 to 15 |
 
 The settings and the last color used for marking are kept in `config/tethercrumbs.json` in the game folder, which can also be edited by hand while the game
 is closed. Values out of range are brought into range, and a file that cannot be read gives the defaults.
 
-Light from the poles is only for the eye: mobs spawn as if it were not there. Only the 64 poles nearest you within 48
-blocks give light, and only where the world itself is darker than they are: on open ground they go on at dusk and off
-at dawn, the nearest ones first on and last off, at most four a second.
+This light is only for the eye: mobs spawn as if it were not there. Only the 64 poles nearest you within 48 blocks
+give light, and only where the world itself is darker than they are: on open ground they go on at dusk and off at
+dawn, the nearest ones first on and last off, at most four a second. Lines can give light as well, from fixed points
+at most 8 blocks apart; a line of 8 blocks or less has none. These points count toward the 64.
 
 ## Where the tethers are kept
 
@@ -211,7 +214,7 @@ rules in `config/tethercrumbs-server.json`, written with the defaults at the fir
 | Key | Default | Range | What it does |
 | --- | --- | --- | --- |
 | `linkDistance` | 16 | 8 to 48 | How far apart, in blocks, two poles can be and still link |
-| `polesCastLight` | true | | Whether clients may show light from the poles |
+| `polesCastLight` | true | | Whether clients may show light from the poles and lines |
 | `tethersPerPlayer` | 0 | 0 or more | How many a player can have over all dimensions; 0 is no limit |
 | `whoMayRemove` | `anyone` | or `placer_and_operators` | Who may remove a pole, switch it between tether and anchor, or mark it |
 | `tethersMustBeCrafted` | true | | Whether placing takes a tether that was crafted. No effect with this jar alone, which has none to craft: placing is always free |
@@ -235,11 +238,11 @@ read a file that this one has written, and moves it aside as `.unreadable`.
 
 ## Status
 
-Everything above is built. It was checked by unit tests (`./gradlew test`, 318 tests), by scripted runs in the real
+Everything above is built. It was checked by unit tests (`./gradlew test`, 358 tests), by scripted runs in the real
 game on the Vulkan backend with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and with two
 players (see "Test in the game"). Not yet tried: the click with a pickaxe while a block is being mined, physical key
-and mouse presses, the OpenGL backend with the current
-drawing, the styles in motion or under water, and a client and server whose versions do not understand each other.
+and mouse presses, the OpenGL backend with the current drawing, the styles in motion or under water, light from lines,
+and a client and server whose versions do not understand each other.
 
 ## Build
 
@@ -267,7 +270,7 @@ mod sites is in `RELEASING.md`.
 | `src/main/java/.../server` | The shared sets in the world save, the checking of requests, the server's command |
 | `src/main/resources` | `fabric.mod.json` and the English texts |
 | `src/client/java/.../render` | Drawing: cell meshes, pipelines, styles |
-| `src/client/java/.../client` | Keys, clicks, the client's command, the spool, the hint, the inventory icon, the menu of marks, which poles are lit, following a server |
+| `src/client/java/.../client` | Keys, clicks, the client's command, the spool, the hint, the inventory icon, the menu of marks, which poles and lines are lit, following a server |
 | `src/client/java/.../mixin` | The one change to the game's own code |
 | `src/client/java/.../compat` | Mod Menu, YetAnotherConfigLib and LambDynamicLights, each in the one class that touches it |
 | `src/client/java/.../dev` | The scripted self-tests; they run only when asked for on the command line |

@@ -2,7 +2,8 @@
 
 Status (2026-12-23): everything in the build order is built: drawing, model, playable client, settings, pole
 light, the interaction round, the three styles and the server side (steps 1 to 7). The same jar goes into a client
-and into a server. A second jar with craftable tether blocks is being built: section 14. How to install, use, build and test it is in `README.md`; this file is how it works and why.
+and into a server. A second jar with craftable tether blocks is being built: section 14. How to install, use, build
+and test it is in `README.md`; this file is how it works and why.
 
 A Fabric mod for Minecraft Java 26.4. You press a key to drop a tether pole; poles that can see each other join with
 a bright, drooping, glowing ribbon, so the ribbons show the path you took. Some poles are **anchors** (the "special
@@ -16,12 +17,12 @@ rules (section 9).
 
 ## 1. Principles
 
-- **Nothing real is placed** by the client-only jar (section 14 is the version with real blocks). No blocks, entities or items. A pole cannot be bumped into, broken or pushed. Players
-  without the mod see nothing and are not affected.
+- **Nothing real is placed** by the client-only jar (section 14 is the version with real blocks). No blocks, entities
+  or items. A pole cannot be bumped into, broken or pushed. Players without the mod see nothing and are not affected.
 - **Efficient with very many tethers.** People will put down thousands. No work per tether per frame and none per
   tether per tick; the costs are listed in section 8, and every design choice below is made against them.
-- **Client light is cosmetic.** Pole light changes what you see, not the real light level: mobs still spawn where
-  the server knows it is dark.
+- **Client light is cosmetic.** The light of poles and lines changes what you see, not the real light level: mobs
+  still spawn where the server knows it is dark.
 - **No automation.** The mod never moves the player.
 - **Nothing on screen without a reason** (Aidan removed an always-on overlay before): the spool shows only while
   a pole is in range, the hint only while a pole is looked at. Each can be switched off.
@@ -41,13 +42,14 @@ With Shift held, `J` and `K` place on the block face you look at instead (below)
 Aidan's `options.txt`; every key nearer to WASD is taken. `M` was the first choice for marks and is the prefix of
 26 Litematica hotkeys, which live in malilib's own config and not in `options.txt`.
 
-**Looking at a pole** shows a small hint under the crosshair with the keys as they are bound: click or `J` to
-remove, `K` to make it an anchor (or a plain pole again). It appears only then (Aidan's request).
+**Looking at a pole** shows a small hint under the crosshair with the keys as they are bound: click or `J` to remove,
+`K` to make it an anchor (or a plain pole again). It appears only then (Aidan's request). For a pole that is a block
+(section 14) it says instead that breaking it gives it back, whatever the setting for clicks, and `J` still removes.
 
 **Clicking a pole removes it** (Aidan's request): the attack click, when the pole is the first thing under the
 crosshair. That click does nothing else: the block behind is not hit. A block or a mob in front of the pole gets
-the click as usual, and holding the button to mine never removes a pole, only a fresh click does. Can be switched
-off in the settings.
+the click as usual, and holding the button to mine never removes a pole, only a fresh click does. A pole that is a
+block (section 14) is left to the game, which breaks it like a torch. Can be switched off in the settings.
 
 **A right click with a pickaxe places a tether** (Aidan's request): the use key, with a pickaxe (the item tag
 `minecraft:pickaxes`) in the main hand, while the spool shows a line, connected or blocked. By the same rules as `J`:
@@ -112,7 +114,8 @@ switching an anchor. One byte a pole in the file, none when no pole is marked.
 **The pole.** Drawn geometry, not a block and not a model with legs: a flat-coloured dark post 1 block tall with a
 wider dark head and a bright cyan band, after Astroneer's tether. Ribbons attach at the middle of the band, 0.86
 block up, on poles and anchors alike: the line-of-sight test and the drawn ribbon then always agree, and switching
-a pole to an anchor changes no link. An anchor has a gold band and, above the head, a short mast with a gold tip.
+a pole to an anchor changes no link. An anchor has a gold band and, above the head, a short mast with a gold tip. A
+torch tether (section 14) has a lit tip on top of either, 0.18 block more, which counts for looking at it too.
 The shape can be iterated later without touching anything else.
 
 **How a pole is looked at:** a ray from the eye against the pole's box, slightly widened, within 6 blocks. It is
@@ -435,10 +438,14 @@ line's surface, and whether the line glows or is lit by the world.
 - **Vertices:** line 32 bytes: position, tangent with the side of the strip, path distance, cell origin, the
   distance in links `D` as a float and how it changes along the link, the place on the link (exactly 0 and 1 at
   its ends) and the link's length as 16-bit fractions, light as two bytes. Pole 20. Glow carries the light bytes unused, so there is one mesh format.
+- **Torch tethers** (section 14) have the same tip in every style, on whatever is topmost: a dark box of coal and on it
+  a smaller flame. The flame's vertices carry full block light in place of the world's, so it shines in the lit styles
+  too; the coal is shaded and lit like the rest of the pole.
 - All styles keep the attach height, pole heights and the widest radius, so placing, linking and looking at a
   pole are the same.
-- The waves dim or sway the line in every style (section 4). The tether colour tints Glow only and is greyed out otherwise. The
-  spool's thread takes the style's line colour. Pole light is governed by its own settings in every style.
+- The waves dim or sway the line in every style (section 4). The tether colour tints Glow only and is greyed out
+  otherwise. The spool's thread takes the style's line colour. The light of poles and lines is governed by its own
+  settings in every style.
 
 Known weak points, seen in the look test: a rope is a plain brown line beyond about 20 blocks and shows less on
 dry grass than Glow; near your feet the pattern of the line to the player is stretched.
@@ -490,7 +497,7 @@ the tethers are in the world save (section 9).
 Targets, to be measured by an automatic benchmark in the test harness: 100,000 poles in a dimension and 2,000 in
 view with no measurable change in frame time; placing a pole in that world under 1 ms on the game thread.
 
-Light is bounded separately: only the 64 poles nearest the player are registered as lights.
+Light is bounded separately: at most 64 lights, of the poles and lines nearest the player, are registered.
 
 Measured on the model alone (unit test at 100,000 poles and 129,000 links, sight tests faked, M-series Mac):
 extending a trail 0.0004 ms, placing in a built-up area 0.001 ms, a connection check 0.001 ms, removing a pole
@@ -558,7 +565,7 @@ world runs the same server code inside the game, so single player goes through i
   | Rule | Default |
   | --- | --- |
   | Link distance | 16 |
-  | Poles may cast light | yes |
+  | Poles and lines may cast light | yes |
   | Tethers per player (only drawn ones, all dimensions, 0 = no limit) | 0 |
   | Who may remove, switch or mark a pole | `anyone` (or `placer_and_operators`) |
   | Tethers must be crafted (`tethersMustBeCrafted`); if not, poles that are only drawn can be placed | yes, but no effect without the second jar (section 14) |
@@ -595,24 +602,29 @@ Custom packets exist only between a client and a server that both have the mod.
 ## 10. Pole light
 
 Through LambDynamicLights' API (no second lighting engine), from a `lambdynlights:initializer` entrypoint.
-Optional: without LambDynamicLights the mod runs and the three light settings are greyed out.
+Optional: without LambDynamicLights the mod runs and the five light settings are greyed out.
 
-- Only the 64 poles nearest the player within 48 blocks can be lights. Which ones is worked out every 5 ticks and at
-  once when tethers or settings change, from the model's spatial query; only the differences are passed on.
-- **Only where it can show.** A pole is a light only while the world's own light at its head (the greater of block
-  light and the sky's light at this hour and weather, `getMaxLocalRawBrightness`, which does not include dynamic
-  lights) is less than the pole's brightness. By day on the surface no pole is a light. The cost of this choice: a
-  pole in daylight at a cave's mouth does not light the dark behind it.
+- At most 64 lights, those nearest the player within 48 blocks, of poles and of lines together. Which ones is worked out
+  every 5 ticks and at once when tethers or settings change, from the model's spatial query; only the differences are
+  passed on.
+- **Lines** (Aidan's request; off by default): each has `ceil(length / 8) - 1` lights that do not move, at equal
+  distances on the straight line between the two heads, so one in the middle of a 16-block link and none on a link of
+  8 or less. Asked about are the lines of the 64 poles nearest the player, not the whole set. They are treated as the
+  lights of poles in everything below; at the same distance a pole comes first. A line can be lit while poles are not.
+- **Only where it can show.** A pole or a point of a line is a light only while the world's own light there (the
+  greater of block light and the sky's light at this hour and weather, `getMaxLocalRawBrightness`, which does not
+  include dynamic lights) is less than its own brightness. By day on the surface no pole is a light. The cost of this
+  choice: a pole in daylight at a cave's mouth does not light the dark behind it.
 - **One at a time.** Each light that goes on or off makes the game mesh the 8 chunk sections around it again, on its
   builder threads: about 40 ms of their time each, by far the largest thing this mod costs. So at most one light
-  goes on or off per update, four a second, nearest first on, farthest first off; a pole within 16 blocks of the
+  goes on or off per update, four a second, nearest first on, farthest first off; a light within 16 blocks of the
   player goes before everything else; a change of settings applies at once. Measured walking through dense rows of
   poles, builder time with light on less off: +240 ms a second before, nothing by day and about +140 at night
   after. A single trail at night is unchanged (about +50): it never switched more than four a second. Underground is
   as night. LambDynamicLights has no cheaper kind of light for sources that do not move.
-- One `DynamicLightBehavior` per lit pole, at the pole's head. Light falls off by about 1.94 levels per block, so
-  the default pole brightness of 8 reaches about 4 blocks and the anchor's 12 about 6. It passes through walls,
-  like LambDynamicLights' own lights.
+- One `DynamicLightBehavior` per light, at the pole's head or the point of the line. Light falls off by about 1.94
+  levels per block, so the default pole brightness of 8 reaches about 4 blocks and the anchor's 12 about 6. It passes
+  through walls, like LambDynamicLights' own lights.
 - LambDynamicLights redraws the world around a new light only if it is that light's turn in the tick it was added,
   and lights behind the camera get few turns, so each behaviour reports "changed" once.
 - Changing dimension or leaving the world removes all of them.
@@ -631,11 +643,11 @@ at once, values baked into meshes (droop, pole colours, draw distance) re-mesh t
 
 | Group | Settings |
 | --- | --- |
-| Tethers | Link distance (8 to 48, default 16),  draw distance (64 to 512, default 256), click a pole to remove it |
+| Tethers | Link distance (8 to 48, default 16), draw distance (64 to 512, default 256), tethers must be crafted (default on, greyed out without the second jar), click a pole to remove it |
 | Look | Style (Glow, Rope, Chain), tether colour, anchor colour, ribbon width (0.04 to 0.30 block, default 0.10), droop (0 to 8%, default 5%) |
 | Waves | On/off, animation (Auto, Dimming, Wiggle, Both), speed (0.5 to 16 blocks/s, default 3), spacing (4 to 40 blocks, default 10), depth (5 to 80%, default 30%), wiggle height (2 to 30 cm, default 20), wiggle length (0.5 to 6 links, default 1.25) |
 | On screen | Spool on/off, corner, offsets, size (50 to 300%); ribbon to the player on/off; hint when looking at a pole; inventory button |
-| Light | Poles cast light, pole brightness (default 8), anchor brightness (default 12) |
+| Light | Poles cast light, pole brightness (default 8), anchor brightness (default 12); lines cast light (default off), line brightness (default 6) |
 
 Changing the link distance affects new poles only. The wave pattern does not jump when speed or spacing change:
 its phase is advanced frame by frame.
@@ -808,7 +820,8 @@ For kinds 1 and 2 the block decides whether the pole exists. The set follows it 
 A setting "Lines cast light" (off by default) and "Line brightness" (default 6), through LambDynamicLights as for
 poles (section 10). Aidan wants it light: a few sources that do not move, at a constant spacing: every link has
 `ceil(length / 8) - 1` of them at equal distances (one in the middle of a 16-block link, none on a link of 8 or
-less). They share the 64 lights and the one-switch-per-update pacing with the poles, nearest first.
+less). They share the 64 lights and the one-switch-per-update pacing with the poles, nearest first. The setting for
+poles does not govern them, but a server that forbids light from poles forbids theirs too.
 
 ### Rules and protocol
 
@@ -821,8 +834,8 @@ block or item of the second.
 
 1. **Done.** First jar, shared and server code: grid positions and the spacing rule, kinds, format 4, protocol 3,
    the free placing rule, the seam. Unit tests.
-2. First jar, client: torch tip, hint text for block poles, the click leaves block poles alone, line light and
-   its settings.
+2. **Done.** First jar, client: torch tip, hint text for block poles, the click leaves block poles alone, line light
+   and its settings, the setting "Tethers must be crafted". Unit tests; not seen in the game yet.
 3. Second jar: the Gradle subproject, blocks, items, recipes, hooks, the chunk pass, line lights.
 4. In the game: scripted self-tests for both jars, a dedicated server with two clients. Needs Aidan's go-ahead,
    because it opens game windows.

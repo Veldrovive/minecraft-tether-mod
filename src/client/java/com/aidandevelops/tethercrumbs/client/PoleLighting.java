@@ -30,7 +30,7 @@ public final class PoleLighting {
 		void remove(TetherLight light);
 	}
 
-	/** How bright the world is without any of these lights: the greater of the light of blocks and that of the sky at this hour. */
+	/** How bright the world is without these lights: the greater of that of blocks and that of the sky at this hour. */
 	@FunctionalInterface
 	public interface WorldLight {
 		int at(BlockPos block);
@@ -168,7 +168,7 @@ public final class PoleLighting {
 		return true;
 	}
 
-	/** Also puts on the light of the same source as it is now, if it is to be: what is around it is meshed again only once for both. */
+	/** Also lights the same source as it is now, if it is to be: what is around it is meshed again only once for both. */
 	private boolean putOut(int index) {
 		TetherLight before = lit.remove(index);
 		engine.remove(before);
