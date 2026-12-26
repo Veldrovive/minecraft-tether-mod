@@ -2,8 +2,8 @@
 	"schemaVersion": 1,
 	"id": "tethercrumbs",
 	"version": "${version}",
-	"name": "Tether Crumbs",
-	"description": "Drop tether poles that link into a glowing trail showing the way back. Purely visual; on a server too, everyone shares one set.",
+	"name": "Tether Crumbs (Client Only)",
+	"description": "Drop tether poles that link into a glowing trail showing the way back. Only drawn, nothing is placed in the world; on a server too, it shares the tethers between the players who have it.",
 	"authors": [
 		"Aidan Dempster"
 	],
