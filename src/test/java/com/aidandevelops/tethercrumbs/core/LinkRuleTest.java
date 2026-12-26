@@ -17,8 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
@@ -239,13 +240,14 @@ class LinkRuleTest {
 			SightTest walls = walls(random, 50);
 			SightTest sight = world % 3 != 0 ? walls : (ax, ay, az, bx, by, bz) -> walls.clear(ax, ay, az, bx, by, bz)
 					&& (ax + 2 * az - bx - 2 * bz) % 3 != 1;
-			// Each once, as two poles never stand at the same place.
-			Set<PolePosition> distinct = new LinkedHashSet<>();
+			// One in each cell of the block grid, as there is never a second.
+			Map<List<Integer>, PolePosition> distinct = new LinkedHashMap<>();
 			while (distinct.size() < 80) {
-				distinct.add(anyPlace(random, 50, grid));
+				PolePosition place = anyPlace(random, 50, grid);
+				distinct.putIfAbsent(List.of(place.cellX(), place.cellY(), place.cellZ()), place);
 			}
-			List<PolePosition> places = new ArrayList<>(distinct);
-			// However near, so that all are placed whatever the order.
+			List<PolePosition> places = new ArrayList<>(distinct.values());
+			// However near otherwise, so that all are placed whatever the order.
 			TetherRules rules = new TetherRules(16, 0, 8);
 			Set<Set<PolePosition>> first = linkedPlaces(places, rules, sight);
 			for (int order = 0; order < 4; order++) {

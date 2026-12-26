@@ -8,6 +8,7 @@ import static com.aidandevelops.tethercrumbs.core.TestSets.pole;
 import static com.aidandevelops.tethercrumbs.core.TestSets.wallAt;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -69,20 +70,22 @@ class PlacingTest {
 	}
 
 	@Test
-	void refusesOnlyNearerThanTheMinimumSpacing() {
+	void refusesOnlyInTheSameCellOrNearerThanTheMinimumSpacing() {
 		int first = pole(set, 0, 0);
 		long version = set.version();
 		assertEquals(new Placement.TooClose(first), set.place(PolePosition.onFloor(0, 0, 0), false,
 				TetherRules.DEFAULT, CLEAR));
 		assertEquals(new Placement.TooClose(first), set.place(PolePosition.onFloor(0, 15, 0), true,
 				TetherRules.DEFAULT, CLEAR));
-		assertEquals(new Placement.TooClose(first), set.place(PolePosition.onFloor(0, -15, 0), false,
+		assertEquals(new Placement.TooClose(first), set.place(PolePosition.onFloor(0, -7, 0), false,
 				TetherRules.DEFAULT, CLEAR));
 		assertEquals(1, set.poleCount());
 		assertEquals(version, set.version());
 		pole(set, 1, 0);
 		place(set, 0, 1, 0, false, TetherRules.DEFAULT);
-		assertEquals(3, set.poleCount());
+		// The cell below, exactly half a block away.
+		assertInstanceOf(Placement.Placed.class, set.place(PolePosition.onFloor(0, -8, 0), false, TetherRules.DEFAULT, CLEAR));
+		assertEquals(4, set.poleCount());
 	}
 
 	@Test

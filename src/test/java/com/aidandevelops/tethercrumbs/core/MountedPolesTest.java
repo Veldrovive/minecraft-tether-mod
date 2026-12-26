@@ -30,26 +30,44 @@ class MountedPolesTest {
 	}
 
 	@Test
-	void oppositeWallsOfACorridorOneBlockWideTakeAPoleEach() {
-		// The corridor is the column x = 0.
-		place(new PolePosition(-1, 24, 0, Mount.EAST, 0));
-		place(new PolePosition(1, 24, 0, Mount.WEST, 0));
+	void oppositeWallsOfACorridorOneBlockWideTakeOnePoleInEachCell() {
+		int one = place(PolePosition.inCell(0, 1, 0, Mount.EAST));
+		assertTooClose(one, PolePosition.inCell(0, 1, 0, Mount.WEST));
+		place(PolePosition.inCell(0, 2, 0, Mount.WEST));
+		place(PolePosition.inCell(0, 1, 1, Mount.WEST));
+	}
+
+	@Test
+	void aCellTakesOnePoleWhateverItsMount() {
+		int floor = place(PolePosition.inCell(0, 0, 0, Mount.FLOOR));
+		for (Mount mount : Mount.values()) {
+			assertTooClose(floor, PolePosition.inCell(0, 0, 0, mount));
+		}
+		place(PolePosition.inCell(0, 1, 0, Mount.CEILING));
+	}
+
+	/** Which is why poles need not be a whole block apart. */
+	@Test
+	void aFloorAndAWallInNeighbouringCellsTakeAPoleEach() {
+		place(PolePosition.inCell(0, 0, 0, Mount.FLOOR));
+		place(PolePosition.inCell(1, 0, 0, Mount.EAST));
 		assertEquals(2, set.poleCount());
 	}
 
+	/** As above and under a slab. */
 	@Test
-	void floorAndCeilingOfTheSameColumnTakeAPoleEach() {
-		int floor = place(PolePosition.onFloor(0, 0, 0));
-		assertTooClose(floor, new PolePosition(0, 15, 0, Mount.CEILING, 0));
-		place(new PolePosition(0, 16, 0, Mount.CEILING, 0));
+	void theBasesOfPolesInDifferentCellsCannotBeInOnePlace() {
+		int floor = place(PolePosition.inCell(0, 1, 0, Mount.FLOOR));
+		assertTooClose(floor, PolePosition.inCell(0, 0, 0, Mount.CEILING));
 	}
 
-	/** Between bases: these heads are nearer to each other than one block, and the others farther apart than that. */
+	/** Between bases: some of these heads are farther apart than half a block. */
 	@Test
 	void spacingIsMeasuredBetweenTheBases() {
 		int wall = place(new PolePosition(0, 8, 0, Mount.WEST, 0));
-		assertTooClose(wall, new PolePosition(0, 23, 0, Mount.WEST, 0));
-		place(new PolePosition(0, 24, 0, Mount.WEST, 0));
+		assertTooClose(wall, new PolePosition(0, 15, 0, Mount.WEST, 0));
+		assertTooClose(wall, new PolePosition(0, 1, 0, Mount.WEST, 0));
+		place(new PolePosition(0, 16, 0, Mount.WEST, 0));
 		// Two sides of a glass pane.
 		int pane = place(new PolePosition(20, 8, 0, Mount.WEST, 7));
 		assertTooClose(pane, new PolePosition(20, 8, 0, Mount.EAST, 7));

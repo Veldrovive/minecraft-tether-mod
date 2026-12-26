@@ -45,6 +45,8 @@ public final class TetherSet {
 	private static final double ROUNDING = 1e-3;
 	/** Numbers that are the same as floats, the order of a {@link SlotQueue}, are not farther apart than by this factor. */
 	private static final double SAME_FLOAT = 1 + 1e-6;
+	/** The bases of two poles in one cell of the block grid are nearer to each other than this, in blocks. */
+	private static final double ACROSS_A_CELL = 1.5;
 	/** For {@link #relink}, in blocks: as far as anyone sees. */
 	public static final int MAX_RELINK_RADIUS = 256;
 	/** Below this many slots, removed ones are not worth clearing out. */
@@ -179,13 +181,9 @@ public final class TetherSet {
 	 */
 	public Placement place(PolePosition position, boolean anchor, @Nullable UUID placedBy, TetherRules rules,
 			SightTest sight) {
-		findNear(position.baseX(), position.baseY(), position.baseZ(), rules.minSpacing());
-		if (!near.isEmpty()) {
-			int nearest = SlotQueue.slot(near.pop());
-			if (distanceSquared(position.baseX(), position.baseY(), position.baseZ(), nearest, PolePoints.BASES)
-					< rules.minSpacing() * rules.minSpacing()) {
-				return new Placement.TooClose(ids[nearest]);
-			}
+		int inTheWay = poleInTheWay(position, rules);
+		if (inTheWay != NO_POLE) {
+			return new Placement.TooClose(inTheWay);
 		}
 
 		int id = nextId;
@@ -199,6 +197,25 @@ public final class TetherSet {
 		LinkChanges others = changes(idsOf(rule.removed), new IntArrayList());
 		change(slot, rule.removed, rule.added);
 		return new Placement.Placed(id, linkedTo, others);
+	}
+
+	/**
+	 * The nearest pole because of which none can be placed at a position, or {@link #NO_POLE}: it stands nearer than the
+	 * minimum spacing or in the same cell of the block grid.
+	 */
+	public int poleInTheWay(PolePosition position, TetherRules rules) {
+		double px = position.baseX();
+		double py = position.baseY();
+		double pz = position.baseZ();
+		findNear(px, py, pz, Math.max(rules.minSpacing(), ACROSS_A_CELL));
+		while (!near.isEmpty()) {
+			int slot = SlotQueue.slot(near.pop());
+			if (distanceSquared(px, py, pz, slot, PolePoints.BASES) < rules.minSpacing() * rules.minSpacing()
+					|| positionOfSlot(slot).isInCell(position.cellX(), position.cellY(), position.cellZ())) {
+				return ids[slot];
+			}
+		}
+		return NO_POLE;
 	}
 
 	// What LinkRule asks for

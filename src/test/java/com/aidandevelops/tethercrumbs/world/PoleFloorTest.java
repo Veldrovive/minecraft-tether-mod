@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
+import com.aidandevelops.tethercrumbs.core.Mount;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 
 class PoleFloorTest {
@@ -19,11 +20,21 @@ class PoleFloorTest {
 	}
 
 	@Test
-	void keepsHeightsOfPartialBlocks() {
-		assertEquals(64 * 16 + 8, PoleFloor.under(0, 64.5, 0, floorAt(64.5)).ySixteenths());
-		assertEquals(-60 * 16 + 15, PoleFloor.under(0, -59.0625, 0, floorAt(-59.0625)).ySixteenths());
-		// A raycast ends a hair inside the floor.
-		assertEquals(64 * 16, PoleFloor.under(0, 64, 0, floorAt(63.996)).ySixteenths());
+	void takesTheCellWhoseBottomIsNearestToTheFloor() {
+		double[][] floorsAndCells = {{64, 64}, {64.5, 64}, {64.51, 65}, {64.9375, 65}, {64.0625, 64}, {63.5, 63}, {63.51, 64},
+				{-59.0625, -59}, {-59.5, -60}, {-59.49, -59}, {0.5, 0}, {-0.5, -1}, {-0.49, 0},
+				// A raycast ends a hair inside the floor.
+				{63.996, 64}, {64.4999, 64}};
+		for (double[] at : floorsAndCells) {
+			assertEquals(PolePosition.inCell(0, (int) at[1], 0, Mount.FLOOR), PoleFloor.under(0, at[0], 0, floorAt(at[0])),
+					"a floor at " + at[0]);
+		}
+	}
+
+	@Test
+	void withoutAFloorTheFeetCount() {
+		assertEquals(PolePosition.inCell(0, 70, 0, Mount.FLOOR), PoleFloor.under(0, 70.5, 0, floorAt(0)));
+		assertEquals(PolePosition.inCell(0, 71, 0, Mount.FLOOR), PoleFloor.under(0, 70.6, 0, floorAt(0)));
 	}
 
 	@Test

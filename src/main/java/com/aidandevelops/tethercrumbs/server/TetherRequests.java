@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
 import com.aidandevelops.tethercrumbs.config.ServerRules;
 import com.aidandevelops.tethercrumbs.core.Mount;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
+import com.aidandevelops.tethercrumbs.core.TetherRules;
 import com.aidandevelops.tethercrumbs.core.TetherSet;
 import com.aidandevelops.tethercrumbs.core.TetherSnapshot;
 import com.aidandevelops.tethercrumbs.network.Refusal;
@@ -78,12 +79,12 @@ final class TetherRequests {
 	 */
 	static int merge(TetherSet tethers, TetherSnapshot added, UUID player, int standing, ServerRules rules) {
 		TetherSet source = new TetherSet(added);
-		double minSpacing = rules.placing().minSpacing();
+		TetherRules placing = rules.placing();
 		// Those that are there already come first, so that a new pole is linked to them whatever the order of the ids.
 		Int2IntMap newIds = new Int2IntOpenHashMap();
 		newIds.defaultReturnValue(TetherSet.NO_POLE);
 		for (int pole = 0; pole < added.poleCount(); pole++) {
-			int there = poleAt(tethers, added, pole, minSpacing);
+			int there = tethers.poleInTheWay(added.position(pole), placing);
 			if (there != TetherSet.NO_POLE) {
 				newIds.put(added.id(pole), there);
 			}
@@ -91,8 +92,8 @@ final class TetherRequests {
 		int count = 0;
 		for (int pole = 0; pole < added.poleCount() && rules.allowAnother(standing + count); pole++) {
 			int id = added.id(pole);
-			// Looked at again, because the other set may have been made with a smaller spacing.
-			if (newIds.containsKey(id) || poleAt(tethers, added, pole, minSpacing) != TetherSet.NO_POLE) {
+			// Looked at again, because two poles of the other set can be closer than is allowed now, as in one cell.
+			if (newIds.containsKey(id) || tethers.poleInTheWay(added.position(pole), placing) != TetherSet.NO_POLE) {
 				continue;
 			}
 			IntList links = new IntArrayList();
@@ -110,13 +111,5 @@ final class TetherRequests {
 			count++;
 		}
 		return count;
-	}
-
-	/** The pole of a set that is nearer to one of another set than two may be, or {@link TetherSet#NO_POLE}. */
-	private static int poleAt(TetherSet tethers, TetherSnapshot added, int pole, double minSpacing) {
-		PolePosition position = added.position(pole);
-		IntList near = tethers.nearestPoles(position.baseX(), position.baseY(), position.baseZ(),
-				Math.nextDown(minSpacing), 1);
-		return near.isEmpty() ? TetherSet.NO_POLE : near.getInt(0);
 	}
 }

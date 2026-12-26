@@ -3,8 +3,8 @@ package com.aidandevelops.tethercrumbs.core;
 /**
  * Where a pole stands and which way it points: the one place that knows where its base and its head are.
  *
- * <p>On a floor or a ceiling the base is at the centre of the block column. On a wall it is centred on the block
- * sideways, at any height, and as far into the block as the wall's surface is: 0 for a full block, 7 for a glass pane.
+ * <p>A new pole takes one cell of the block grid, see {@link #inCell}. Poles from before that was so can be at any height, to
+ * a sixteenth of a block, and on a wall as far into the block as its surface was: 0 for a full block, 7 for a glass pane.
  *
  * @param blockX      with {@code blockZ}, the block column; for a wall, that of the block the pole is fixed to
  * @param ySixteenths height of the base, in sixteenths of a block
@@ -17,6 +17,8 @@ public record PolePosition(int blockX, int ySixteenths, int blockZ, Mount mount,
 	 */
 	public static final double HEAD_HEIGHT = 0.86;
 
+	/** In a block. */
+	private static final int SIXTEENTHS = 16;
 	private static final int INSET_SHIFT = 3;
 	private static final int MOUNT_MASK = (1 << INSET_SHIFT) - 1;
 	static final int MAX_INSET = 15;
@@ -29,6 +31,19 @@ public record PolePosition(int blockX, int ySixteenths, int blockZ, Mount mount,
 
 	public static PolePosition onFloor(int blockX, int ySixteenths, int blockZ) {
 		return new PolePosition(blockX, ySixteenths, blockZ, Mount.FLOOR, 0);
+	}
+
+	/**
+	 * A pole that takes a cell of the block grid: its base is in the middle of the cell's bottom, of its top, or of the side
+	 * that is against the wall.
+	 */
+	public static PolePosition inCell(int cellX, int cellY, int cellZ, Mount mount) {
+		int height = switch (mount) {
+			case FLOOR -> 0;
+			case CEILING -> SIXTEENTHS;
+			case NORTH, SOUTH, WEST, EAST -> SIXTEENTHS / 2;
+		};
+		return new PolePosition(cellX - mount.x, cellY * SIXTEENTHS + height, cellZ - mount.z, mount, 0);
 	}
 
 	/**
@@ -66,6 +81,31 @@ public record PolePosition(int blockX, int ySixteenths, int blockZ, Mount mount,
 			return Integer.compare(ay, by);
 		}
 		return az != bz ? Integer.compare(az, bz) : Byte.compare(aMount, bMount);
+	}
+
+	/**
+	 * With {@link #cellY} and {@link #cellZ} the cell of the block grid that the pole is in, wherever it stands: the one with
+	 * the point that is a thirty-second of a block out from its base.
+	 */
+	public int cellX() {
+		return inset == 0 ? blockX + mount.x : blockX;
+	}
+
+	public int cellY() {
+		return Math.floorDiv(mount == Mount.CEILING ? ySixteenths - 1 : ySixteenths, SIXTEENTHS);
+	}
+
+	public int cellZ() {
+		return inset == 0 ? blockZ + mount.z : blockZ;
+	}
+
+	public boolean isInCell(int x, int y, int z) {
+		return cellX() == x && cellY() == y && cellZ() == z;
+	}
+
+	/** Whether it stands as {@link #inCell} says, as every new pole does. */
+	public boolean isOnGrid() {
+		return equals(inCell(cellX(), cellY(), cellZ(), mount));
 	}
 
 	public double baseX() {

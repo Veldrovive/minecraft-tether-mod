@@ -76,7 +76,8 @@ far as the chunks are loaded. A linked pair counts as having a clear line, so a 
 
 **On walls and ceilings.** With Shift held, `J` and `K` place a pole on the side of the block under the crosshair, as
 far as you can reach blocks, and never remove or switch one. The pole stands straight out from that side, in the
-middle of the block, and on a wall at the height you look at. Slabs, stairs, panes and fences carry it where they end;
+middle of the block next to it. Beside a slab, stairs, a pane or a fence it stands there too, a little off what it is
+fixed to. A pole dropped at your feet stands on the block grid as well, so on a slab it is sunk in. One block has room for one pole;
 plants, torches and water are looked through. Its line starts at its head, so a wall that hides the head hides the
 pole. A pole stays where it is when the block behind it goes. It is the Shift keys that count, whatever sneaking is
 bound to; while they are bound to sneaking you sneak too, and if the game's Sneak setting is "Toggle", each press

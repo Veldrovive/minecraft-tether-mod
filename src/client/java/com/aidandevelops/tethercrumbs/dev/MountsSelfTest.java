@@ -69,10 +69,10 @@ final class MountsSelfTest extends TrailSelfTest {
 	private void placeOnEachMount() {
 		keyboard.holdShift(true);
 		place("floor", false, 54.5, 2.5, 57.5, 0.0, 2.5, 57, 0, 2, Mount.FLOOR, 0);
-		place("wall", false, 56.8, 4.5, WALL_X, 2.3, 4.5, WALL_X, 36, 4, Mount.WEST, 0);
+		place("wall", false, 56.8, 4.5, WALL_X, 2.3, 4.5, WALL_X, 40, 4, Mount.WEST, 0);
 		place("ceiling", true, 55.5, 6.5, 57.5, ROOF_Y, 6.5, 57, ROOF_Y * 16, 6, Mount.CEILING, 0);
-		place("slab", false, 54.0, 8.5, 56.5, 0.5, 8.5, 56, 8, 8, Mount.FLOOR, 0);
-		place("pane", false, 50.0, 5.5, 53.4375, 1.53, 5.5, 53, 24, 5, Mount.WEST, 7);
+		place("slab", false, 54.0, 8.5, 56.5, 0.5, 8.5, 56, 16, 8, Mount.FLOOR, 0);
+		place("pane", false, 50.0, 5.5, 53.4375, 1.53, 5.5, 53, 24, 5, Mount.WEST, 0);
 		// Too near to each other for a pole on each side at one height.
 		place("pillar north", false, 50.5, 9.0, 50.5, 1.53, PILLAR_Z, PILLAR_X, 24, PILLAR_Z, Mount.NORTH, 0);
 		place("pillar south", false, 50.5, 16.0, 50.5, 1.53, PILLAR_Z + 1, PILLAR_X, 24, PILLAR_Z, Mount.SOUTH, 0);
@@ -133,7 +133,7 @@ final class MountsSelfTest extends TrailSelfTest {
 		look(56.8, 4.5, WALL_X, 2.8, 4.9);
 		press(false);
 		checkRefused("beside another pole", Refusal.TOO_CLOSE.message());
-		look(56.8, 4.5, 59.6, 2.25, 4.5);
+		look(56.8, 4.5, 59.6, 2.5, 4.5);
 		script.run(() -> Script.check("the pole on the wall is looked at", lookedAt.id() == poles.get("wall")));
 		press(false);
 		checkRefused("looking at a pole, which stays", Refusal.TOO_CLOSE.message());
@@ -166,7 +166,7 @@ final class MountsSelfTest extends TrailSelfTest {
 
 	private void removeFromWall() {
 		// The head of the pole on the wall is the nearest to where a pole of the player's would stand.
-		look(58.0, 4.5, 59.6, 2.25, 4.5);
+		look(58.0, 4.5, 59.6, 2.5, 4.5);
 		script.run(() -> Script.check("the player is connected to the pole on the wall",
 				connection.probe().state() == ConnectionProbe.State.CONNECTED
 						&& connection.probe().poleId() == poles.get("wall")));
@@ -175,7 +175,7 @@ final class MountsSelfTest extends TrailSelfTest {
 		script.run(() -> Script.check("J alone removes the pole on the wall",
 				set().poleCount() == polesBefore - 1 && !set().contains(poles.get("wall"))));
 		keyboard.holdShift(true);
-		place("wall", false, 56.8, 4.5, WALL_X, 2.3, 4.5, WALL_X, 36, 4, Mount.WEST, 0);
+		place("wall", false, 56.8, 4.5, WALL_X, 2.3, 4.5, WALL_X, 40, 4, Mount.WEST, 0);
 		keyboard.holdShift(false);
 	}
 
@@ -183,10 +183,10 @@ final class MountsSelfTest extends TrailSelfTest {
 		startViewing();
 		view("all", 49.0, 3.2, -2.0, 57.0, 1.8, 6.0);
 		view("floor", 56.3, 1.3, 0.9, 57.5, 0.5, 2.5);
-		view("wall", 58.2, 2.9, 2.7, 59.5, 2.25, 4.5);
+		view("wall", 58.2, 2.9, 2.7, 59.5, 2.5, 4.5);
 		view("ceiling", 56.0, 3.6, 4.6, 57.5, 4.4, 6.5);
-		view("slab", 55.2, 1.6, 6.9, 56.5, 0.9, 8.5);
-		view("pane", 51.8, 2.1, 3.9, 53.1, 1.5, 5.5);
+		view("slab", 55.2, 1.6, 6.9, 56.5, 1.4, 8.5);
+		view("pane", 51.3, 2.1, 3.9, 52.6, 1.5, 5.5);
 		view("pillar-north-west", 48.2, 2.9, 10.0, 50.3, 2.0, 12.3);
 		view("pillar-south-east", 53.2, 2.9, 15.2, 50.8, 2.0, 12.7);
 		use(TetherStyle.GLOW);
