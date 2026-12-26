@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import org.jspecify.annotations.Nullable;
 
+import com.aidandevelops.tethercrumbs.client.BlockPoles;
 import com.aidandevelops.tethercrumbs.client.InventoryButton;
 import com.aidandevelops.tethercrumbs.client.LookedAtPole;
 import com.aidandevelops.tethercrumbs.client.PickaxeClick;
@@ -44,6 +45,16 @@ public final class TetherCrumbsClient implements ClientModInitializer {
 	/** What a server decides in place of the player's settings, or null where these count, as in their own world. */
 	public static @Nullable ServerRules serverRules() {
 		return Minecraft.getInstance().getSingleplayerServer() == null ? WORLD.serverRules() : null;
+	}
+
+	/**
+	 * Whether every tether placed now, where the player is, is one that was crafted.
+	 *
+	 * @param setting what the player's settings say, which count in their own world
+	 */
+	public static boolean tethersMustBeCrafted(boolean setting) {
+		Minecraft client = Minecraft.getInstance();
+		return BlockPoles.mustBeCrafted(client.level != null && client.getSingleplayerServer() == null, serverRules(), setting);
 	}
 
 	/** See {@link PickaxeClick#takesUse}. */
@@ -90,7 +101,8 @@ public final class TetherCrumbsClient implements ClientModInitializer {
 			hint.tick(client);
 			connection.tick(client);
 			ServerRules rules = serverRules();
-			boolean allowed = rules == null || rules.polesCastLight();
+			// Torch tethers give real light, and other tethers are to give none.
+			boolean allowed = (rules == null || rules.polesCastLight()) && !tethersMustBeCrafted(config.tethersMustBeCrafted);
 			POLE_LIGHTING.tick(client.player == null ? null : client.player.position(), allowed ? WORLD.tethers() : null,
 					allowed && client.player != null && WORLD.hasPolesNear(client.player), config,
 					TetherCrumbsClient::brightnessWithoutPoles);

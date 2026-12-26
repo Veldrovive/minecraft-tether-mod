@@ -6,8 +6,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
+import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tethercrumbs.TetherCrumbs;
+import com.aidandevelops.tethercrumbs.config.ServerRules;
 import com.aidandevelops.tethercrumbs.core.PoleKinds;
 
 /**
@@ -43,6 +45,22 @@ public final class BlockPoles {
 
 	static boolean isBlock(int kind, boolean hasBlocks) {
 		return hasBlocks && PoleKinds.isBlock(kind);
+	}
+
+	/**
+	 * Whether every pole placed now is one that was crafted. Light is then the torch tethers' own, which is real, and nothing
+	 * else here gives any.
+	 *
+	 * @param elsewhere whether the player is in a world that is not their own
+	 * @param rules     what the server there decides, or null if it has no say, as without the mod
+	 * @param setting   what the player decides for their own world
+	 */
+	public static boolean mustBeCrafted(boolean elsewhere, @Nullable ServerRules rules, boolean setting) {
+		return mustBeCrafted(HAS_BLOCKS, elsewhere, rules, setting);
+	}
+
+	static boolean mustBeCrafted(boolean hasBlocks, boolean elsewhere, @Nullable ServerRules rules, boolean setting) {
+		return hasBlocks && (elsewhere ? rules != null && !rules.freePlacing() : setting);
 	}
 
 	/** Whether an item that places a pole is in either hand. */

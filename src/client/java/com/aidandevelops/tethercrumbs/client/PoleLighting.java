@@ -71,7 +71,7 @@ public final class PoleLighting {
 	/**
 	 * @param player where the player is, or null without one
 	 * @param tethers those around the player, or null outside a world, while they are being loaded and
-	 *                where the server does not allow light
+	 *                where the poles are to give none
 	 * @param polesNear whether any of them is within {@link TetherLight#RANGE}; may be true if not
 	 */
 	public void tick(@Nullable Vec3 player, @Nullable TetherSet tethers, boolean polesNear, TetherCrumbsConfig config,

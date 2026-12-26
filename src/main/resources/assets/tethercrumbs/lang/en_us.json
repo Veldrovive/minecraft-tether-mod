@@ -48,6 +48,7 @@
 
 	"tethercrumbs.config.set_by_server": "Set by the server, for everyone on it, so it cannot be changed here.",
 
+	"tethercrumbs.config.light_while_crafted": "No effect, and greyed out, while tethers must be crafted: torch tethers and the lines between them give real light then, and other tethers give none.",
 	"tethercrumbs.config.unit.blocks": "%s blocks",
 	"tethercrumbs.config.unit.blocks_per_second": "%s blocks/s",
 	"tethercrumbs.config.unit.centimeters": "%s cm",

@@ -2,6 +2,7 @@ package com.aidandevelops.tethercrumbs.compat;
 
 import java.awt.Color;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -37,6 +38,8 @@ import com.aidandevelops.tethercrumbs.render.WaveAnimation;
  */
 public final class YaclConfigScreen {
 	private static final String LIGHT_MOD_ID = "lambdynlights";
+	private static final Set<String> LIGHT_OPTIONS = Set.of("poles_cast_light", "pole_brightness", "anchor_brightness",
+			"lines_cast_light", "line_brightness");
 
 	private final TetherCrumbsConfig config = TetherCrumbsConfig.get();
 	private final TetherCrumbsConfig defaults = new TetherCrumbsConfig();
@@ -66,6 +69,23 @@ public final class YaclConfigScreen {
 		Option<Float> wiggleLength = slider("wiggle_length", TetherCrumbsConfig.WIGGLE_LENGTH,
 				value -> text("unit.lines", decimal(value, 2)),
 				settings -> settings.wiggleLength, value -> config.wiggleLength = value);
+		Option<Boolean> mustBeCrafted = needs(BlockPoles.CRAFTED_MOD_ID, option("tethers_must_be_crafted",
+				serverRules == null ? null : !serverRules.freePlacing(),
+				settings -> settings.tethersMustBeCrafted, value -> config.tethersMustBeCrafted = value)
+				.controller(TickBoxControllerBuilder::create).build());
+		Boolean lightDecided = serverRules == null || serverRules.polesCastLight() ? null : false;
+		Option<Boolean> polesCastLight = option("poles_cast_light", lightDecided,
+				settings -> settings.polesCastLight, value -> config.polesCastLight = value)
+				.controller(TickBoxControllerBuilder::create).build();
+		Option<Integer> poleBrightness = slider("pole_brightness", TetherCrumbsConfig.BRIGHTNESS, "light_level",
+				settings -> settings.poleBrightness, value -> config.poleBrightness = value);
+		Option<Integer> anchorBrightness = slider("anchor_brightness", TetherCrumbsConfig.BRIGHTNESS, "light_level",
+				settings -> settings.anchorBrightness, value -> config.anchorBrightness = value);
+		Option<Boolean> linesCastLight = option("lines_cast_light", lightDecided,
+				settings -> settings.linesCastLight, value -> config.linesCastLight = value)
+				.controller(TickBoxControllerBuilder::create).build();
+		Option<Integer> lineBrightness = slider("line_brightness", TetherCrumbsConfig.BRIGHTNESS, "light_level",
+				settings -> settings.lineBrightness, value -> config.lineBrightness = value);
 		// Follows the choices at once, before they are saved.
 		Runnable greyOutWhatHasNoEffect = () -> {
 			// The other styles have the colours of their material.
@@ -76,9 +96,17 @@ public final class YaclConfigScreen {
 			waveDepth.setAvailable(dims);
 			wiggleHeight.setAvailable(wiggles);
 			wiggleLength.setAvailable(wiggles);
+			boolean light = FabricLoader.getInstance().isModLoaded(LIGHT_MOD_ID)
+					&& !TetherCrumbsClient.tethersMustBeCrafted(mustBeCrafted.pendingValue());
+			polesCastLight.setAvailable(light && lightDecided == null);
+			poleBrightness.setAvailable(light);
+			anchorBrightness.setAvailable(light);
+			linesCastLight.setAvailable(light && lightDecided == null);
+			lineBrightness.setAvailable(light);
 		};
 		style.addEventListener((option, event) -> greyOutWhatHasNoEffect.run());
 		waveAnimation.addEventListener((option, event) -> greyOutWhatHasNoEffect.run());
+		mustBeCrafted.addEventListener((option, event) -> greyOutWhatHasNoEffect.run());
 		greyOutWhatHasNoEffect.run();
 		return YetAnotherConfigLib.createBuilder()
 				.title(text("title"))
@@ -88,10 +116,7 @@ public final class YaclConfigScreen {
 								settings -> settings.linkDistance, value -> config.linkDistance = value),
 						slider("draw_distance", TetherCrumbsConfig.DRAW_DISTANCE, "blocks",
 								settings -> settings.drawDistance, value -> config.drawDistance = value),
-						needs(BlockPoles.CRAFTED_MOD_ID, option("tethers_must_be_crafted",
-								serverRules == null ? null : !serverRules.freePlacing(),
-								settings -> settings.tethersMustBeCrafted, value -> config.tethersMustBeCrafted = value)
-								.controller(TickBoxControllerBuilder::create).build()),
+						mustBeCrafted,
 						tickBox("keys_place_poles",
 								settings -> settings.keysPlacePoles, value -> config.keysPlacePoles = value),
 						tickBox("click_removes_pole",
@@ -131,20 +156,7 @@ public final class YaclConfigScreen {
 						tickBox("show_inventory_button", settings -> settings.showInventoryButton,
 								value -> config.showInventoryButton = value)))
 				.category(category("light",
-						needs(LIGHT_MOD_ID, option("poles_cast_light",
-								serverRules == null || serverRules.polesCastLight() ? null : false,
-								settings -> settings.polesCastLight, value -> config.polesCastLight = value)
-								.controller(TickBoxControllerBuilder::create).build()),
-						needs(LIGHT_MOD_ID, slider("pole_brightness", TetherCrumbsConfig.BRIGHTNESS, "light_level",
-								settings -> settings.poleBrightness, value -> config.poleBrightness = value)),
-						needs(LIGHT_MOD_ID, slider("anchor_brightness", TetherCrumbsConfig.BRIGHTNESS, "light_level",
-								settings -> settings.anchorBrightness, value -> config.anchorBrightness = value)),
-						needs(LIGHT_MOD_ID, option("lines_cast_light",
-								serverRules == null || serverRules.polesCastLight() ? null : false,
-								settings -> settings.linesCastLight, value -> config.linesCastLight = value)
-								.controller(TickBoxControllerBuilder::create).build()),
-						needs(LIGHT_MOD_ID, slider("line_brightness", TetherCrumbsConfig.BRIGHTNESS, "light_level",
-								settings -> settings.lineBrightness, value -> config.lineBrightness = value))))
+						polesCastLight, poleBrightness, anchorBrightness, linesCastLight, lineBrightness))
 				.save(config::save)
 				.build();
 	}
@@ -157,11 +169,18 @@ public final class YaclConfigScreen {
 		return category.build();
 	}
 
+	/** With the tethers to craft, the options for light also say when they have no effect, and why. */
+	private static Component[] describe(String name) {
+		Component description = text(name + ".description");
+		return BlockPoles.hasBlocks() && LIGHT_OPTIONS.contains(name)
+				? new Component[] {description, text("light_while_crafted")} : new Component[] {description};
+	}
+
 	/** An option without a control yet. */
 	private <T> Option.Builder<T> option(String name, Function<TetherCrumbsConfig, T> value, Consumer<T> change) {
 		return Option.<T>createBuilder()
 				.name(text(name))
-				.description(OptionDescription.of(text(name + ".description")))
+				.description(OptionDescription.of(describe(name)))
 				.binding(value.apply(defaults), () -> value.apply(config), change);
 	}
 
@@ -226,7 +245,7 @@ public final class YaclConfigScreen {
 	}
 
 	/** Grey without that mod; the descriptions say so. */
-	private static Option<?> needs(String modId, Option<?> option) {
+	private static <T> Option<T> needs(String modId, Option<T> option) {
 		if (!FabricLoader.getInstance().isModLoaded(modId)) {
 			option.setAvailable(false);
 		}
