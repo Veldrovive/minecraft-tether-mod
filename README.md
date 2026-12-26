@@ -153,6 +153,10 @@ With `tethercrumbs-crafted-<version>.jar` in the game and on the server:
 | Anchor Tether | one Tether, alone in the grid | 1 | none |
 | Torch Anchor Tether | one Torch Tether, alone in the grid | 1 | as a torch |
 
+| Tether | Torch Tether | Tether to anchor | Anchor to tether |
+| --- | --- | --- | --- |
+| ![A stick under an iron nugget gives four tethers](publish/images/recipe-tether.png) | ![Coal over an iron nugget over a stick gives four torch tethers](publish/images/recipe-torch-tether.png) | ![A tether alone in the grid gives an anchor tether](publish/images/recipe-anchor-tether.png) | ![An anchor tether alone in the grid gives a tether](publish/images/recipe-anchor-tether-back.png) |
+
 An anchor alone in the grid gives the plain one back. All four look like a torch that is taller and has an iron band;
 an anchor has a wider golden band above that.
 
