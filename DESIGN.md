@@ -2,7 +2,7 @@
 
 Status (2026-12-23): everything in the build order is built: drawing, model, playable client, settings, pole
 light, the interaction round, the three styles and the server side (steps 1 to 7). The same jar goes into a client
-and into a server. A second jar with craftable tether blocks is built but not yet seen in the game: section 14. How to
+and into a server. A second jar with craftable tether blocks is built and was tried once in the game: section 14. How to
 install, use, build and test it is in `README.md`; this file is how it works and why.
 
 A Fabric mod for Minecraft Java 26.4. You press a key to drop a tether pole; poles that can see each other join with
@@ -38,13 +38,20 @@ Controlling's search and Amecs' modifier keys work on them.
 | Anchor | `K` | Drops an anchor; pressed while looking at a pole, switches it between pole and anchor |
 | Mark | `U` | Looking at a pole: opens the colour menu; with Shift, gives it the last colour used |
 
+Each way to place or remove has a setting of its own: "Keys place and remove tethers", the click on a pole, the pickaxe and
+the inventory button. All four are on by default in the client-only jar and off with the second one, where using the item is
+how a tether is placed (Aidan: the other ways are confusing there). With the first off, `J` does nothing and `K`, with Shift
+or without, only switches the pole looked at; `U` has no setting. The hint and the tooltip of the inventory button leave out
+what is off. The name of a key on the Controls screen stays the same.
+
 With Shift held, `J` and `K` place on the block face you look at instead (below). `J`, `K` and `U` are free in
 Aidan's `options.txt`; every key nearer to WASD is taken. `M` was the first choice for marks and is the prefix of
 26 Litematica hotkeys, which live in malilib's own config and not in `options.txt`.
 
 **Looking at a pole** shows a small hint under the crosshair with the keys as they are bound: click or `J` to remove,
 `K` to make it an anchor (or a plain pole again). It appears only then (Aidan's request). For a pole that is a block
-(section 14) it says instead that breaking it gives it back, whatever the setting for clicks, and `J` still removes.
+(section 14) it says instead that breaking it gives it back, whatever the setting for clicks, and `J` still removes if the
+keys do.
 
 **Clicking a pole removes it** (Aidan's request): the attack click, when the pole is the first thing under the
 crosshair. That click does nothing else: the block behind is not hit. A block or a mob in front of the pole gets
@@ -229,15 +236,17 @@ it toward the anchor.
 - Each band rises quickly on the anchor side and fades slowly behind, so the direction is readable in a still
   frame too. The edge is a smooth ramp, not a step.
 - Subtle and slow (Aidan's call after watching the first test): the ribbon reads as steadily bright with a gentle
-  darker ripple moving along it. Defaults: speed 3 blocks per second, spacing 10 blocks, depth 30%. All three are
+  darker ripple moving along it. Defaults: speed 1.5 blocks per second, spacing 10 blocks, depth 30%. All three are
   settings, and the waves can be switched off.
-- At 3 blocks per second you outrun the bands when walking toward the anchor (4.3 blocks per second), so they
+- At 1.5 blocks per second you outrun the bands when walking toward the anchor (4.3 blocks per second), so they
   appear to drift back past you; stand still for a moment to read the direction.
 - **Drawn in the shader, not on the CPU.** `d` is stored in each vertex and the fragment shader places the bands.
-  Time is the mod's own real-time clock, sent as a wave phase in one small uniform block per frame. The game's
-  shader clock (`GameTime`) is not used: it follows the server's tick count, wraps every 20 minutes and jumps when
+  Time is sent as a wave phase in one small uniform block per frame, and goes by the client's own ticks and the part of
+  one that has gone since (`WorldClock`). So the waves stand still while a single-player game is paused or its ticks are
+  frozen (`/tick freeze`), and slow down with a lower tick rate; the client itself never ticks faster than 20 a second. The
+  game's shader clock (`GameTime`) is not used: it follows the server's tick count, wraps every 20 minutes and jumps when
   a server lags. The phase is wrapped in double precision on the CPU, so the motion stays smooth for any speed and
-  spacing. The waves keep moving while the game is paused.
+  spacing.
 - **Where `d` peaks inside a link** (between two anchors, or on a link that is on no shortest path) the mesh uses
   `min(dA + s, dB + length - s)` at each vertex, so the bands part there and run to both sides. A group with no
   anchor has steady ribbons (a negative `d` in the vertex tells the shader).
@@ -259,8 +268,8 @@ a line sways while the bands of dimming run along it, each with its own motion.
   two waves of half the size; below 2 links both run toward the anchor, at 2 one of them has no direction (the link
   just bobs) and above 2 it runs away from the anchor, so long waves hide the direction. At 1 every link does the
   same at the same moment; 1.25 staggers them and the low point of a link still moves toward the anchor for 98% of
-  a round. **Period** is 16.8 / wave speed seconds: 5.6 at the default. **Height** `H` is the setting "Wiggle
-  height", 2 to 30 cm, default 20: the movement at the middle of a link of 12 blocks or more; `amp` scales it down
+  a round. **Period** is 16.8 / wave speed seconds: 11.2 at the default. **Height** `H` is the setting "Wiggle
+  height", 2 to 30 cm, default 10: the movement at the middle of a link of 12 blocks or more; `amp` scales it down
   in proportion on a shorter link, like a short taut rope. Vertical only.
 - **Hop counts.** The model keeps, beside each pole's path distance, the number of links on that same shortest
   path (fewer links win an exact tie), updated wherever the distance is; neither is stored or sent. Between two
@@ -278,8 +287,8 @@ a line sways while the bands of dimming run along it, each with its own motion.
   advance, so switching between the four values makes neither pattern jump. Cell bounds allow for the greatest
   height, so nothing is culled wrongly.
 - **Known limits:** line segments are 1.5 blocks long, so at 30 cm with the shortest wiggle length the sway shows corners;
-  world light is not recomputed for the moved line; with the greatest droop (8%) the default
-  height dips a 16-block link about 14 cm into level ground (at the default 5% it stays 16 cm above).
+  world light is not recomputed for the moved line; with the greatest droop (8%) a height
+  of 20 cm dips a 16-block link about 14 cm into level ground (at the default 5% it stays 16 cm above).
 
 ## 5. The spool
 
@@ -300,6 +309,11 @@ as long as it is aimed at, or hidden where it would be hidden anyway. Aiming sta
 what is known of the feet, by which the ribbon to the player and the snap go on. It costs at most one more check a
 tick, when the face changes or the feet are checked, and none without Shift.
 
+**With a crafted tether in either hand** (section 14, Aidan's request) it goes by the block looked at all the time: Shift and
+an open screen make no difference. While no block is in reach the spool shows what there is for the feet, with most of its
+colour taken out and a little darker. The first jar knows the items by the item tag `tethercrumbs:tethers`, which the second
+fills. The pickaxe click still goes by the place where it puts the pole.
+
 **A sign for the pole just placed** (Aidan's request): for 1.5 seconds a small pole stands beside the spool, in place
 of the line's faded end or the wall. If the pole was linked, its band is lit in the line's colour, or the anchor's, and the
 line runs into it; if it stands alone, the band is unlit and there is no line. An anchor also has its tip. The next
@@ -310,7 +324,8 @@ The connection is re-evaluated every 5 ticks and at once after a tether is place
 frame: nearest poles first, at most 8 rays. The spool's logic is a small state machine without Minecraft classes,
 unit-tested; the drawing is rectangles on whole screen pixels, 12 by 14 GUI pixels plus 8 for the line (Aidan
 found the first, hotbar-slot-sized one too large), crisp at GUI scales 1 to 4. The line always points toward the
-middle of the screen: in a left-hand corner the drawing is mirrored. Nothing in it is animated. While an inventory
+middle of the screen: in a left-hand corner the drawing is mirrored. Nothing in it is animated; how long the sign and the
+snapped spool stay goes by real time, also in a paused game. While an inventory
 screen shows the anchor button in its place, the spool is not drawn; both take their place from one piece of code.
 
 A ribbon is also drawn to the player's waist, as in Astroneer (visible in third person and when you look down or
@@ -329,7 +344,8 @@ back). It carries no information of its own and can be switched off in the setti
 - **Cost and smoothing:** each frame a projection onto the connected pole's lines that are in sight (usually one
   or two); sight to the point is tested in the existing connection check with rays left over from its budget of
   8, and a change of sight counts after two checks in a row. Another line must be 0.4 block nearer to take over,
-  and a change of line or a fall back to the pole eases over a quarter of a second. Inside a sharp bend the
+  and a change of line or a fall back to the pole eases over a quarter of a second, which stops with a paused game but not
+  with frozen ticks, in which a player still moves. Inside a sharp bend the
   nearest point really does leap from one line to the next; during that ease the end is on neither.
 
 ## 6. How it is drawn
@@ -416,8 +432,8 @@ line's surface, and whether the line glows or is lit by the world.
 
 | Style | Pole | Anchor | Line | Line width |
 | --- | --- | --- | --- | --- |
-| Glow (default) | Dark post, bright band | Mast with a bright tip | Glowing tube in the tether colour | 1 x the setting |
-| Rope | Wooden stake with turns of rope | Taller, cloth band with two hanging ends in the anchor colour | Twisted hemp rope | 1.25 x |
+| Glow | Dark post, bright band | Mast with a bright tip | Glowing tube in the tether colour | 1 x the setting |
+| Rope (default) | Wooden stake with turns of rope | Taller, cloth band with two hanging ends in the anchor colour | Twisted hemp rope | 1.25 x |
 | Chain | Iron rod with a collar | Collar and a ring on top in the anchor colour | Chain links with see-through holes | 1.5 x |
 
 - **One description per style** (`render/TetherStyle`): pole parts, line width, lit or not, the colour that stands
@@ -625,15 +641,16 @@ Optional: without LambDynamicLights the mod runs and the five light settings are
   after. A single trail at night is unchanged (about +50): it never switched more than four a second. Underground is
   as night. LambDynamicLights has no cheaper kind of light for sources that do not move.
 - One `DynamicLightBehavior` per light, at the pole's head or the point of the line. Light falls off by about 1.94
-  levels per block, so the default pole brightness of 8 reaches about 4 blocks and the anchor's 12 about 6. It passes
+  levels per block, so the default brightness of 14, for poles and anchors, reaches about 7 blocks. It passes
   through walls, like LambDynamicLights' own lights.
 - LambDynamicLights redraws the world around a new light only if it is that light's turn in the tick it was added,
   and lights behind the camera get few turns, so each behaviour reports "changed" once.
 - Changing dimension or leaving the world removes all of them.
 - A server with the mod can forbid it (section 9).
+- Where tethers must be crafted there is none of it, from poles or lines (section 14).
 
-Seen in the game at night: a soft pool of light around each pole at the defaults, modest but clear next to the
-same view with light off.
+Seen in the game at night, with a brightness of 8 for poles and 12 for anchors: a soft pool of light around each pole,
+modest but clear next to the same view with light off.
 
 ## 11. Settings screen
 
@@ -643,13 +660,18 @@ require it; Cloth Config is required by one). Both are optional at runtime: with
 cannot break the game. Changes take effect on save, without a restart: values in the per-frame uniform block apply
 at once, values baked into meshes (droop, pole colours, draw distance) re-mesh the cells in range.
 
+**Defaults** are Aidan's choice after his first play test. Five depend on whether the second jar is there, on without it and
+off with it: the four ways to place or remove (section 2) and "Poles cast light". A value in the file always counts, and the
+file has all of them once anything was saved, so a player who goes from one jar to the other keeps what they had. The arrows
+in the screen go back to the defaults of the jar that is there.
+
 | Group | Settings |
 | --- | --- |
-| Tethers | Link distance (8 to 48, default 16), draw distance (64 to 512, default 256), tethers must be crafted (default on, greyed out without the second jar), click a pole to remove it |
-| Look | Style (Glow, Rope, Chain), tether colour, anchor colour, ribbon width (0.04 to 0.30 block, default 0.10), droop (0 to 8%, default 5%) |
-| Waves | On/off, animation (Auto, Dimming, Wiggle, Both), speed (0.5 to 16 blocks/s, default 3), spacing (4 to 40 blocks, default 10), depth (5 to 80%, default 30%), wiggle height (2 to 30 cm, default 20), wiggle length (0.5 to 6 links, default 1.25) |
-| On screen | Spool on/off, corner, offsets, size (50 to 300%); ribbon to the player on/off; hint when looking at a pole; inventory button |
-| Light | Poles cast light, pole brightness (default 8), anchor brightness (default 12); lines cast light (default off), line brightness (default 6) |
+| Tethers | Link distance (8 to 48, default 16), draw distance (64 to 512, default 256), tethers must be crafted (default on, greyed out without the second jar), keys place and remove tethers, click a pole to remove it, right-click with a pickaxe places a tether (all three on, or off with the second jar) |
+| Look | Style (Glow, Rope, Chain; default Rope), tether colour, anchor colour, ribbon width (0.04 to 0.30 block, default 0.10), droop (0 to 8%, default 5%) |
+| Waves | On/off, animation (Auto, Dimming, Wiggle, Both), speed (0.5 to 16 blocks/s, default 1.5), spacing (4 to 40 blocks, default 10), depth (5 to 80%, default 30%), wiggle height (2 to 30 cm, default 10), wiggle length (0.5 to 6 links, default 1.25) |
+| On screen | Spool on/off, corner, offsets, size (50 to 300%); ribbon to the player on/off; hint when looking at a pole; inventory button (on, or off with the second jar) |
+| Light | Poles cast light (on, or off with the second jar), pole brightness (default 14), anchor brightness (default 14); lines cast light (default off), line brightness (default 8). All greyed out where tethers must be crafted |
 
 Changing the link distance affects new poles only. The wave pattern does not jump when speed or spacing change:
 its phase is advanced frame by frame.
@@ -673,6 +695,8 @@ its phase is advanced frame by frame.
 - **Two projects:** the root project is the first jar; the subproject `crafted/` is the second (section 14). It is
   compiled against the root's jar and nests that jar with Loom's `include`. Its package is
   `com.aidandevelops.tethercrumbs.crafted`, all of it in `src/main`. `./gradlew build` builds and tests both.
+  The nested copy differs from the first jar in one file, `fabric.mod.json` (section 14), and is made by the root's task
+  `nestedJar`; a test compares the two.
 - **Packages:** `core` is the tether model (poles, links, the connection rule, path distances) with no Minecraft
   imports, unit-tested with JUnit (`./gradlew test`); `io` is the NBT format and the files; `render` is the
   drawing; `client` is the tether set of the current dimension, keys, the command, the connection check, the
@@ -714,8 +738,8 @@ its phase is advanced frame by frame.
 
 ## 14. Blocks and crafting
 
-Status (2026-12-26): both jars are built on the branch `crafted` and unit-tested; nothing of the second has been seen
-in the game or on a server yet (step 4 of the build order below).
+Status (2026-12-26): both jars are built on the branch `crafted` and unit-tested. Aidan has tried the second once in the
+game; it has had no scripted run and has not been on a server (step 4 of the build order below).
 
 Aidan wants a version in which tethers are crafted and are real blocks, and keeps the version that is only drawn.
 
@@ -738,6 +762,10 @@ Aidan wants a version in which tethers are crafted and are real blocks, and keep
 - Both jars have the same version and protocol number and are released together; the second requires exactly the
   version of the first that is inside it. Each has its own page on Modrinth and CurseForge, and the pages link to
   each other. Blocks and items are in the namespace `tethercrumbs`.
+- **One entry in Mod Menu.** The copy of the first jar inside the second names the second as its parent and is a library. Mod
+  Menu (22.0.0-rc.3) by default hides a library without a settings screen, and folds it under its parent when set to show
+  libraries. The first jar provides the settings screen for the second's id then, and none for its own. The jar as
+  published by itself cannot carry these words: for a parent that is not installed Mod Menu makes up an entry.
 
 ### Kinds of pole
 
@@ -810,8 +838,9 @@ For kinds 1 and 2 the block decides whether the pole exists. The set follows it 
   looked through. This covers what no hook sees: a crash between two saves, a restored region, an editor. It runs as a
   task of the server right after Fabric's chunk load event, because during the event the game does not hand the
   chunk out yet, and it never loads another chunk.
-- **Placing by key.** `J`, `K`, Shift with either, and the pickaxe click ask the server as before. Without free
-  placing the server takes one tether from the player (the hands first, then the inventory in order; none in
+- **Placing by the item** is the only way that is on by default in this jar (section 2).
+- **Placing by key,** where that is switched on. `J`, `K`, Shift with either, and the pickaxe click ask the server as
+  before. Without free placing the server takes one tether from the player (the hands first, then the inventory in order; none in
   creative, where a plain tether is placed if none is carried) and sets the block; with none left it refuses. It also
   refuses where the game would not let the player build (adventure mode, spawn protection, spectators: "not allowed")
   and where the block cannot be ("no room"). Using the item itself is the game's own placing, so tethers in the off
@@ -827,6 +856,10 @@ For kinds 1 and 2 the block decides whether the pole exists. The set follows it 
 ### Real light
 
 - A torch tether lights like a torch, so it keeps mobs from spawning.
+- **No drawn light beside it.** Where the rule "tethers must be crafted" is in force, no pole or line gives light through
+  LambDynamicLights (section 10), also not a drawn pole from before, and the five settings for it are greyed out and say
+  why: an ordinary tether is to give no light (Aidan's decision). With free placing, and on a server without the mod, where
+  only drawn poles exist, they work as in the first jar.
 - **A line is lit when both its poles are torch tethers** (Aidan's decision). Along the straight line between the
   heads, `floor(length / 6)` points at equal distances get a `line_light` block, in the cell of the point if that
   is air, else the cell above, else none. At level 10 and at most 6 apart the ground stays above light 0, where
@@ -843,7 +876,7 @@ For kinds 1 and 2 the block decides whether the pole exists. The set follows it 
 
 ### Light in the client-only jar
 
-A setting "Lines cast light" (off by default) and "Line brightness" (default 6), through LambDynamicLights as for
+A setting "Lines cast light" (off by default) and "Line brightness" (default 8), through LambDynamicLights as for
 poles (section 10). Aidan wants it light: a few sources that do not move, at a constant spacing: every link has
 `ceil(length / 8) - 1` of them at equal distances (one in the middle of a 16-block link, none on a link of 8 or
 less). They share the 64 lights and the one-switch-per-update pacing with the poles, nearest first. The setting for
@@ -872,7 +905,8 @@ block or item of the second.
 ### Not settled
 
 - haven's server runs the first jar, and players without the mod can join. With the second jar they could not.
-- In Mod Menu the second jar shows the first as a second entry.
+- With the second jar's defaults a drawn pole (from before, or on a server without the mod) can only be removed by command
+  until one of the settings for it is switched on.
 
 ## Open questions
 

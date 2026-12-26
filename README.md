@@ -55,6 +55,11 @@ does not ask for confirmation.
 The keys are in the "Tether Crumbs" category of the Controls screen; the clicks are whatever the game's own attack and
 use keys are.
 
+Settings switch each of these ways off: "Keys place and remove tethers", "Click a pole to remove it", "Right-click with a
+pickaxe places a tether" and "Inventory button". All are on with this jar and off in the one with tethers to craft. With the
+first one off, `J` does nothing and `K` only switches the pole you look at between tether and anchor; `U` always works. What is
+off is not named in the hint under the crosshair either.
+
 **With a pickaxe.** Without Shift the right click places a tether only if it does nothing else: a chest opens, and a torch
 in the other hand is placed, as usual. With Shift held and a block in reach the tether comes first, also before the
 other hand: no torch is placed. While you are mining a block the game gives the right click to nothing, so it places
@@ -99,7 +104,7 @@ nothing. The mark is no part of what counts as looking at a pole. Marks change n
 seen by everyone who shares the tethers, and may be changed by whoever may remove the pole. A new pole has none.
 
 **Anchors and waves.** Every line carries slow waves that run toward the nearest anchor, measured along the lines, so
-following them leads back. A glowing line shows them as bands of dimming, a rope or a chain by swaying gently up and
+following them leads back. They stand still while the game is paused or its ticks are frozen. A glowing line shows them as bands of dimming, a rope or a chain by swaying gently up and
 down, in waves that travel along each line and go on in the next, while the line stays put at the poles; the setting
 "Wave animation" gives any style either of the two, or both at once. Lines that reach no anchor are steady.
 
@@ -109,14 +114,16 @@ that leave that pole, so it slides along beside you as you follow them, and at t
 they are out of your sight. Only the picture does this: what counts is still the distance to the pole and the sight of it.
 
 The spool goes by the place where the next pole would stand: your feet or, while Shift is held, the block you look at if
-it is within reach. The line to you always goes by where you stand.
+it is within reach. With a crafted tether in either hand it is the block you look at without Shift, and while no block is
+in reach the spool shows your feet and is greyed. The line to you always goes by where you stand.
 
 | Spool | Meaning |
 | --- | --- |
 | Full to a quarter left, in the line's color | Connected; the thread shrinks as you walk away |
 | Red, a quarter or less left | About to break |
 | Red, with a bar across the line running off it | A pole is in reach but a wall is in the way |
-| Empty and red | Just lost the connection; with Shift held, no line reaches the place you look at |
+| Empty and red | Just lost the connection; with Shift held or a tether in the hand, no line reaches the place you look at |
+| Greyed | You hold a tether but look at no block within reach |
 | A small pole beside it, its band lit and the line running into it | The pole you just placed is linked; an anchor has its color and a tip |
 | A small pole beside it, gray and without a line | The pole you just placed is linked to nothing |
 | Not shown | No pole in reach |
@@ -142,13 +149,24 @@ With `tethercrumbs-crafted-<version>.jar` in the game and on the server:
 
 - They are placed like torches: on the ground, on a wall, and also under a ceiling, as a lantern. They drop when what
   holds them goes. A tether can stand in water; a torch tether is washed away.
-- `J`, `K`, both with Shift, the click with a pickaxe and the inventory icon place one that you carry: from the hands
-  first, then from the inventory. In creative none is used up.
-- A pole is broken like a torch, or with `J`, and drops its item. Anchors and marks are free.
+- Using the item is the only way to place one unless you switch on others in the settings: the keys `J` and `K`, the click
+  with a pickaxe and the inventory icon. Those place one that you carry: from the hands first, then from the inventory. In
+  creative none is used up.
+- A pole is broken like a torch and drops its item. `K` while looking at a pole makes it an anchor or a tether again, and `U`
+  marks it; both are free.
+- While a tether is in either hand, the spool shows what one placed on the block you look at would do.
 - **A line between two torch tethers gives real light** along its length, from points at most 6 blocks apart, so mobs do
   not spawn beside it. Any other line gives none.
 - Tethers that were only drawn stay. To place such ones too, for free, turn off "Tethers must be crafted", in your
-  own world in the settings, on a server in its file; then the keys place those, and the items the crafted ones.
+  own world in the settings, on a server in its file, and switch on "Keys place and remove tethers"; then the keys place
+  those, and the items the crafted ones. Drawn tethers can be removed only with that setting or "Click a pole to remove
+  it" on, or by command.
+- On a server without the mod nothing can be crafted, and tethers are drawn ones as with the other jar: there too the keys
+  have to be switched on.
+- While tethers must be crafted, poles and lines give no light through LambDynamicLights, and all settings of the Light tab
+  are greyed out.
+- Mod Menu shows one entry, Tether Crumbs, with the settings. The client-only mod inside it is a library, which Mod Menu
+  hides unless it is set to show libraries.
 - A player without this jar cannot join a server that has it.
 
 Commands such as `/fill` with `strict`, structure blocks and world editors can put poles there or take them away without
@@ -160,8 +178,8 @@ The Style setting changes the whole look. Rules, links and files are the same in
 
 | Style | Pole | Anchor | Line |
 | --- | --- | --- | --- |
-| Glow (default) | Dark post with a bright band | Mast with a bright tip | Glowing ribbon in the tether color |
-| Rope | Wooden stake with turns of rope | Taller, with a cloth in the anchor color | Twisted hemp rope |
+| Glow | Dark post with a bright band | Mast with a bright tip | Glowing ribbon in the tether color |
+| Rope (default) | Wooden stake with turns of rope | Taller, with a cloth in the anchor color | Twisted hemp rope |
 | Chain | Iron rod with a collar | Collar and a ring on top in the anchor color | Chain links |
 
 A mark is the same band in every style, as wide as the post needs. Glow shines the same in the dark, the mark too. Rope and Chain are lit by the world like blocks, with no minimum brightness
@@ -170,7 +188,8 @@ a few seconds to follow.
 
 ## Settings
 
-The settings screen opens from Mod Menu. A change takes effect on saving, without a restart; the link distance
+The settings screen opens from Mod Menu. A few defaults differ between the two jars; what is saved in the settings file counts
+in both. A change takes effect on saving, without a restart; the link distance
 counts for poles placed from then on. In your own world it is the rule for everyone in it, also when it is open to LAN. On someone else's server with the mod it is the server's: greyed out, showing its value,
 and so are "Poles cast light" and "Lines cast light" where the server does not allow it.
 
@@ -179,19 +198,20 @@ and so are "Poles cast light" and "Lines cast light" where the server does not a
 | Tethers | Link distance | 16 blocks | 8 to 48 |
 | Tethers | Draw distance | 256 blocks | 64 to 512 |
 | Tethers | Tethers must be crafted | on | needs the version with tethers to craft; without it placing is always free |
-| Tethers | Click a pole to remove it | on | |
-| Tethers | Right-click with a pickaxe places a tether | on | |
-| Look | Style | Glow | Glow, Rope, Chain |
+| Tethers | Keys place and remove tethers | on; off with tethers to craft | |
+| Tethers | Click a pole to remove it | on; off with tethers to craft | only drawn poles; a block is broken like a torch |
+| Tethers | Right-click with a pickaxe places a tether | on; off with tethers to craft | |
+| Look | Style | Rope | Glow, Rope, Chain |
 | Look | Tether color (Glow only) | `#28D7FF` | |
 | Look | Anchor color | `#FFC02E` | |
 | Look | Ribbon width | 0.10 block | 0.04 to 0.30; rope is 1.25 and chain 1.5 times this |
 | Look | Droop | 5% of the length | 0 to 8% |
 | Waves | Show waves | on | |
 | Waves | Wave animation | Auto | Auto, Dimming, Wiggle, Both; Auto is Dimming for Glow and Wiggle for Rope and Chain |
-| Waves | Wave speed | 3 blocks/s | 0.5 to 16; sets the tempo of the wiggle too, whose waves take 5.6 seconds each at 3 blocks/s |
+| Waves | Wave speed | 1.5 blocks/s | 0.5 to 16; sets the tempo of the wiggle too, whose waves take 11.2 seconds each at 1.5 blocks/s |
 | Waves | Wave spacing (Dimming and Both) | 10 blocks | 4 to 40 |
 | Waves | Wave depth (Dimming and Both) | 30% | 5 to 80% |
-| Waves | Wiggle height (Wiggle and Both) | 20 cm | 2 to 30, up and as much down, in the middle of a line; lines shorter than 12 blocks move less; a block is 100 cm |
+| Waves | Wiggle height (Wiggle and Both) | 10 cm | 2 to 30, up and as much down, in the middle of a line; lines shorter than 12 blocks move less; a block is 100 cm |
 | Waves | Wiggle length (Wiggle and Both) | 1.25 lines | 0.5 to 6: how many lines from pole to pole one wave spans, however long they are |
 | On screen | Show spool | on | |
 | On screen | Spool corner | bottom right | any corner |
@@ -199,12 +219,12 @@ and so are "Poles cast light" and "Lines cast light" where the server does not a
 | On screen | Spool size | 100% | 50 to 300% |
 | On screen | Ribbon to you | on | |
 | On screen | Hint when looking at a pole | on | |
-| On screen | Inventory button | on | |
-| Light | Poles cast light | on | needs LambDynamicLights |
-| Light | Pole brightness | level 8 | 1 to 15 |
-| Light | Anchor brightness | level 12 | 1 to 15 |
+| On screen | Inventory button | on; off with tethers to craft | |
+| Light | Poles cast light | on; off with tethers to craft | needs LambDynamicLights |
+| Light | Pole brightness | level 14 | 1 to 15 |
+| Light | Anchor brightness | level 14 | 1 to 15 |
 | Light | Lines cast light | off | needs LambDynamicLights |
-| Light | Line brightness | level 6 | 1 to 15 |
+| Light | Line brightness | level 8 | 1 to 15 |
 
 The settings and the last color used for marking are kept in `config/tethercrumbs.json` in the game folder, which can also be edited by hand while the game
 is closed. Values out of range are brought into range, and a file that cannot be read gives the defaults.
@@ -269,8 +289,9 @@ read a file that this one has written, and moves it aside as `.unreadable`.
 
 ## Status
 
-Everything above is built. The jar with tethers to craft was checked by unit tests only: it has not run in the game or
-on a server yet. The client-only jar was checked by unit tests (`./gradlew test`, 390 tests for both), by scripted runs
+Everything above is built. The jar with tethers to craft was tried in the game by Aidan once and otherwise checked by unit
+tests only: it has had no scripted run and has not been on a server. The defaults, the switches for the ways to place, the
+spool with a tether in the hand and the stop of the waves in a paused game have not been seen in the game yet. The client-only jar was checked by unit tests (`./gradlew test`, 406 tests for both), by scripted runs
 in the real game on the Vulkan backend with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and
 with two players (see "Test in the game"). Not yet tried: the click with a pickaxe while a block is being mined,
 physical key and mouse presses, the OpenGL backend with the current drawing, the styles in motion or under water, light
@@ -290,7 +311,7 @@ This builds and tests both jars:
 | Jar | Lands in | Built from |
 | --- | --- | --- |
 | Client only | `build/libs/tethercrumbs-<version>.jar` | the root project, `src/` |
-| Tethers to craft | `crafted/build/libs/tethercrumbs-crafted-<version>.jar` | `crafted/`, with the first jar inside |
+| Tethers to craft | `crafted/build/libs/tethercrumbs-crafted-<version>.jar` | `crafted/`, with the first jar inside. That copy also has an entry for Mod Menu in its `fabric.mod.json`, from `build/nested/` |
 
 `mise exec -- ./gradlew :build` builds the first alone. Both have the version from `gradle.properties`, and the second
 accepts only the first of the same version. The versions of Minecraft, Fabric and the optional mods it is
