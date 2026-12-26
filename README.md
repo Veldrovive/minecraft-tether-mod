@@ -4,6 +4,8 @@ A Fabric mod for Minecraft Java 26.4. You drop tether poles as you go; poles tha
 with a drooping line, and the lines show the way back to an **anchor** (a base, a portal, a mine entrance). The idea is
 Astroneer's tethers, used for finding the way home.
 
+![Two tether poles joined by a rope in a mineshaft; the right one is an anchor](publish/images/tethers.png)
+
 There are two jars, built from this one repository. Install one of them:
 
 | Jar | Name in the game | What it is |
@@ -108,6 +110,8 @@ following them leads back. They stand still while the game is paused or its tick
 down, in waves that travel along each line and go on in the next, while the line stays put at the poles; the setting
 "Wave animation" gives any style either of the two, or both at once. Lines that reach no anchor are steady.
 
+![An anchor: a pole with a golden top, here with a blue mark](publish/images/anchor.png)
+
 **The spool.** While a pole is in reach, a small spool in the bottom right corner shows how much line is left before
 you lose the connection to the nearest pole, and a line is drawn to you. It starts at the nearest point of the lines
 that leave that pole, so it slides along beside you as you follow them, and at the pole itself if it has no lines or
@@ -117,16 +121,16 @@ The spool goes by the place where the next pole would stand: your feet or, while
 it is within reach. With a crafted tether in either hand it is the block you look at without Shift, and while no block is
 in reach the spool shows your feet and is greyed. The line to you always goes by where you stand.
 
-| Spool | Meaning |
-| --- | --- |
-| Full to a quarter left, in the line's color | Connected; the thread shrinks as you walk away |
-| Red, a quarter or less left | About to break |
-| Red, with a bar across the line running off it | A pole is in reach but a wall is in the way |
-| Empty and red | Just lost the connection; with Shift held or a tether in the hand, no line reaches the place you look at |
-| Greyed | You hold a tether but look at no block within reach |
-| A small pole beside it, its band lit and the line running into it | The pole you just placed is linked; an anchor has its color and a tip |
-| A small pole beside it, gray and without a line | The pole you just placed is linked to nothing |
-| Not shown | No pole in reach |
+| Picture | Spool | Meaning |
+| --- | --- | --- |
+| ![A full spool in the line's color](publish/images/spool-connected.png) | Full to a quarter left, in the line's color | Connected; the thread shrinks as you walk away |
+| ![A red spool with little thread](publish/images/spool-low.png) | Red, a quarter or less left | About to break |
+| ![A red spool whose line ends at a bar](publish/images/spool-blocked.png) | Red, with a bar across the line running off it | A pole is in reach but a wall is in the way |
+| ![An empty red spool](publish/images/spool-empty.png) | Empty and red | Just lost the connection; with Shift held or a tether in the hand, no line reaches the place you look at |
+| | Greyed | You hold a tether but look at no block within reach |
+| | A small pole beside it, its band lit and the line running into it | The pole you just placed is linked; an anchor has its color and a tip |
+| | A small pole beside it, gray and without a line | The pole you just placed is linked to nothing |
+| | Not shown | No pole in reach |
 
 The small pole goes after a second and a half.
 
