@@ -129,7 +129,7 @@ final class ServerSelfTest extends TrailSelfTest {
 				.waitFor("where the server does not allow light no pole is lit",
 						() -> TetherCrumbsClient.poleLighting().litPoles() == 0);
 		TestServer.waitForSomeone(script, "set the default rules and reload",
-				() -> world.serverRules().equals(new TetherCrumbsConfig().hostRules()));
+				() -> world.serverRules().equals(new TetherCrumbsConfig().hostRules().withFreePlacing()));
 		script.waitFor("where it does they are", () -> TetherCrumbsClient.poleLighting().litPoles() > 0);
 	}
 

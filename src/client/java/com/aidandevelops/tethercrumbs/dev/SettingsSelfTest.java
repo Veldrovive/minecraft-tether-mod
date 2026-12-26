@@ -228,7 +228,7 @@ final class SettingsSelfTest extends TrailSelfTest {
 					trail.removePoleAtFeet();
 					TestWorld.command(client, "tethercrumbs reload");
 				}).waitTicks(TICKS_TO_SHOW).run(() -> Script.check("the command to reload changes nothing",
-						world.serverRules().equals(config.hostRules())));
+						world.serverRules().equals(config.hostRules().withFreePlacing())));
 		change("the default distance", settings -> {
 			TetherCrumbsConfig defaults = new TetherCrumbsConfig();
 			settings.linkDistance = defaults.linkDistance;

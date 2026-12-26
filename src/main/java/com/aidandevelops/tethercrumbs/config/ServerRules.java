@@ -39,7 +39,7 @@ public record ServerRules(int linkDistance, boolean polesCastLight, int tethersP
 		boolean polesCastLight = true;
 		int tethersPerPlayer = 0;
 		RemovePermission whoMayRemove = RemovePermission.ANYONE;
-		boolean freePlacing = true;
+		boolean tethersMustBeCrafted = true;
 	}
 
 	/** Always gives usable rules, whatever else is in the file. If there is no file yet, writes one with the defaults, to be edited. */
@@ -54,7 +54,7 @@ public record ServerRules(int linkDistance, boolean polesCastLight, int tethersP
 		// Gson makes null of a permission it does not know.
 		return new ServerRules(LINK_DISTANCE.clamp(content.linkDistance), content.polesCastLight,
 				TETHERS_PER_PLAYER.clamp(content.tethersPerPlayer),
-				Objects.requireNonNullElse(content.whoMayRemove, RemovePermission.ANYONE), content.freePlacing);
+				Objects.requireNonNullElse(content.whoMayRemove, RemovePermission.ANYONE), !content.tethersMustBeCrafted);
 	}
 
 	/**

@@ -36,6 +36,8 @@ import com.aidandevelops.tethercrumbs.render.WaveAnimation;
  */
 public final class YaclConfigScreen {
 	private static final String LIGHT_MOD_ID = "lambdynlights";
+	/** The mod with the tethers that can be crafted. */
+	private static final String CRAFTED_MOD_ID = "tethercrumbs_crafted";
 
 	private final TetherCrumbsConfig config = TetherCrumbsConfig.get();
 	private final TetherCrumbsConfig defaults = new TetherCrumbsConfig();
@@ -87,6 +89,10 @@ public final class YaclConfigScreen {
 								settings -> settings.linkDistance, value -> config.linkDistance = value),
 						slider("draw_distance", TetherCrumbsConfig.DRAW_DISTANCE, "blocks",
 								settings -> settings.drawDistance, value -> config.drawDistance = value),
+						needs(CRAFTED_MOD_ID, option("tethers_must_be_crafted",
+								serverRules == null ? null : !serverRules.freePlacing(),
+								settings -> settings.tethersMustBeCrafted, value -> config.tethersMustBeCrafted = value)
+								.controller(TickBoxControllerBuilder::create).build()),
 						tickBox("click_removes_pole",
 								settings -> settings.clickRemovesPole, value -> config.clickRemovesPole = value),
 						tickBox("pickaxe_places_pole",
@@ -124,13 +130,13 @@ public final class YaclConfigScreen {
 						tickBox("show_inventory_button", settings -> settings.showInventoryButton,
 								value -> config.showInventoryButton = value)))
 				.category(category("light",
-						needsLightMod(option("poles_cast_light",
+						needs(LIGHT_MOD_ID, option("poles_cast_light",
 								serverRules == null || serverRules.polesCastLight() ? null : false,
 								settings -> settings.polesCastLight, value -> config.polesCastLight = value)
 								.controller(TickBoxControllerBuilder::create).build()),
-						needsLightMod(slider("pole_brightness", TetherCrumbsConfig.BRIGHTNESS, "light_level",
+						needs(LIGHT_MOD_ID, slider("pole_brightness", TetherCrumbsConfig.BRIGHTNESS, "light_level",
 								settings -> settings.poleBrightness, value -> config.poleBrightness = value)),
-						needsLightMod(slider("anchor_brightness", TetherCrumbsConfig.BRIGHTNESS, "light_level",
+						needs(LIGHT_MOD_ID, slider("anchor_brightness", TetherCrumbsConfig.BRIGHTNESS, "light_level",
 								settings -> settings.anchorBrightness, value -> config.anchorBrightness = value))))
 				.save(config::save)
 				.build();
@@ -212,9 +218,9 @@ public final class YaclConfigScreen {
 				.formatValue(choice -> text(name + "." + choice.name().toLowerCase(Locale.ROOT)))).build();
 	}
 
-	/** Grey without the mod that makes the light; the descriptions say so. */
-	private static Option<?> needsLightMod(Option<?> option) {
-		if (!FabricLoader.getInstance().isModLoaded(LIGHT_MOD_ID)) {
+	/** Grey without that mod; the descriptions say so. */
+	private static Option<?> needs(String modId, Option<?> option) {
+		if (!FabricLoader.getInstance().isModLoaded(modId)) {
 			option.setAvailable(false);
 		}
 		return option;

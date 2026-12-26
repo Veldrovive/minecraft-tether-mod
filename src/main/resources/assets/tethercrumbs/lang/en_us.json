@@ -59,6 +59,8 @@
 	"tethercrumbs.config.link_distance.description": "How far apart two poles can be and still link. Links that already stand stay until /tethercrumbs relink.",
 	"tethercrumbs.config.draw_distance": "Draw distance",
 	"tethercrumbs.config.draw_distance.description": "How far away tethers are drawn, unless the game's fog hides them sooner.",
+	"tethercrumbs.config.tethers_must_be_crafted": "Tethers must be crafted",
+	"tethercrumbs.config.tethers_must_be_crafted.description": "In your own world, placing a tether takes one that you have crafted and puts a block into the world. When off, tethers placed with the keys are only drawn and cost nothing. Needs the version of Tether Crumbs with tethers to craft and is greyed out without it: there tethers are always free.",
 	"tethercrumbs.config.click_removes_pole": "Click a pole to remove it",
 	"tethercrumbs.config.click_removes_pole.description": "A click of the attack button on a pole removes it and does not hit what is behind; holding the button down to mine never does. When off, only the key that places tethers removes them.",
 	"tethercrumbs.config.pickaxe_places_pole": "Right-click with a pickaxe places a tether",

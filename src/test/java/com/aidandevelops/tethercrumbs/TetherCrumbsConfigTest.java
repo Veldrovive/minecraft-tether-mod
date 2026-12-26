@@ -57,6 +57,8 @@ class TetherCrumbsConfigTest {
 		TetherCrumbsConfig config = new TetherCrumbsConfig();
 		config.linkDistance = 32;
 		config.polesCastLight = false;
+		assertEquals(new ServerRules(32, true, 0, RemovePermission.ANYONE, false), config.hostRules());
+		config.tethersMustBeCrafted = false;
 		assertEquals(new ServerRules(32, true, 0, RemovePermission.ANYONE, true), config.hostRules());
 		assertEquals(config.rules(), config.hostRules().placing());
 	}
@@ -68,6 +70,7 @@ class TetherCrumbsConfigTest {
 		config.drawDistance = 128;
 		config.clickRemovesPole = false;
 		config.pickaxePlacesPole = false;
+		config.tethersMustBeCrafted = false;
 		config.style = TetherStyle.CHAIN;
 		config.tetherColor = 0x00000A;
 		config.anchorColor = 0xFF00FF;

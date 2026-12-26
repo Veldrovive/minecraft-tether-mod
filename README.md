@@ -147,6 +147,7 @@ and so is "Poles cast light" where the server does not allow it.
 | --- | --- | --- | --- |
 | Tethers | Link distance | 16 blocks | 8 to 48 |
 | Tethers | Draw distance | 256 blocks | 64 to 512 |
+| Tethers | Tethers must be crafted | on | needs the version with tethers to craft; without it placing is always free |
 | Tethers | Click a pole to remove it | on | |
 | Tethers | Right-click with a pickaxe places a tether | on | |
 | Look | Style | Glow | Glow, Rope, Chain |
@@ -213,7 +214,7 @@ rules in `config/tethercrumbs-server.json`, written with the defaults at the fir
 | `polesCastLight` | true | | Whether clients may show light from the poles |
 | `tethersPerPlayer` | 0 | 0 or more | How many a player can have over all dimensions; 0 is no limit |
 | `whoMayRemove` | `anyone` | or `placer_and_operators` | Who may remove a pole, switch it between tether and anchor, or mark it |
-| `freePlacing` | true | | Whether poles that are only drawn can be placed. Always so while no mod adds tethers to craft |
+| `tethersMustBeCrafted` | true | | Whether placing takes a tether that was crafted. No effect with this jar alone, which has none to craft: placing is always free |
 
 `/tethercrumbs reload` applies a changed file and tells the players. The commands are for operators (level 2), the
 console and RCON, and the owner of a single-player world, except `upload`:

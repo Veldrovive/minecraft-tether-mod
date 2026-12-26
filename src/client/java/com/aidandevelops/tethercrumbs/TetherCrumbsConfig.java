@@ -87,6 +87,8 @@ public final class TetherCrumbsConfig {
 	public int drawDistance = TetherLook.DEFAULT_DRAW_DISTANCE;
 	public boolean clickRemovesPole = true;
 	public boolean pickaxePlacesPole = true;
+	/** In this player's own world. Without the mod that has the tethers to craft, placing is free all the same. */
+	public boolean tethersMustBeCrafted = true;
 
 	public TetherStyle style = TetherStyle.GLOW;
 	/** Colours are 0xRRGGBB. */
@@ -154,7 +156,7 @@ public final class TetherCrumbsConfig {
 
 	/** The rules of this player's own world, for whoever joins it as well. Whether poles cast light is up to each player. */
 	public ServerRules hostRules() {
-		return new ServerRules(linkDistance, true, 0, RemovePermission.ANYONE, true);
+		return new ServerRules(linkDistance, true, 0, RemovePermission.ANYONE, !tethersMustBeCrafted);
 	}
 
 	/** Has something run after every change, to bring up to date what is derived from the settings and kept. */

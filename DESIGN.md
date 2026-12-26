@@ -561,11 +561,11 @@ world runs the same server code inside the game, so single player goes through i
   | Poles may cast light | yes |
   | Tethers per player (only drawn ones, all dimensions, 0 = no limit) | 0 |
   | Who may remove, switch or mark a pole | `anyone` (or `placer_and_operators`) |
-  | Free placing: poles that are only drawn can be placed | yes, and always without the second jar (section 14) |
+  | Tethers must be crafted (`tethersMustBeCrafted`); if not, poles that are only drawn can be placed | yes, but no effect without the second jar (section 14) |
 
   In a player's own world, also when opened to LAN, there is no such file: the rules are the host's own settings
-  (link distance from the settings screen, no limit, anyone may remove, free placing), and a change there
-  takes effect at once. Who may remove is a server setting by Aidan's decision.
+  (link distance and "Tethers must be crafted" from the settings screen, no limit, anyone may remove), and a change
+  there takes effect at once. Who may remove is a server setting by Aidan's decision.
 - **Commands.** `/tethercrumbs count`, `clear <radius>`, `clear all [dimension]`, `relink <radius>` and `reload` for operators and the
   console (each answers in one line, with English text for a console or a client without the mod);
   `/tethercrumbs upload` for every player with the mod.
