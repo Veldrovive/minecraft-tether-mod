@@ -6,6 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
+import com.aidandevelops.tethercrumbs.core.PoleKinds;
+import com.aidandevelops.tethercrumbs.core.PolePosition;
+import com.aidandevelops.tethercrumbs.core.TestSets;
+import com.aidandevelops.tethercrumbs.core.TetherRules;
+import com.aidandevelops.tethercrumbs.core.TetherSet;
+
 class PoleClickTest {
 	private boolean poleLookedAt;
 	private int removed;
@@ -33,6 +39,19 @@ class PoleClickTest {
 		assertFalse(tick(1), "the next one does");
 		assertFalse(tick(0));
 		assertEquals(1, removed);
+	}
+
+	@Test
+	void aPoleThatIsABlockIsLeftToTheGame() {
+		TetherSet set = new TetherSet();
+		for (int kind : new int[] {PoleKinds.DRAWN, PoleKinds.TETHER, PoleKinds.TORCH_TETHER}) {
+			set.place(PolePosition.onFloor(3 * kind, 0, 0), kind, false, null, TetherRules.DEFAULT, TestSets.CLEAR);
+		}
+		assertTrue(TetherActions.isRemovedByClick(set, 0));
+		assertFalse(TetherActions.isRemovedByClick(set, 1));
+		assertFalse(TetherActions.isRemovedByClick(set, 2));
+		assertFalse(TetherActions.isRemovedByClick(set, TetherSet.NO_POLE));
+		assertFalse(TetherActions.isRemovedByClick(null, TetherSet.NO_POLE));
 	}
 
 	@Test

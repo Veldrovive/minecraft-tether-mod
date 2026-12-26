@@ -96,7 +96,7 @@ public final class TetherCrumbsClient implements ClientModInitializer {
 					TetherCrumbsClient::brightnessWithoutPoles);
 		});
 		ClientPreAttackCallback.EVENT.register(
-				new PoleClick(() -> config.clickRemovesPole && actions.removeLookedAt()));
+				new PoleClick(() -> config.clickRemovesPole && actions.removeClicked()));
 		ClientCommandRegistrationCallback.EVENT.register(
 				(dispatcher, buildContext) -> new TetherCommand(WORLD).register(dispatcher));
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> WORLD.stop());

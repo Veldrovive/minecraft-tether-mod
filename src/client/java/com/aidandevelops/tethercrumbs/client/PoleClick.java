@@ -7,7 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 
 /**
- * Removes a pole with a click of the attack key. The game asks in every tick in which that key is down or was pressed,
+ * Removes a pole that is only drawn with a click of the attack key. The game asks in every tick in which that key is down or was pressed,
  * and says how often it was pressed since the last one, which is 0 while it is only being held.
  */
 public final class PoleClick implements ClientPreAttackCallback {

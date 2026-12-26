@@ -18,6 +18,7 @@
 	"tethercrumbs.message.upload_unreadable": "The server could not read the tethers",
 	"tethercrumbs.message.other_version": "This server has another version of Tether Crumbs: no tethers here",
 	"tethercrumbs.hint.remove": "%s: remove",
+	"tethercrumbs.hint.break": "%s: break to get it back",
 	"tethercrumbs.hint.make_anchor": "%s: make anchor",
 	"tethercrumbs.hint.make_tether": "%s: make tether",
 	"tethercrumbs.hint.either_key": "%1$s or %2$s",

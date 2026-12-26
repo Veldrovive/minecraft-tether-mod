@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tethercrumbs.TetherCrumbs;
 import com.aidandevelops.tethercrumbs.TetherCrumbsConfig;
+import com.aidandevelops.tethercrumbs.core.PoleKinds;
 import com.aidandevelops.tethercrumbs.core.TetherSet;
 
 /** Text under the crosshair that says what the keys do to the pole looked at. Not there without one. */
@@ -31,8 +32,9 @@ public final class PoleHint implements HudElement {
 	private @Nullable Component markText;
 	/** What the texts were put together for, while there is one: they are only made anew when any of it changes. */
 	private int hintedPole = TetherSet.NO_POLE;
+	private boolean hintedBlock;
 	private boolean hintedAnchor;
-	private InputConstants.@Nullable Key removeKey;
+	private InputConstants.@Nullable Key attackKey;
 	private InputConstants.@Nullable Key tetherKey;
 	private InputConstants.@Nullable Key anchorKey;
 	private InputConstants.@Nullable Key markKey;
@@ -67,7 +69,7 @@ public final class PoleHint implements HudElement {
 			text = null;
 			markText = null;
 		} else if (hasChanged(client, pole)) {
-			text = describe(hintedAnchor, config.clickRemovesPole ? TetherKeys.nameOf(client.options.keyAttack) : null,
+			text = describe(hintedBlock, hintedAnchor, attackKey == null ? null : TetherKeys.nameOf(client.options.keyAttack),
 					keys.tetherKeyName(), keys.anchorKeyName());
 			Component markKeyName = keys.markKeyName();
 			markText = markKeyName == null ? null : text("mark", markKeyName);
@@ -76,16 +78,20 @@ public final class PoleHint implements HudElement {
 
 	/** Whether the texts would be others than those there are, and takes in what they go by. */
 	private boolean hasChanged(Minecraft client, int pole) {
+		boolean block = PoleKinds.isBlock(world.tethers().kind(pole));
 		boolean anchor = world.tethers().isAnchor(pole);
-		InputConstants.Key remove = config.clickRemovesPole ? KeyMappingHelper.getBoundKeyOf(client.options.keyAttack) : null;
+		// A block is broken whatever the setting.
+		InputConstants.Key attack = block || config.clickRemovesPole ? KeyMappingHelper.getBoundKeyOf(client.options.keyAttack)
+				: null;
 		InputConstants.Key tether = keys.tetherKey();
 		InputConstants.Key switching = keys.anchorKey();
 		InputConstants.Key marking = keys.markKey();
-		boolean same = hintedPole != TetherSet.NO_POLE && anchor == hintedAnchor && remove == removeKey && tether == tetherKey
-				&& switching == anchorKey && marking == markKey;
+		boolean same = hintedPole != TetherSet.NO_POLE && block == hintedBlock && anchor == hintedAnchor && attack == attackKey
+				&& tether == tetherKey && switching == anchorKey && marking == markKey;
 		hintedPole = pole;
+		hintedBlock = block;
 		hintedAnchor = anchor;
-		removeKey = remove;
+		attackKey = attack;
 		tetherKey = tether;
 		anchorKey = switching;
 		markKey = marking;
@@ -95,15 +101,19 @@ public final class PoleHint implements HudElement {
 	/**
 	 * Puts the hint together from the names of the keys, each null if it does nothing or is not bound.
 	 *
-	 * @param anchor whether the pole is an anchor
+	 * @param block  whether the pole is a block, which the attack key breaks and the other key removes
+	 * @param anchor whether it is an anchor
 	 * @return null if no key does anything
 	 */
-	static @Nullable Component describe(boolean anchor, @Nullable Component attackKey, @Nullable Component tetherKey,
-			@Nullable Component anchorKey) {
-		Component removeKeys = join("either_key", attackKey, tetherKey);
-		return join("both_actions",
-				removeKeys == null ? null : text("remove", removeKeys),
-				anchorKey == null ? null : text(anchor ? "make_tether" : "make_anchor", anchorKey));
+	static @Nullable Component describe(boolean block, boolean anchor, @Nullable Component attackKey,
+			@Nullable Component tetherKey, @Nullable Component anchorKey) {
+		Component remove = block ? join("both_actions", action("break", attackKey), action("remove", tetherKey))
+				: action("remove", join("either_key", attackKey, tetherKey));
+		return join("both_actions", remove, action(anchor ? "make_tether" : "make_anchor", anchorKey));
+	}
+
+	private static @Nullable Component action(String name, @Nullable Component key) {
+		return key == null ? null : text(name, key);
 	}
 
 	/** Both parts in the text of that name, or the only one there is. */

@@ -4,9 +4,11 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
+import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tethercrumbs.core.Marks;
 import com.aidandevelops.tethercrumbs.core.Placement;
+import com.aidandevelops.tethercrumbs.core.PoleKinds;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 import com.aidandevelops.tethercrumbs.core.TetherSet;
 import com.aidandevelops.tethercrumbs.network.Refusal;
@@ -55,6 +57,20 @@ public final class TetherActions {
 
 	void placeAnchor(LocalPlayer player) {
 		place(player, true);
+	}
+
+	/**
+	 * What a click of the attack key does. A pole that is a block is left to the game, which breaks it as any other.
+	 *
+	 * @return whether a pole was looked at that the click removes
+	 */
+	public boolean removeClicked() {
+		return isRemovedByClick(world.tethers(), lookedAt.id()) && removeLookedAt();
+	}
+
+	/** @param pole its id, or {@link TetherSet#NO_POLE} */
+	static boolean isRemovedByClick(@Nullable TetherSet tethers, int pole) {
+		return pole != TetherSet.NO_POLE && !PoleKinds.isBlock(tethers.kind(pole));
 	}
 
 	/** @return whether a pole was looked at */
