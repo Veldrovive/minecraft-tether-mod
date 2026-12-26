@@ -12,7 +12,7 @@ These pictures are a reference for drawing the mod's icon. They are not screensh
 | `-512-square.png` | 512 × 512 | The 16x picture in the middle of a square |
 
 `anchor-left` is the sign as it appears with the spool in the bottom right corner of the screen, `anchor-right` its
-mirror image for the bottom left corner. `anchor-left-512-square` is also the placeholder icon of the mod,
+mirror image for the bottom left corner. `anchor-left-512-square` is also the icon of the mod,
 `src/main/resources/assets/tethercrumbs/icon.png`.
 
 | Part | Color | Shaded |

@@ -212,8 +212,7 @@ a few seconds to follow.
 
 ## Changing the looks with a resource pack
 
-All looks are PNG files that a resource pack can replace. Those in the mod are placeholders, put together from the
-game's torch, iron and coal and from the mod's earlier colors by `tools/make_placeholder_textures.py`. In a pack a
+All looks are PNG files that a resource pack can replace. In a pack a
 file has the same path as here, under `assets/tethercrumbs/textures/`, and F3 + T loads a changed one.
 
 In the jar with tethers to craft (`crafted/src/main/resources/assets/tethercrumbs/textures/`):

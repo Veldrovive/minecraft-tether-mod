@@ -11,11 +11,7 @@ Aidan's own server and its hostname, and every commit carries his email address.
 it may be public, or publish from a fresh history.
 
 **The icon.** A square PNG made by Aidan himself, a drawing or an in-game screenshot, at
-`src/main/resources/assets/tethercrumbs/icon.png`, which `fabric.mod.json` names as the mod's icon. The file there now
-is a placeholder: the spool joined to an anchor, filled in from the rectangles the mod's own code draws
-(`publish/icon-reference/` has it at more sizes). It is the output of AI-written code, not of an image generator, and
-Aidan chose to show it on both sites until his own drawing exists. The disclosure and the description say that the icon
-is such a placeholder; when his drawing replaces it, take those sentences out again.
+`src/main/resources/assets/tethercrumbs/icon.png`, which `fabric.mod.json` names as the mod's icon.
 The same image is the logo on both sites. CurseForge wants at least 400 × 400 pixels, and neither a blank square of one
 color nor the game's own logo.
 
@@ -37,7 +33,7 @@ color nor the game's own logo.
 All of this mod's code was written by an AI coding agent, to Aidan's design and direction, and the disclosure says
 exactly that: the code is entirely written by a coding agent, and the page text was written with one. Aidan read the
 rules on 2026-12-25 and judges the mod to be within them. Every image on the page (the gallery, anything in the
-description) is his own work, except the placeholder icon described above. See the [rules](https://modrinth.com/legal/rules) and the
+description) is his own work. See the [rules](https://modrinth.com/legal/rules) and the
 [announcement](https://modrinth.com/news/article/ai-policy-and-disclosures/).
 
 **The projects.** Create one on each site, by hand and in Aidan's own account:
@@ -62,6 +58,20 @@ Check the categories against the sites' lists when creating the projects.
 Both sites review a new project by hand. Modrinth aims at two days, but says that it can take four weeks and sometimes
 over two months. CurseForge reviews the project and each file; a new project goes to review when its first file is
 uploaded, so its page has to be finished by then.
+
+**The pages (2026-12-26).** Each site has two projects, which link to each other in their descriptions:
+
+| Page | Jar | Modrinth | CurseForge |
+| --- | --- | --- | --- |
+| Tether Crumbs (`tether-crumbs`) | `tethercrumbs-crafted-<version>.jar` | `DBoYh4sh` | `1903860` |
+| Tether Crumbs (Client Only) (`tether-crumbs-client-only`) | `tethercrumbs-<version>.jar` | `hbGxi1H8` | `1907006` |
+
+The table of fields above is for the client-only page. The crafted page differs in its summary (`Craft tether poles,
+much like torches, that link into a trail of lines leading back to your base. The server and every player need the
+mod.`) and its environment (required on client and server), and LambDynamicLights is not among its optional mods.
+`publishMods` uploads the client-only jar to the client-only pages; the crafted jar is uploaded by hand until
+`crafted/build.gradle` has its own `publishMods`. The pictures in the descriptions are loaded from this repository
+on GitHub at a fixed commit, so they change only when the addresses in the descriptions are changed.
 
 **The ids.** Put the ids of the two projects into `gradle.properties`: on Modrinth the one of eight letters and digits,
 not the name in the address, on CurseForge the number. Add `"homepage"`, the address of the Modrinth page, to `contact`

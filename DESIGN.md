@@ -833,8 +833,7 @@ right. `PolePosition`, the file and the protocol hold the cell and the mount, so
   why coal and flame are 2.88 sixteenths tall and not 3. The mod still draws the lines and the mark, which is fitted
   to this post. Giving up the Style setting and the anchor colour for these poles is Aidan's decision. It also
   means that they are seen only as far as the game draws chunks, while their lines go on to the draw distance.
-- **Items are flat pictures** like the vanilla torch's. All pictures are placeholders made by
-  `tools/make_placeholder_textures.py` out of the game's torch, iron and coal; Aidan paints the final ones himself.
+- **Items are flat pictures** like the vanilla torch's.
 - **Anchors as items** (Aidan's decision): one tether alone in the grid becomes an anchor and back. The block has one
   item that stands for it, the plain one; picking a block and its drop go by its `anchor`. `K` on a pole that stands
   stays and is free, as are marks, which live in the set only.
