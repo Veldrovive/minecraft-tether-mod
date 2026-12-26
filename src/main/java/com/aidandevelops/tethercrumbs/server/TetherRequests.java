@@ -16,6 +16,7 @@ import com.aidandevelops.tethercrumbs.core.TetherRules;
 import com.aidandevelops.tethercrumbs.core.TetherSet;
 import com.aidandevelops.tethercrumbs.core.TetherSnapshot;
 import com.aidandevelops.tethercrumbs.network.Refusal;
+import com.aidandevelops.tethercrumbs.network.TetherPayloads;
 
 /** What a player may do to a set, apart from what {@link TetherSet#place} looks at itself. */
 final class TetherRequests {
@@ -33,13 +34,27 @@ final class TetherRequests {
 	/** @return why a pole may not be removed, switched or marked by this player, or null if it may */
 	static @Nullable Refusal checkChange(TetherSet tethers, int pole, UUID player, boolean operator, double eyeX,
 			double eyeY, double eyeZ, ServerRules rules) {
+		Refusal refusal = checkReach(tethers, pole, eyeX, eyeY, eyeZ);
+		if (refusal != null) {
+			return refusal;
+		}
+		return rules.allowChange(tethers.owner(pole), player, operator) ? null : Refusal.NOT_YOURS;
+	}
+
+	/** @return why a pole that is a block may not be broken, or null if it may: whose it is does not matter, as for any block */
+	static @Nullable Refusal checkReach(TetherSet tethers, int pole, double eyeX, double eyeY, double eyeZ) {
 		if (!tethers.contains(pole)) {
 			return Refusal.GONE;
 		}
-		if (!isWithinReach(tethers.position(pole), POLE_HEIGHT, eyeX, eyeY, eyeZ)) {
-			return Refusal.OUT_OF_REACH;
+		return isWithinReach(tethers.position(pole), POLE_HEIGHT, eyeX, eyeY, eyeZ) ? null : Refusal.OUT_OF_REACH;
+	}
+
+	/** @return why a player may not upload so many poles, or null if they may */
+	static @Nullable Refusal checkUpload(int poles, ServerRules rules) {
+		if (!rules.freePlacing()) {
+			return Refusal.NO_FREE_PLACING;
 		}
-		return rules.allowChange(tethers.owner(pole), player, operator) ? null : Refusal.NOT_YOURS;
+		return poles > TetherPayloads.MAX_UPLOADED_POLES ? Refusal.UPLOAD_TOO_LARGE : null;
 	}
 
 	/**
@@ -70,7 +85,7 @@ final class TetherRequests {
 	}
 
 	/**
-	 * Adds the poles of another set, as far as the rules let the player have them. One that would stand too close to a
+	 * Adds the poles of another set, all of them as only drawn, as far as the rules let the player have them. One that would stand too close to a
 	 * pole that is there already is taken to be that pole, which stays as it is, so doing it again adds nothing. Of the links those within the
 	 * rules are kept; whether blocks are in their way is not looked at, because the land there need not be loaded.
 	 *

@@ -215,7 +215,7 @@ final class SettingsSelfTest extends TrailSelfTest {
 			TestSettingsScreen.checkOption(client, "poles_cast_light", true, true);
 			TestSettingsScreen.change(client, "link_distance", 32);
 		}).waitTicks(TICKS_TO_SHOW).run(() -> Script.check("the world goes by them at once",
-				new ServerRules(32, true, 0, RemovePermission.ANYONE).equals(world.serverRules())))
+				new ServerRules(32, true, 0, RemovePermission.ANYONE, true).equals(world.serverRules())))
 				.screenshot("settings-14-own-world").run(() -> client.gui.screen().onClose()).waitTicks(TICKS_TO_SHOW).run(() -> {
 					check("20 blocks are within reach", ConnectionProbe.State.CONNECTED);
 					Script.check("the spool goes by the new distance",

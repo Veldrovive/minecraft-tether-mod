@@ -631,7 +631,7 @@ class LinkRuleTest {
 		};
 		long version = set.version();
 		for (LinkChanges others : wrong) {
-			assertThrows(IllegalArgumentException.class, () -> set.add(4, position, false, null, IntList.of(1), others));
+			assertThrows(IllegalArgumentException.class, () -> set.add(4, position, PoleKinds.DRAWN, false, null, IntList.of(1), others));
 			assertThrows(IllegalArgumentException.class, () -> set.remove(3, others));
 		}
 		// A link of the pole that goes is none of the others.
@@ -641,7 +641,7 @@ class LinkRuleTest {
 		assertEquals(4, set.poleCount());
 		assertLinks(0, 1, 1, 2);
 
-		set.add(4, position, false, null, IntList.of(1), changes(IntList.of(0, 1), IntList.of(0, 2)));
+		set.add(4, position, PoleKinds.DRAWN, false, null, IntList.of(1), changes(IntList.of(0, 1), IntList.of(0, 2)));
 		assertLinks(0, 2, 1, 2, 1, 4);
 		assertTrue(set.remove(1, changes(IntList.of(0, 2), IntList.of(2, 4))));
 		assertLinks(2, 4);

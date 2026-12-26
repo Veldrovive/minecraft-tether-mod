@@ -27,6 +27,8 @@ public final class TetherSnapshot {
 	final int[] z;
 	/** As {@link PolePosition#packedMount}. */
 	final byte[] mount;
+	/** Each one of the {@link PoleKinds}. */
+	final byte[] kind;
 	final boolean[] anchor;
 	/** Each one of the {@link Marks}. */
 	final byte[] mark;
@@ -38,8 +40,8 @@ public final class TetherSnapshot {
 	/** Ascending within each pole's part. */
 	final int[] lowerPoles;
 
-	TetherSnapshot(long version, int nextId, int[] ids, int[] x, int[] y, int[] z, byte[] mount, boolean[] anchor,
-			byte[] mark, int[] owner, List<UUID> owners, int[] linkStart, int[] lowerPoles) {
+	TetherSnapshot(long version, int nextId, int[] ids, int[] x, int[] y, int[] z, byte[] mount, byte[] kind,
+			boolean[] anchor, byte[] mark, int[] owner, List<UUID> owners, int[] linkStart, int[] lowerPoles) {
 		this.version = version;
 		this.nextId = nextId;
 		this.ids = ids;
@@ -47,6 +49,7 @@ public final class TetherSnapshot {
 		this.y = y;
 		this.z = z;
 		this.mount = mount;
+		this.kind = kind;
 		this.anchor = anchor;
 		this.mark = mark;
 		this.owner = owner;
@@ -58,8 +61,8 @@ public final class TetherSnapshot {
 	/** No poles, and the id that the first one will get. */
 	static TetherSnapshot empty(int nextId) {
 		return new TetherSnapshot(0, nextId, IntArrays.EMPTY_ARRAY, IntArrays.EMPTY_ARRAY, IntArrays.EMPTY_ARRAY,
-				IntArrays.EMPTY_ARRAY, ByteArrays.EMPTY_ARRAY, BooleanArrays.EMPTY_ARRAY, ByteArrays.EMPTY_ARRAY,
-				IntArrays.EMPTY_ARRAY, List.of(), new int[1], IntArrays.EMPTY_ARRAY);
+				IntArrays.EMPTY_ARRAY, ByteArrays.EMPTY_ARRAY, ByteArrays.EMPTY_ARRAY, BooleanArrays.EMPTY_ARRAY,
+				ByteArrays.EMPTY_ARRAY, IntArrays.EMPTY_ARRAY, List.of(), new int[1], IntArrays.EMPTY_ARRAY);
 	}
 
 	/**
@@ -67,6 +70,7 @@ public final class TetherSnapshot {
 	 * layout is that of the accessors below.
 	 *
 	 * @param mount      for each pole, as {@link PolePosition#packedMount}
+	 * @param kind       for each pole, one of the {@link PoleKinds}
 	 * @param mark       for each pole, one of the {@link Marks}
 	 * @param owner      for each pole, an index into {@code owners} or {@link #NO_OWNER}
 	 * @param owners     players, each once
@@ -74,11 +78,11 @@ public final class TetherSnapshot {
 	 * @param lowerPoles pole numbers, ascending within each pole's links
 	 * @throws IllegalArgumentException if the arrays do not describe a valid set
 	 */
-	public static TetherSnapshot of(int nextId, int[] ids, int[] x, int[] y, int[] z, byte[] mount,
+	public static TetherSnapshot of(int nextId, int[] ids, int[] x, int[] y, int[] z, byte[] mount, byte[] kind,
 			boolean[] anchor, byte[] mark, int[] owner, List<UUID> owners, int[] linkStart, int[] lowerPoles) {
 		int poles = ids.length;
 		check(x.length == poles && y.length == poles && z.length == poles && mount.length == poles
-				&& anchor.length == poles && mark.length == poles && owner.length == poles
+				&& kind.length == poles && anchor.length == poles && mark.length == poles && owner.length == poles
 				&& linkStart.length == poles + 1, "array lengths differ");
 		check(linkStart[0] == 0 && linkStart[poles] == lowerPoles.length, "link ranges do not cover the links");
 		int previousId = -1;
@@ -86,6 +90,7 @@ public final class TetherSnapshot {
 			check(ids[pole] > previousId, "ids are not ascending");
 			previousId = ids[pole];
 			check(PolePosition.isPackedMount(mount[pole]), "a mount is not known");
+			check(PoleKinds.isKind(kind[pole]), "a kind is not known");
 			check(Marks.isMark(mark[pole]), "a mark is not known");
 			check(owner[pole] >= NO_OWNER && owner[pole] < owners.size(), "an owner is not known");
 			check(linkStart[pole] <= linkStart[pole + 1] && linkStart[pole + 1] <= lowerPoles.length,
@@ -97,14 +102,14 @@ public final class TetherSnapshot {
 			}
 		}
 		check(nextId > previousId, "the next id is already in use");
-		return new TetherSnapshot(0, nextId, ids, x, y, z, mount, anchor, mark, owner, List.copyOf(owners),
+		return new TetherSnapshot(0, nextId, ids, x, y, z, mount, kind, anchor, mark, owner, List.copyOf(owners),
 				linkStart, lowerPoles);
 	}
 
 	/** The same poles, all of them placed by one player. */
 	public TetherSnapshot ownedBy(UUID player) {
 		int[] first = new int[poleCount()];
-		return new TetherSnapshot(version, nextId, ids, x, y, z, mount, anchor, mark, first, List.of(player),
+		return new TetherSnapshot(version, nextId, ids, x, y, z, mount, kind, anchor, mark, first, List.of(player),
 				linkStart, lowerPoles);
 	}
 
@@ -154,6 +159,11 @@ public final class TetherSnapshot {
 
 	public boolean isAnchor(int pole) {
 		return anchor[pole];
+	}
+
+	/** One of the {@link PoleKinds}. */
+	public byte kind(int pole) {
+		return kind[pole];
 	}
 
 	/** One of the {@link Marks}. */

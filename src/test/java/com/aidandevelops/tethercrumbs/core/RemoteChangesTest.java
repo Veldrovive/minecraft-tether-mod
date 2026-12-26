@@ -49,7 +49,7 @@ class RemoteChangesTest {
 	void ownersAreCountedWithoutThePolesThatAreGone() {
 		// Enough removals for the empty slots to be cleared out.
 		for (int i = 0; i < 400; i++) {
-			set.place(PolePosition.onFloor(i * 2, 0, 0), false, i % 4 == 0 ? ALEX : STEVE, TetherRules.DEFAULT, CLEAR);
+			set.place(PolePosition.onFloor(i * 2, 0, 0), PoleKinds.DRAWN, false, i % 4 == 0 ? ALEX : STEVE, TetherRules.DEFAULT, CLEAR);
 		}
 		assertEquals(100, set.countOwnedBy(ALEX));
 		for (int id = 0; id < 400; id++) {

@@ -49,6 +49,8 @@ public final class TetherSet {
 	private static final double ACROSS_A_CELL = 1.5;
 	/** For {@link #relink}, in blocks: as far as anyone sees. */
 	public static final int MAX_RELINK_RADIUS = 256;
+	/** A chunk is 16 blocks wide. */
+	private static final int CHUNK_BITS = 4;
 	/** Below this many slots, removed ones are not worth clearing out. */
 	private static final int MIN_SLOTS_TO_COMPACT = 256;
 
@@ -69,6 +71,10 @@ public final class TetherSet {
 	private byte[] mount;
 	/** How many poles are not on a floor. */
 	private int turnedPoles;
+	/** One of the {@link PoleKinds}. */
+	private byte[] kind;
+	/** How many poles are blocks. */
+	private int blockPoles;
 	private byte[] state;
 	/** One of the {@link Marks}. */
 	private byte[] mark;
@@ -128,8 +134,10 @@ public final class TetherSet {
 		y = snapshot.y.clone();
 		z = snapshot.z.clone();
 		mount = snapshot.mount.clone();
+		kind = snapshot.kind.clone();
 		mark = snapshot.mark.clone();
 		turnedPoles = 0;
+		blockPoles = 0;
 		state = new byte[slotEnd];
 		distance = new double[slotEnd];
 		hops = new int[slotEnd];
@@ -139,14 +147,17 @@ public final class TetherSet {
 		grid = new PoleGrid();
 		for (int slot = 0; slot < slotEnd; slot++) {
 			state[slot] = snapshot.anchor[slot] ? ANCHOR : PLAIN;
-			countTurned(slot, 1);
+			countSpecial(slot, 1);
 			grid.add(slot, cellOfSlot(slot));
 		}
 	}
 
-	private void countTurned(int slot, int change) {
+	private void countSpecial(int slot, int change) {
 		if (mount[slot] != 0) {
 			turnedPoles += change;
+		}
+		if (PoleKinds.isBlock(kind[slot])) {
+			blockPoles += change;
 		}
 	}
 
@@ -169,17 +180,19 @@ public final class TetherSet {
 
 	// Changes
 
-	/** As the other {@code place}, for a pole without an owner. */
+	/** As the other {@code place}, for a pole that is only drawn and has no owner. */
 	public Placement place(PolePosition position, boolean anchor, TetherRules rules, SightTest sight) {
-		return place(position, anchor, null, rules, sight);
+		return place(position, PoleKinds.DRAWN, anchor, null, rules, sight);
 	}
 
 	/**
 	 * Adds a pole, unless one stands too close, with its links, and removes those it takes over, as {@link LinkRule}
 	 * says. It is linked at least to the nearest pole in sight. Links that go away on a shortest path to an anchor leave
 	 * distances stale, as {@link #remove} does.
+	 *
+	 * @param kind one of the {@link PoleKinds}
 	 */
-	public Placement place(PolePosition position, boolean anchor, @Nullable UUID placedBy, TetherRules rules,
+	public Placement place(PolePosition position, int kind, boolean anchor, @Nullable UUID placedBy, TetherRules rules,
 			SightTest sight) {
 		int inTheWay = poleInTheWay(position, rules);
 		if (inTheWay != NO_POLE) {
@@ -187,7 +200,7 @@ public final class TetherSet {
 		}
 
 		int id = nextId;
-		int slot = addPole(id, position, anchor, ownerIndex(placedBy));
+		int slot = addPole(id, position, kind, anchor, ownerIndex(placedBy));
 		LinkRule rule = new LinkRule(this, links, rules.linkDistance(), sight, linkScratch);
 		rule.poleAdded(slot);
 		IntArrayList linkedTo = new IntArrayList();
@@ -306,21 +319,22 @@ public final class TetherSet {
 		return nextId;
 	}
 
-	/** As the other {@code add}, for a pole that changes no links but its own. */
+	/** As the other {@code add}, for a pole that is only drawn and changes no links but its own. */
 	public void add(int id, PolePosition position, boolean anchor, @Nullable UUID placedBy, IntList linkedTo) {
-		add(id, position, anchor, placedBy, linkedTo, LinkChanges.NONE);
+		add(id, position, PoleKinds.DRAWN, anchor, placedBy, linkedTo, LinkChanges.NONE);
 	}
 
 	/**
 	 * Adds a pole as someone else decided it, such as a server: none of the rules is looked at.
 	 *
 	 * @param id       not lower than {@link #nextId()}
+	 * @param kind     one of the {@link PoleKinds}
 	 * @param linkedTo ids of poles that stand, each once
 	 * @param others   what changes between poles that stand
 	 * @throws IllegalArgumentException, with nothing changed, if the id is too low, a link leads nowhere, or one of the others
 	 *                                   to be removed is not there or one to be added is
 	 */
-	public void add(int id, PolePosition position, boolean anchor, @Nullable UUID placedBy, IntList linkedTo,
+	public void add(int id, PolePosition position, int kind, boolean anchor, @Nullable UUID placedBy, IntList linkedTo,
 			LinkChanges others) {
 		if (id < nextId) {
 			throw new IllegalArgumentException("The id " + id + " may have been used before");
@@ -335,7 +349,7 @@ public final class TetherSet {
 		}
 		IntArrayList removed = slotsOfLinks(others.removed(), true, NO_POLE);
 		added.addAll(slotsOfLinks(others.added(), false, NO_POLE));
-		change(addPole(id, position, anchor, ownerIndex(placedBy)), removed, added);
+		change(addPole(id, position, kind, anchor, ownerIndex(placedBy)), removed, added);
 	}
 
 	/**
@@ -415,13 +429,17 @@ public final class TetherSet {
 		return owners.size() - 1;
 	}
 
-	private int addPole(int id, PolePosition position, boolean anchor, int ownerIndex) {
+	private int addPole(int id, PolePosition position, int newKind, boolean anchor, int ownerIndex) {
+		if (!PoleKinds.isKind(newKind)) {
+			throw new IllegalArgumentException("Not a kind of pole: " + newKind);
+		}
 		int slot = slotEnd++;
 		ids = IntArrays.grow(ids, slotEnd, slot);
 		x = IntArrays.grow(x, slotEnd, slot);
 		y = IntArrays.grow(y, slotEnd, slot);
 		z = IntArrays.grow(z, slotEnd, slot);
 		mount = ByteArrays.grow(mount, slotEnd, slot);
+		kind = ByteArrays.grow(kind, slotEnd, slot);
 		state = ByteArrays.grow(state, slotEnd, slot);
 		mark = ByteArrays.grow(mark, slotEnd, slot);
 		distance = DoubleArrays.grow(distance, slotEnd, slot);
@@ -433,7 +451,8 @@ public final class TetherSet {
 		y[slot] = position.ySixteenths();
 		z[slot] = position.blockZ();
 		mount[slot] = position.packedMount();
-		countTurned(slot, 1);
+		kind[slot] = (byte) newKind;
+		countSpecial(slot, 1);
 		state[slot] = anchor ? ANCHOR : PLAIN;
 		mark[slot] = Marks.NONE;
 		distance[slot] = anchor ? 0 : UNREACHABLE;
@@ -557,7 +576,7 @@ public final class TetherSet {
 		links.removeLinksOf(slot);
 		grid.remove(slot, cellOfSlot(slot));
 		state[slot] = REMOVED;
-		countTurned(slot, -1);
+		countSpecial(slot, -1);
 		poleCount--;
 	}
 
@@ -752,6 +771,52 @@ public final class TetherSet {
 		return found;
 	}
 
+	/**
+	 * The pole in a cell of the block grid, or {@link #NO_POLE}. Of poles from before there was one to a cell, that nearest to
+	 * the middle.
+	 */
+	public int poleInCell(int cellX, int cellY, int cellZ) {
+		findNear(cellX + 0.5, cellY + 0.5, cellZ + 0.5, 1.0);
+		while (!near.isEmpty()) {
+			int slot = SlotQueue.slot(near.pop());
+			if (positionOfSlot(slot).isInCell(cellX, cellY, cellZ)) {
+				return ids[slot];
+			}
+		}
+		return NO_POLE;
+	}
+
+	/**
+	 * The poles that are blocks and stand in a chunk, at any height. Looks at the key of every {@link TetherCell}, if any pole
+	 * is a block, which is little beside the loading of a chunk.
+	 */
+	public IntList blockPolesInChunk(int chunkX, int chunkZ) {
+		if (blockPoles == 0) {
+			return IntLists.EMPTY_LIST;
+		}
+		// The block a pole is fixed to, by which it is found, can be one outside the chunk.
+		int minX = (chunkX << CHUNK_BITS) - 1;
+		int minZ = (chunkZ << CHUNK_BITS) - 1;
+		long low = TetherCell.containing(minX, 0, minZ);
+		long high = TetherCell.containing(minX + (1 << CHUNK_BITS) + 1, 0, minZ + (1 << CHUNK_BITS) + 1);
+		IntArrayList found = new IntArrayList();
+		grid.forEachCell(cell -> {
+			if (TetherCell.x(cell) < TetherCell.x(low) || TetherCell.x(cell) > TetherCell.x(high)
+					|| TetherCell.z(cell) < TetherCell.z(low) || TetherCell.z(cell) > TetherCell.z(high)) {
+				return;
+			}
+			for (int slot = grid.first(cell); slot != PoleGrid.END; slot = grid.next(slot)) {
+				if (PoleKinds.isBlock(kind[slot])) {
+					PolePosition position = positionOfSlot(slot);
+					if (position.cellX() >> CHUNK_BITS == chunkX && position.cellZ() >> CHUNK_BITS == chunkZ) {
+						found.add(ids[slot]);
+					}
+				}
+			}
+		});
+		return found;
+	}
+
 	/** Fills {@link #near} with the poles whose base is within a radius of a point, keyed by squared distance. */
 	private void findNear(double px, double py, double pz, double radius) {
 		findNear(px, py, pz, radius, PolePoints.BASES);
@@ -845,6 +910,11 @@ public final class TetherSet {
 		return state[slotOf(id)] == ANCHOR;
 	}
 
+	/** One of the {@link PoleKinds}. */
+	public int kind(int id) {
+		return kind[slotOf(id)];
+	}
+
 	/** One of the {@link Marks}. */
 	public int mark(int id) {
 		return mark[slotOf(id)];
@@ -856,12 +926,12 @@ public final class TetherSet {
 		return index == TetherSnapshot.NO_OWNER ? null : owners.get(index);
 	}
 
-	/** How many poles someone has here. Looks at every pole. */
+	/** How many poles someone has here that are only drawn. Looks at every pole. */
 	public int countOwnedBy(UUID player) {
 		int index = owners.indexOf(player);
 		int count = 0;
 		for (int slot = 0; index >= 0 && slot < slotEnd; slot++) {
-			if (state[slot] != REMOVED && owner[slot] == index) {
+			if (state[slot] != REMOVED && owner[slot] == index && !PoleKinds.isBlock(kind[slot])) {
 				count++;
 			}
 		}
@@ -975,6 +1045,7 @@ public final class TetherSet {
 		int[] snapshotY = new int[poleCount];
 		int[] snapshotZ = new int[poleCount];
 		byte[] snapshotMount = new byte[poleCount];
+		byte[] snapshotKind = new byte[poleCount];
 		boolean[] anchor = new boolean[poleCount];
 		byte[] snapshotMark = new byte[poleCount];
 		int[] snapshotOwner = new int[poleCount];
@@ -992,6 +1063,7 @@ public final class TetherSet {
 			snapshotY[pole] = y[slot];
 			snapshotZ[pole] = z[slot];
 			snapshotMount[pole] = mount[slot];
+			snapshotKind[pole] = kind[slot];
 			anchor[pole] = state[slot] == ANCHOR;
 			snapshotMark[pole] = mark[slot];
 			snapshotOwner[pole] = owner[slot];
@@ -1003,7 +1075,7 @@ public final class TetherSet {
 			Arrays.sort(lowerPoles, linkStart[pole], link);
 			linkStart[++pole] = link;
 		}
-		return new TetherSnapshot(version, nextId, snapshotIds, snapshotX, snapshotY, snapshotZ, snapshotMount, anchor,
-				snapshotMark, snapshotOwner, List.copyOf(owners), linkStart, lowerPoles);
+		return new TetherSnapshot(version, nextId, snapshotIds, snapshotX, snapshotY, snapshotZ, snapshotMount,
+				snapshotKind, anchor, snapshotMark, snapshotOwner, List.copyOf(owners), linkStart, lowerPoles);
 	}
 }

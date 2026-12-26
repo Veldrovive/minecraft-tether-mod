@@ -12,20 +12,22 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 
 import com.aidandevelops.tethercrumbs.core.Marks;
+import com.aidandevelops.tethercrumbs.core.PoleKinds;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 import com.aidandevelops.tethercrumbs.core.TetherSnapshot;
 
 /**
  * The tether set as NBT, for files and the wire: a few arrays instead of a compound per pole, 13 bytes a pole and 4 a
- * link before compression, one more a pole if any is not on a floor, and one more if any is marked. Positions
+ * link before compression, one more a pole if any is not on a floor, one more if any is a block, and one more if any is marked. Positions
  * are stored as steps from the previous pole and links as how many poles back they reach, which makes a trail nearly
  * the same few numbers over and over and compresses well.
  *
- * <p>Older formats are still read: format 2 has only poles on floors and without marks, and format 1, written before there was a server
+ * <p>Older formats are still read: in format 3 every pole is only drawn, format 2 has only poles on floors and without marks, and format 1, written before there was a server
  * side, no owners either.
  */
 public final class TetherNbt {
-	private static final int FORMAT = 3;
+	private static final int FORMAT = 4;
+	private static final int FORMAT_WITHOUT_KINDS = 3;
 	/** Nor marks. */
 	private static final int FORMAT_WITHOUT_MOUNTS = 2;
 	private static final int FORMAT_WITHOUT_OWNERS = 1;
@@ -40,6 +42,8 @@ public final class TetherNbt {
 	private static final String Z_STEPS = "z";
 	/** As {@link PolePosition#packedMount}, a byte a pole, or none at all if every pole is on a floor. */
 	private static final String MOUNTS = "mounts";
+	/** Each one of the {@link PoleKinds}, a byte a pole, or none at all if every pole is only drawn. */
+	private static final String KINDS = "kinds";
 	/** Each one of the {@link Marks}, a byte a pole, or none at all if no pole is marked. */
 	private static final String MARKS = "marks";
 	/** Pole numbers (not ids) of the anchors, which are few. */
@@ -63,6 +67,8 @@ public final class TetherNbt {
 		int[] z = new int[poles];
 		byte[] mounts = new byte[poles];
 		boolean turned = false;
+		byte[] kinds = new byte[poles];
+		boolean blocks = false;
 		byte[] marks = new byte[poles];
 		boolean marked = false;
 		byte[] linkCounts = new byte[poles];
@@ -79,6 +85,8 @@ public final class TetherNbt {
 			z[pole] = snapshot.blockZ(pole) - (first ? 0 : snapshot.blockZ(pole - 1));
 			mounts[pole] = snapshot.packedMount(pole);
 			turned |= mounts[pole] != 0;
+			kinds[pole] = snapshot.kind(pole);
+			blocks |= PoleKinds.isBlock(kinds[pole]);
 			marks[pole] = snapshot.mark(pole);
 			marked |= marks[pole] != Marks.NONE;
 			if (snapshot.isAnchor(pole)) {
@@ -114,6 +122,7 @@ public final class TetherNbt {
 		tag.putIntArray(Y_STEPS, y);
 		tag.putIntArray(Z_STEPS, z);
 		tag.putByteArray(MOUNTS, turned ? mounts : ByteArrays.EMPTY_ARRAY);
+		tag.putByteArray(KINDS, blocks ? kinds : ByteArrays.EMPTY_ARRAY);
 		tag.putByteArray(MARKS, marked ? marks : ByteArrays.EMPTY_ARRAY);
 		tag.putIntArray(ANCHORS, anchors.toIntArray());
 		tag.putIntArray(OWNERS, owners.toIntArray());
@@ -134,6 +143,7 @@ public final class TetherNbt {
 
 		boolean plain = format <= FORMAT_WITHOUT_MOUNTS;
 		byte[] mounts = plain ? new byte[poles] : bytesOrZeros(tag, MOUNTS, poles);
+		byte[] kinds = format <= FORMAT_WITHOUT_KINDS ? new byte[poles] : bytesOrZeros(tag, KINDS, poles);
 		byte[] marks = plain ? new byte[poles] : bytesOrZeros(tag, MARKS, poles);
 
 		boolean[] anchor = new boolean[poles];
@@ -168,7 +178,7 @@ public final class TetherNbt {
 		int[] ids = new int[poles];
 		fillRuns(ids, intArray(tag, ID_RUNS), 1);
 		try {
-			return TetherSnapshot.of(tag.getIntOr(NEXT_ID, 0), ids, x, y, z, mounts, anchor, marks, owner, owners,
+			return TetherSnapshot.of(tag.getIntOr(NEXT_ID, 0), ids, x, y, z, mounts, kinds, anchor, marks, owner, owners,
 					linkStart, lowerPoles);
 		} catch (IllegalArgumentException e) {
 			throw new IOException(e.getMessage(), e);

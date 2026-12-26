@@ -35,7 +35,8 @@ public final class ServerTethers {
 				(set, context) -> world.showServerSet(client, set.tethers()));
 		ClientPlayNetworking.registerGlobalReceiver(TetherPayloads.PolePlaced.TYPE,
 				(pole, context) -> change(tethers -> {
-					tethers.add(pole.id(), pole.position(), pole.anchor(), pole.owner(), pole.linkedTo(), pole.others());
+					tethers.add(pole.id(), pole.position(), pole.kind(), pole.anchor(), pole.owner(), pole.linkedTo(),
+							pole.others());
 					if (context.player().getUUID().equals(pole.owner())) {
 						spool.placed(!pole.linkedTo().isEmpty(), pole.anchor(), Util.getMillis());
 					}

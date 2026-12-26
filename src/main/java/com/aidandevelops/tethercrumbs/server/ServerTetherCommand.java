@@ -76,14 +76,15 @@ final class ServerTetherCommand {
 				tethers.clear(source.getLevel(), position.x, position.y, position.z, radius));
 	}
 
-	private static int reportCleared(CommandSourceStack source, ServerLevel level, int count) {
-		if (count == 0) {
-			source.sendFailure(text("clear.none"));
+	private static int reportCleared(CommandSourceStack source, ServerLevel level, TetherServer.Cleared cleared) {
+		if (cleared.returning() > 0) {
+			source.sendSuccess(() -> text("clear.done_but", nameOf(level), cleared.removed(), cleared.returning()), true);
+		} else if (cleared.removed() > 0) {
+			source.sendSuccess(() -> text("clear.done_in", nameOf(level), cleared.removed()), true);
 		} else {
-			source.sendSuccess(() -> text("clear.done_in", nameOf(level), count),
-					true);
+			source.sendFailure(text("clear.none"));
 		}
-		return count;
+		return cleared.removed();
 	}
 
 	private static int count(CommandSourceStack source) {

@@ -12,12 +12,15 @@ import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tethercrumbs.config.ServerRules;
 import com.aidandevelops.tethercrumbs.config.ServerRules.RemovePermission;
+import com.aidandevelops.tethercrumbs.core.LinkChanges;
 import com.aidandevelops.tethercrumbs.core.Marks;
 import com.aidandevelops.tethercrumbs.core.Mount;
+import com.aidandevelops.tethercrumbs.core.PoleKinds;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 import com.aidandevelops.tethercrumbs.core.TetherRules;
 import com.aidandevelops.tethercrumbs.core.TetherSet;
 import com.aidandevelops.tethercrumbs.network.Refusal;
+import com.aidandevelops.tethercrumbs.network.TetherPayloads;
 
 class TetherRequestsTest {
 	private static final ServerRules ANYONE = rules(0, RemovePermission.ANYONE);
@@ -26,7 +29,7 @@ class TetherRequestsTest {
 	private final TetherSet tethers = new TetherSet();
 
 	private static ServerRules rules(int tethersPerPlayer, RemovePermission whoMayRemove) {
-		return new ServerRules(16, true, tethersPerPlayer, whoMayRemove);
+		return new ServerRules(16, true, tethersPerPlayer, whoMayRemove, true);
 	}
 
 	/** Poles in a row, ten blocks apart, so that each links to the one before. */
@@ -126,9 +129,48 @@ class TetherRequestsTest {
 		assertNull(TetherRequests.checkChange(tethers, 0, ALEX, false, 0.5, 1.0, 0.5, PLACER));
 	}
 
+	/** As the game has it with blocks: only how far away it is counts. */
+	@Test
+	void aBlockCanBeBrokenByWhoeverReachesIt() {
+		tethers.add(0, PolePosition.onFloor(0, 0, 0), PoleKinds.TETHER, false, ALEX, IntList.of(), LinkChanges.NONE);
+		assertNull(TetherRequests.checkReach(tethers, 0, 8.4, 1.0, 0.5));
+		assertEquals(Refusal.OUT_OF_REACH, TetherRequests.checkReach(tethers, 0, 8.6, 1.0, 0.5));
+		assertEquals(Refusal.GONE, TetherRequests.checkReach(tethers, 1, 0.5, 1.0, 0.5));
+		// Switching and marking it is up to the rules as for any other.
+		assertEquals(Refusal.NOT_YOURS, check(0, false, 1.0, 1.0, PLACER));
+	}
+
+	@Test
+	void uploadingNeedsFreePlacing() {
+		assertNull(TetherRequests.checkUpload(TetherPayloads.MAX_UPLOADED_POLES, ANYONE));
+		assertEquals(Refusal.UPLOAD_TOO_LARGE, TetherRequests.checkUpload(TetherPayloads.MAX_UPLOADED_POLES + 1, ANYONE));
+		ServerRules crafted = new ServerRules(16, true, 0, RemovePermission.ANYONE, false);
+		assertEquals(Refusal.NO_FREE_PLACING, TetherRequests.checkUpload(1, crafted));
+	}
+
+	@Test
+	void mergedPolesAreOnlyDrawn() {
+		TetherSet own = new TetherSet();
+		own.place(PolePosition.onFloor(0, 0, 0), PoleKinds.TORCH_TETHER, false, null, TetherRules.DEFAULT, CLEAR);
+		assertEquals(1, TetherRequests.merge(tethers, own.snapshot(), ALEX, 0, ANYONE));
+		assertEquals(PoleKinds.DRAWN, tethers.kind(0));
+	}
+
+	/** They were allowed when poles only had to be a block apart. */
+	@Test
+	void ofTwoPolesInOneCellOneIsMergedAndTwiceAddsNothing() {
+		TetherSet own = new TetherSet();
+		own.add(0, PolePosition.onFloor(0, 0, 0), false, null, IntList.of());
+		own.add(1, new PolePosition(0, 16, 0, Mount.CEILING, 0), false, null, IntList.of(0));
+		own.add(2, PolePosition.onFloor(5, 0, 0), false, null, IntList.of(0));
+		assertEquals(2, TetherRequests.merge(tethers, own.snapshot(), ALEX, 0, ANYONE));
+		assertEquals(1, tethers.linkCount());
+		assertEquals(0, TetherRequests.merge(tethers, own.snapshot(), ALEX, 0, ANYONE));
+	}
+
 	@Test
 	void mergedPolesKeepTheirLinksAndGetAnOwner() {
-		tethers.place(PolePosition.onFloor(500, 0, 0), false, STEVE, TetherRules.DEFAULT, CLEAR);
+		tethers.place(PolePosition.onFloor(500, 0, 0), PoleKinds.DRAWN, false, STEVE, TetherRules.DEFAULT, CLEAR);
 		assertEquals(5, TetherRequests.merge(tethers, row(5).snapshot(), ALEX, 0, ANYONE));
 		assertEquals(6, tethers.poleCount());
 		assertEquals(4, tethers.linkCount());
@@ -147,7 +189,7 @@ class TetherRequestsTest {
 
 	@Test
 	void aPoleThatIsThereAlreadyIsLinkedTo() {
-		tethers.place(PolePosition.onFloor(10, 0, 0), true, STEVE, TetherRules.DEFAULT, CLEAR);
+		tethers.place(PolePosition.onFloor(10, 0, 0), PoleKinds.DRAWN, true, STEVE, TetherRules.DEFAULT, CLEAR);
 		assertEquals(2, TetherRequests.merge(tethers, row(3).snapshot(), ALEX, 0, ANYONE));
 		assertEquals(2, tethers.linkCount());
 		assertEquals(STEVE, tethers.owner(0));

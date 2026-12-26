@@ -18,6 +18,7 @@ import com.aidandevelops.tethercrumbs.TetherCrumbs;
 import com.aidandevelops.tethercrumbs.config.ServerRules;
 import com.aidandevelops.tethercrumbs.core.LinkChanges;
 import com.aidandevelops.tethercrumbs.core.Marks;
+import com.aidandevelops.tethercrumbs.core.PoleKinds;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 import com.aidandevelops.tethercrumbs.core.TetherSnapshot;
 import com.aidandevelops.tethercrumbs.io.TetherNbt;
@@ -33,7 +34,7 @@ import com.aidandevelops.tethercrumbs.io.TetherNbt;
  * <p>In the world of a single player they are written and read as well, as on any server.
  */
 public final class TetherPayloads {
-	public static final int VERSION = 2;
+	public static final int VERSION = 3;
 	/**
 	 * How many bytes a dimension's tethers may take: about 3 million poles. Whatever does not fit in one packet of the
 	 * game, 1 MiB to a client, Fabric's networking takes apart and puts together again.
@@ -105,6 +106,7 @@ public final class TetherPayloads {
 			out.writeBoolean(rules.polesCastLight());
 			out.writeVarInt(rules.tethersPerPlayer());
 			writeEnum(out, rules.whoMayRemove());
+			out.writeBoolean(rules.freePlacing());
 		}
 
 		static Hello read(FriendlyByteBuf in) {
@@ -114,7 +116,7 @@ public final class TetherPayloads {
 				return new Hello(version, null);
 			}
 			return new Hello(version, ServerRules.told(in.readVarInt(), in.readBoolean(), in.readVarInt(),
-					readEnum(in, ServerRules.RemovePermission.values())));
+					readEnum(in, ServerRules.RemovePermission.values()), in.readBoolean()));
 		}
 
 		@Override
@@ -148,16 +150,18 @@ public final class TetherPayloads {
 	/**
 	 * The pole has no mark yet.
 	 *
+	 * @param kind     one of the {@link PoleKinds}
 	 * @param linkedTo ids of poles that stand
 	 * @param others   links between those, changed by it: in the same payload, so that nobody ever has only half of the change
 	 */
-	public record PolePlaced(int id, PolePosition position, boolean anchor, @Nullable UUID owner, IntList linkedTo,
-			LinkChanges others) implements CustomPacketPayload {
+	public record PolePlaced(int id, PolePosition position, int kind, boolean anchor, @Nullable UUID owner,
+			IntList linkedTo, LinkChanges others) implements CustomPacketPayload {
 		public static final Type<PolePlaced> TYPE = versioned("pole_placed");
 
 		void write(FriendlyByteBuf out) {
 			out.writeVarInt(id);
 			writePosition(out, position);
+			out.writeByte(kind);
 			out.writeBoolean(anchor);
 			out.writeNullable(owner, (buffer, player) -> buffer.writeUUID(player));
 			out.writeVarIntArray(linkedTo.toIntArray());
@@ -165,7 +169,7 @@ public final class TetherPayloads {
 		}
 
 		static PolePlaced read(FriendlyByteBuf in) {
-			return new PolePlaced(in.readVarInt(), readPosition(in), in.readBoolean(),
+			return new PolePlaced(in.readVarInt(), readPosition(in), readKind(in), in.readBoolean(),
 					in.readNullable(buffer -> buffer.readUUID()), IntArrayList.wrap(in.readVarIntArray(MAX_LINKS)),
 					readChanges(in));
 		}
@@ -421,6 +425,14 @@ public final class TetherPayloads {
 			throw new DecoderException("Not one of " + values.length + " values: " + ordinal);
 		}
 		return values[ordinal];
+	}
+
+	private static int readKind(FriendlyByteBuf in) {
+		int kind = in.readByte();
+		if (!PoleKinds.isKind(kind)) {
+			throw new DecoderException("Not a kind of pole: " + kind);
+		}
+		return kind;
 	}
 
 	private static int readMark(FriendlyByteBuf in) {

@@ -2,13 +2,17 @@ package com.aidandevelops.tethercrumbs.server;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -29,6 +33,7 @@ import com.aidandevelops.tethercrumbs.TetherCrumbs;
 import com.aidandevelops.tethercrumbs.config.ServerRules;
 import com.aidandevelops.tethercrumbs.core.LinkChanges;
 import com.aidandevelops.tethercrumbs.core.Placement;
+import com.aidandevelops.tethercrumbs.core.PoleKinds;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 import com.aidandevelops.tethercrumbs.core.TetherSet;
 import com.aidandevelops.tethercrumbs.core.TetherSnapshot;
@@ -50,8 +55,10 @@ public final class TetherServer {
 	private final Set<UUID> uploading = new HashSet<>();
 	/** The settings of the player whose game this is; null on a dedicated server. Set by the game thread. */
 	private volatile @Nullable ServerRules hostRules;
-	/** Set before anyone can join. */
+	/** Set before there is any level. */
 	private ServerRules rules;
+	/** Null without the mod that has the blocks. */
+	private @Nullable PoleBodies bodies;
 
 	private TetherServer() {
 	}
@@ -61,8 +68,19 @@ public final class TetherServer {
 		return INSTANCE;
 	}
 
+	/** For the mod that has the tether blocks, while the game starts. */
+	public void setBodies(PoleBodies bodies) {
+		if (this.bodies != null) {
+			throw new IllegalStateException("There are tether blocks already");
+		}
+		this.bodies = bodies;
+	}
+
 	public void register() {
-		ServerLifecycleEvents.SERVER_STARTED.register(this::start);
+		// Before the first chunk is loaded, which can bring poles that are blocks.
+		ServerLifecycleEvents.SERVER_STARTING.register(
+				server -> rules = inForce(server.isDedicatedServer() ? ServerRules.read(rulesFile) : hostRules));
+		ServerLifecycleEvents.SERVER_STARTED.register(this::reportStart);
 		ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> server.getAllLevels().forEach(
 				level -> TetherData.of(level).reportSave(level)));
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -87,8 +105,12 @@ public final class TetherServer {
 				(dispatcher, buildContext, selection) -> new ServerTetherCommand(this).register(dispatcher, selection));
 	}
 
-	private void start(MinecraftServer server) {
-		rules = server.isDedicatedServer() ? ServerRules.read(rulesFile) : hostRules;
+	/** Without blocks nothing can be crafted, so placing is free whatever the settings say. */
+	private ServerRules inForce(ServerRules wanted) {
+		return bodies == null ? wanted.withFreePlacing() : wanted;
+	}
+
+	private void reportStart(MinecraftServer server) {
 		TetherCrumbs.LOGGER.info("Tether Crumbs keeps the tethers on this server for everyone. {}", rules);
 		for (ServerLevel level : server.getAllLevels()) {
 			TetherCrumbs.LOGGER.info("Tether Crumbs loaded tethers in {}: {}", level.dimension().identifier(),
@@ -105,9 +127,10 @@ public final class TetherServer {
 		hostRules = settings;
 		if (running != null) {
 			running.execute(() -> {
+				ServerRules changed = inForce(settings);
 				// Most changes are to settings that are no rules.
-				if (!settings.equals(rules)) {
-					rules = settings;
+				if (!changed.equals(rules)) {
+					rules = changed;
 					sendRulesToAll(running);
 				}
 			});
@@ -145,26 +168,111 @@ public final class TetherServer {
 	}
 
 	private void place(ServerPlayer player, PolePosition position, boolean anchor) {
-		if (!rules.allowAnother(standing(player))) {
-			refuse(player, Refusal.TOO_MANY);
-			return;
-		}
-		ServerLevel level = player.level();
-		TetherData data = TetherData.of(level);
-		switch (data.tethers().place(position, anchor, player.getUUID(), rules.placing(), new BlockSight(level))) {
-			case Placement.TooClose tooClose -> refuse(player, Refusal.TOO_CLOSE);
-			case Placement.Placed placed -> changed(level, data, placed.others(), new TetherPayloads.PolePlaced(placed.id(),
-					position, anchor, player.getUUID(), placed.linkedTo(), placed.others()));
+		Refusal refusal = rules.freePlacing() ? placeDrawn(player, position, anchor)
+				: placeBody(player, position, anchor);
+		if (refusal != null) {
+			refuse(player, refusal);
 		}
 	}
 
+	private @Nullable Refusal placeDrawn(ServerPlayer player, PolePosition position, boolean anchor) {
+		if (!rules.allowAnother(standing(player))) {
+			return Refusal.TOO_MANY;
+		}
+		return add(player.level(), position, PoleKinds.DRAWN, player.getUUID(), anchor) ? null : Refusal.TOO_CLOSE;
+	}
+
+	private @Nullable Refusal placeBody(ServerPlayer player, PolePosition position, boolean anchor) {
+		// Asked first, because the set would not take the pole when its block is already there.
+		if (TetherData.of(player.level()).tethers().poleInTheWay(position, rules.placing()) != TetherSet.NO_POLE) {
+			return Refusal.TOO_CLOSE;
+		}
+		return bodies.place(player, position, anchor);
+	}
+
 	private void remove(ServerPlayer player, int pole) {
-		TetherData data = TetherData.of(player.level());
-		if (mayChange(player, data.tethers(), pole)) {
-			LinkChanges others = data.tethers().remove(pole, rules.placing(), new BlockSight(player.level()));
-			changed(player.level(), data, others, new TetherPayloads.PoleRemoved(pole, others));
+		ServerLevel level = player.level();
+		TetherSet tethers = TetherData.of(level).tethers();
+		if (!isBody(tethers, pole)) {
+			if (mayChange(player, tethers, pole)) {
+				take(level, pole);
+			}
+			return;
+		}
+		Refusal refusal = TetherRequests.checkReach(tethers, pole, player.getX(), player.getEyeY(), player.getZ());
+		if (refusal == null && !bodies.breakPole(level, tethers.position(pole), player)) {
+			refusal = Refusal.GONE;
+		}
+		if (refusal != null) {
+			refuse(player, refusal);
 		}
 	}
+
+	/** Whether there is such a pole and it is a block. Without the mod that has the blocks, those left of it are only drawn. */
+	private boolean isBody(TetherSet tethers, int pole) {
+		return bodies != null && tethers.contains(pole) && PoleKinds.isBlock(tethers.kind(pole));
+	}
+
+	/** @return whether the pole now stands, and not another too close to it */
+	private boolean add(ServerLevel level, PolePosition position, int kind, @Nullable UUID owner, boolean anchor) {
+		TetherData data = TetherData.of(level);
+		TetherSet tethers = data.tethers();
+		LineChanges.Recorder recorder = new LineChanges.Recorder(tethers);
+		Placement placement = tethers.place(position, kind, anchor, owner, rules.placing(), new BlockSight(level));
+		LineChanges lines = recorder.stop();
+		if (!(placement instanceof Placement.Placed placed)) {
+			return false;
+		}
+		changed(level, data, placed.others(), new TetherPayloads.PolePlaced(placed.id(), position, kind, anchor, owner,
+				placed.linkedTo(), placed.others()));
+		tellBodies(level, tethers, lines, PoleKinds.isBlock(kind) ? position : null);
+		return true;
+	}
+
+	/** Takes a pole that is there out of the set. */
+	private void take(ServerLevel level, int pole) {
+		TetherData data = TetherData.of(level);
+		TetherSet tethers = data.tethers();
+		PolePosition body = PoleKinds.isBlock(tethers.kind(pole)) ? tethers.position(pole) : null;
+		LineChanges.Recorder recorder = new LineChanges.Recorder(tethers);
+		LinkChanges others = tethers.remove(pole, rules.placing(), new BlockSight(level));
+		LineChanges lines = recorder.stop();
+		changed(level, data, others, new TetherPayloads.PoleRemoved(pole, others));
+		tellBodies(level, tethers, lines, body);
+	}
+
+	// What the blocks tell
+
+	/**
+	 * The block of a pole is there, whatever put it there. Nothing is asked of the rules but how poles are linked.
+	 *
+	 * @param position on the block grid
+	 * @param kind     one of the {@link PoleKinds} that are blocks
+	 * @param owner    who placed it, if that is known
+	 */
+	public void bodyPlaced(ServerLevel level, PolePosition position, int kind, @Nullable UUID owner, boolean anchor) {
+		if (!add(level, position, kind, owner, anchor)) {
+			TetherCrumbs.LOGGER.debug("The tether block at {} in {} has no pole: another is in the way", position,
+					level.dimension().identifier());
+		}
+	}
+
+	/** The block of the pole in this position's cell is gone, whatever took it away. Does nothing if it has no such pole. */
+	public void bodyRemoved(ServerLevel level, PolePosition position) {
+		TetherSet tethers = TetherData.of(level).tethers();
+		int pole = tethers.poleInCell(position.cellX(), position.cellY(), position.cellZ());
+		if (isBody(tethers, pole)) {
+			take(level, pole);
+		}
+	}
+
+	private void tellBodies(ServerLevel level, TetherSet tethers, LineChanges lines, @Nullable PolePosition pole) {
+		if (bodies != null && (pole != null || !lines.isEmpty())) {
+			bodies.changed(level, tethers, lines, pole);
+		}
+	}
+
+	// Other requests
 
 	private void switchAnchor(ServerPlayer player, int pole) {
 		TetherData data = TetherData.of(player.level());
@@ -204,16 +312,21 @@ public final class TetherServer {
 			refuse(player, Refusal.UPLOAD_UNREADABLE);
 			return;
 		}
-		if (uploaded.poleCount() > TetherPayloads.MAX_UPLOADED_POLES) {
-			refuse(player, Refusal.UPLOAD_TOO_LARGE);
+		Refusal refusal = TetherRequests.checkUpload(uploaded.poleCount(), rules);
+		if (refusal != null) {
+			refuse(player, refusal);
 			return;
 		}
 		ServerLevel level = player.level();
 		TetherData data = TetherData.of(level);
-		int added = TetherRequests.merge(data.tethers(), uploaded, player.getUUID(), standing(player), rules);
+		TetherSet tethers = data.tethers();
+		LineChanges.Recorder recorder = new LineChanges.Recorder(tethers);
+		int added = TetherRequests.merge(tethers, uploaded, player.getUUID(), standing(player), rules);
+		LineChanges lines = recorder.stop();
 		if (added > 0) {
 			data.setDirty();
 			sendTethersToAll(level);
+			tellBodies(level, tethers, lines, null);
 		}
 		TetherCrumbs.LOGGER.info("Tether Crumbs: {} uploaded {} tethers to {}, of which {} were added",
 				player.getPlainTextName(), uploaded.poleCount(), level.dimension().identifier(), added);
@@ -221,7 +334,7 @@ public final class TetherServer {
 				uploaded.poleCount()));
 	}
 
-	/** How many poles a player has in all dimensions, or 0 if the rules do not ask. */
+	/** How many poles that are only drawn a player has in all dimensions, or 0 if the rules do not ask. */
 	private int standing(ServerPlayer player) {
 		int count = 0;
 		if (rules.tethersPerPlayer() > 0) {
@@ -246,44 +359,85 @@ public final class TetherServer {
 
 	/** Only for a dedicated server. */
 	void reloadRules(MinecraftServer server) {
-		rules = ServerRules.read(rulesFile);
+		rules = inForce(ServerRules.read(rulesFile));
 		TetherCrumbs.LOGGER.info("Tether Crumbs read its rules again. {}", rules);
 		sendRulesToAll(server);
 	}
 
-	/** @return how many poles there were */
-	int clearAll(ServerLevel level) {
-		TetherData data = TetherData.of(level);
-		int count = data.tethers().poleCount();
-		if (count > 0) {
-			data.replace(data.tethers().emptied());
-			sendTethersToAll(level);
-		}
-		return count;
+	/**
+	 * What came of clearing.
+	 *
+	 * @param removed   how many poles are gone
+	 * @param returning how many are blocks in chunks that are not loaded, and come back with these
+	 */
+	record Cleared(int removed, int returning) {
 	}
 
-	/**
-	 * Links what is left around them anew.
-	 *
-	 * @return how many poles were within the radius and are gone
-	 */
-	int clear(ServerLevel level, double x, double y, double z, int radius) {
+	Cleared clearAll(ServerLevel level) {
 		TetherData data = TetherData.of(level);
-		int count = data.tethers().clear(x, y, z, radius, rules.placing(), new BlockSight(level));
-		if (count > 0) {
-			data.setDirty();
-			sendTethersToAll(level);
+		TetherSet tethers = data.tethers();
+		int count = tethers.poleCount();
+		if (count == 0) {
+			return new Cleared(0, 0);
 		}
-		return count;
+		IntList all = new IntArrayList(count);
+		tethers.forEachCell(cell -> tethers.forEachPoleIn(cell, all::add));
+		List<PolePosition> blocks = bodiesAmong(tethers, all);
+		LineChanges lines = LineChanges.allRemoved(tethers);
+		data.replace(tethers.emptied());
+		return cleared(level, data, count, blocks, lines);
+	}
+
+	/** Those within a radius. Links what is left around them anew. */
+	Cleared clear(ServerLevel level, double x, double y, double z, int radius) {
+		TetherData data = TetherData.of(level);
+		TetherSet tethers = data.tethers();
+		IntList within = tethers.nearestPoles(x, y, z, radius, Integer.MAX_VALUE);
+		if (within.isEmpty()) {
+			return new Cleared(0, 0);
+		}
+		List<PolePosition> blocks = bodiesAmong(tethers, within);
+		LineChanges.Recorder recorder = new LineChanges.Recorder(tethers);
+		int count = tethers.clear(x, y, z, radius, rules.placing(), new BlockSight(level));
+		LineChanges lines = recorder.stop();
+		data.setDirty();
+		return cleared(level, data, count, blocks, lines);
+	}
+
+	private List<PolePosition> bodiesAmong(TetherSet tethers, IntList poles) {
+		List<PolePosition> found = new ArrayList<>();
+		poles.forEach((int pole) -> {
+			if (isBody(tethers, pole)) {
+				found.add(tethers.position(pole));
+			}
+		});
+		return found;
+	}
+
+	/** The poles are out of the set already, so that the hooks of their blocks find nothing more to do. */
+	private Cleared cleared(ServerLevel level, TetherData data, int count, List<PolePosition> blocks, LineChanges lines) {
+		sendTethersToAll(level);
+		int returning = 0;
+		for (PolePosition block : blocks) {
+			if (!bodies.takeOut(level, block)) {
+				returning++;
+			}
+		}
+		tellBodies(level, data.tethers(), lines, null);
+		return new Cleared(count - returning, returning);
 	}
 
 	/** Decides anew about the links of the poles within a radius, by the rules as they are now. */
 	LinkChanges relink(ServerLevel level, double x, double y, double z, int radius) {
 		TetherData data = TetherData.of(level);
-		LinkChanges changes = data.tethers().relink(x, y, z, radius, rules.placing(), new BlockSight(level));
+		TetherSet tethers = data.tethers();
+		LineChanges.Recorder recorder = new LineChanges.Recorder(tethers);
+		LinkChanges changes = tethers.relink(x, y, z, radius, rules.placing(), new BlockSight(level));
+		LineChanges lines = recorder.stop();
 		if (!changes.isEmpty()) {
 			data.setDirty();
 			sendTethersToAll(level);
+			tellBodies(level, tethers, lines, null);
 		}
 		return changes;
 	}

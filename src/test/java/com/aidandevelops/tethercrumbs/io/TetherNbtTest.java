@@ -19,6 +19,8 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tethercrumbs.core.Marks;
+import com.aidandevelops.tethercrumbs.core.Mount;
+import com.aidandevelops.tethercrumbs.core.PoleKinds;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 import com.aidandevelops.tethercrumbs.core.TestSets;
 import com.aidandevelops.tethercrumbs.core.TetherRules;
@@ -33,6 +35,7 @@ public class TetherNbtTest {
 		for (int pole = 0; pole < expected.poleCount(); pole++) {
 			assertEquals(expected.id(pole), actual.id(pole));
 			assertEquals(expected.position(pole), actual.position(pole));
+			assertEquals(expected.kind(pole), actual.kind(pole));
 			assertEquals(expected.isAnchor(pole), actual.isAnchor(pole));
 			assertEquals(expected.mark(pole), actual.mark(pole));
 			assertEquals(ownerOf(expected, pole), ownerOf(actual, pole));
@@ -82,7 +85,7 @@ public class TetherNbtTest {
 		TetherSet set = new TetherSet();
 		UUID[] placers = {TestSets.ALEX, TestSets.ALEX, null, TestSets.STEVE, TestSets.ALEX};
 		for (int i = 0; i < placers.length; i++) {
-			set.place(PolePosition.onFloor(i * 9, 0, 0), false, placers[i], TetherRules.DEFAULT, TestSets.CLEAR);
+			set.place(PolePosition.onFloor(i * 9, 0, 0), PoleKinds.DRAWN, false, placers[i], TetherRules.DEFAULT, TestSets.CLEAR);
 		}
 		TetherSet restored = new TetherSet(TetherNbt.decode(TetherNbt.encode(set.snapshot())));
 		for (int id = 0; id < placers.length; id++) {
@@ -116,6 +119,37 @@ public class TetherNbtTest {
 		assertEquals(3, new TetherSet(read).mark(3));
 		// A byte a pole, and nothing more than the empty array when there are none.
 		assertEquals(marked.poleCount(), sizes(TetherNbt.encode(marked))[0] - sizes(TetherNbt.encode(without))[0]);
+	}
+
+	@Test
+	void kindsSurvive() throws IOException {
+		TetherSet drawn = new TetherSet();
+		TetherSet mixed = new TetherSet();
+		for (int i = 0; i < 300; i++) {
+			PolePosition position = PolePosition.onFloor(i * 9, 0, 0);
+			drawn.place(position, i == 0, TetherRules.DEFAULT, TestSets.CLEAR);
+			mixed.place(position, i % 3, i == 0, null, TetherRules.DEFAULT, TestSets.CLEAR);
+		}
+		TetherSnapshot read = TetherNbt.decode(TetherNbt.encode(mixed.snapshot()));
+		assertSame(mixed.snapshot(), read);
+		assertEquals(PoleKinds.TORCH_TETHER, new TetherSet(read).kind(2));
+		// A byte a pole, and nothing more than the empty array when all are drawn.
+		assertEquals(300, sizes(TetherNbt.encode(mixed.snapshot()))[0] - sizes(TetherNbt.encode(drawn.snapshot()))[0]);
+		assertEquals(0, TetherNbt.encode(drawn.snapshot()).getByteArray("kinds").orElseThrow().length);
+	}
+
+	/** Format 3, which had mounts and marks. An older jar in turn refuses the number of this one. */
+	@Test
+	void readsTheFormatWithoutKinds() throws IOException {
+		TetherSet set = new TetherSet();
+		set.place(new PolePosition(3, 1000, -4, Mount.WEST, 7), true, TetherRules.DEFAULT, TestSets.CLEAR);
+		set.place(PolePosition.onFloor(9, 1001, -4), false, TetherRules.DEFAULT, TestSets.CLEAR);
+		set.setMark(1, 5);
+		CompoundTag tag = TetherNbt.encode(set.snapshot());
+		assertEquals(4, tag.getIntOr("format", 0));
+		tag.putInt("format", 3);
+		tag.remove("kinds");
+		assertSame(set.snapshot(), TetherNbt.decode(tag));
 	}
 
 	/** What the mod wrote before poles had mounts: three poles in a row, 0, 1 and 3, the first an anchor. */
@@ -163,15 +197,16 @@ public class TetherNbtTest {
 	}
 
 	@Test
-	void aSetOnFloorsWithoutMarksCostsAFewBytesMoreThanInTheFormatBefore() throws IOException {
+	void aSetOfDrawnPolesOnFloorsWithoutMarksCostsAFewBytesMoreThanInFormatTwo() throws IOException {
 		CompoundTag tag = TetherNbt.encode(sample(5000));
 		int[] now = sizes(tag);
 		tag.putInt("format", 2);
 		tag.remove("mounts");
+		tag.remove("kinds");
 		tag.remove("marks");
 		int[] before = sizes(tag);
-		assertTrue(now[0] - before[0] <= 32, now[0] - before[0] + " bytes more");
-		assertTrue(now[1] - before[1] <= 32, now[1] - before[1] + " bytes more, compressed");
+		assertTrue(now[0] - before[0] <= 48, now[0] - before[0] + " bytes more");
+		assertTrue(now[1] - before[1] <= 48, now[1] - before[1] + " bytes more, compressed");
 	}
 
 	/** As they are, and compressed. */
@@ -249,13 +284,17 @@ public class TetherNbtTest {
 	@Test
 	void rejectsWhatIsNotAValidSet() {
 		assertThrows(IOException.class, () -> TetherNbt.decode(new CompoundTag()));
-		assertInvalid(tag -> tag.putInt("format", 4));
+		assertInvalid(tag -> tag.putInt("format", 5));
 		assertInvalid(tag -> tag.putInt("format", 0));
 		assertInvalid(tag -> tag.remove("mounts"));
 		assertInvalid(tag -> tag.putByteArray("mounts", new byte[3]));
 		assertInvalid(tag -> tag.putByteArray("mounts", bytesWith(6)));
 		assertInvalid(tag -> tag.putByteArray("mounts", bytesWith(8)));
 		assertInvalid(tag -> tag.putByteArray("mounts", bytesWith(-128)));
+		assertInvalid(tag -> tag.remove("kinds"));
+		assertInvalid(tag -> tag.putByteArray("kinds", new byte[3]));
+		assertInvalid(tag -> tag.putByteArray("kinds", bytesWith(3)));
+		assertInvalid(tag -> tag.putByteArray("kinds", bytesWith(-1)));
 		assertInvalid(tag -> tag.remove("marks"));
 		assertInvalid(tag -> tag.putByteArray("marks", new byte[3]));
 		assertInvalid(tag -> tag.putByteArray("marks", bytesWith(17)));

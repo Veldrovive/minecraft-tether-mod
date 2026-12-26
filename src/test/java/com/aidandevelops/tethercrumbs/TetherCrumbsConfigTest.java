@@ -57,7 +57,7 @@ class TetherCrumbsConfigTest {
 		TetherCrumbsConfig config = new TetherCrumbsConfig();
 		config.linkDistance = 32;
 		config.polesCastLight = false;
-		assertEquals(new ServerRules(32, true, 0, RemovePermission.ANYONE), config.hostRules());
+		assertEquals(new ServerRules(32, true, 0, RemovePermission.ANYONE, true), config.hostRules());
 		assertEquals(config.rules(), config.hostRules().placing());
 	}
 

@@ -16,11 +16,13 @@ import com.aidandevelops.tethercrumbs.core.TetherRules;
  *
  * @param linkDistance     in blocks
  * @param polesCastLight   whether players may have poles light up their surroundings; it is their own setting if so
- * @param tethersPerPlayer the most poles someone can have standing, in all dimensions together; 0 for any number
+ * @param tethersPerPlayer the most poles that are only drawn someone can have standing, in all dimensions together; 0 for any
+ *                         number
  * @param whoMayRemove     also decides who may mark a pole or switch it between tether and anchor
+ * @param freePlacing      whether players place poles that are only drawn and cost nothing, not tethers they have crafted
  */
 public record ServerRules(int linkDistance, boolean polesCastLight, int tethersPerPlayer,
-		RemovePermission whoMayRemove) {
+		RemovePermission whoMayRemove, boolean freePlacing) {
 	public static final Range LINK_DISTANCE = new Range(8, 48, 1);
 	private static final Range TETHERS_PER_PLAYER = new Range(0, 1_000_000, 1);
 
@@ -37,6 +39,7 @@ public record ServerRules(int linkDistance, boolean polesCastLight, int tethersP
 		boolean polesCastLight = true;
 		int tethersPerPlayer = 0;
 		RemovePermission whoMayRemove = RemovePermission.ANYONE;
+		boolean freePlacing = true;
 	}
 
 	/** Always gives usable rules, whatever else is in the file. If there is no file yet, writes one with the defaults, to be edited. */
@@ -51,16 +54,22 @@ public record ServerRules(int linkDistance, boolean polesCastLight, int tethersP
 		// Gson makes null of a permission it does not know.
 		return new ServerRules(LINK_DISTANCE.clamp(content.linkDistance), content.polesCastLight,
 				TETHERS_PER_PLAYER.clamp(content.tethersPerPlayer),
-				Objects.requireNonNullElse(content.whoMayRemove, RemovePermission.ANYONE));
+				Objects.requireNonNullElse(content.whoMayRemove, RemovePermission.ANYONE), content.freePlacing);
 	}
 
 	/**
 	 * As a server told them. One with other limits than this version is believed as far as the rules can be gone by, and
 	 * no number makes this fail.
 	 */
-	public static ServerRules told(int linkDistance, boolean polesCastLight, int tethersPerPlayer, RemovePermission whoMayRemove) {
+	public static ServerRules told(int linkDistance, boolean polesCastLight, int tethersPerPlayer, RemovePermission whoMayRemove,
+			boolean freePlacing) {
 		return new ServerRules(Math.clamp(linkDistance, 1, (int) TetherRules.MAX_LINK_DISTANCE), polesCastLight,
-				TETHERS_PER_PLAYER.clamp(tethersPerPlayer), whoMayRemove);
+				TETHERS_PER_PLAYER.clamp(tethersPerPlayer), whoMayRemove, freePlacing);
+	}
+
+	/** The same but for free placing, for a server without anything to craft. */
+	public ServerRules withFreePlacing() {
+		return new ServerRules(linkDistance, polesCastLight, tethersPerPlayer, whoMayRemove, true);
 	}
 
 	/** What they mean for placing and connecting. */
@@ -68,7 +77,7 @@ public record ServerRules(int linkDistance, boolean polesCastLight, int tethersP
 		return TetherRules.of(linkDistance);
 	}
 
-	/** @param standing how many poles the player has already */
+	/** @param standing how many poles that are only drawn the player has already */
 	public boolean allowAnother(int standing) {
 		return tethersPerPlayer == 0 || standing < tethersPerPlayer;
 	}

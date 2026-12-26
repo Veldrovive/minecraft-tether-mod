@@ -154,7 +154,7 @@ public final class TetherCrumbsConfig {
 
 	/** The rules of this player's own world, for whoever joins it as well. Whether poles cast light is up to each player. */
 	public ServerRules hostRules() {
-		return new ServerRules(linkDistance, true, 0, RemovePermission.ANYONE);
+		return new ServerRules(linkDistance, true, 0, RemovePermission.ANYONE, true);
 	}
 
 	/** Has something run after every change, to bring up to date what is derived from the settings and kept. */

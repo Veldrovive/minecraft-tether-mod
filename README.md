@@ -213,6 +213,7 @@ rules in `config/tethercrumbs-server.json`, written with the defaults at the fir
 | `polesCastLight` | true | | Whether clients may show light from the poles |
 | `tethersPerPlayer` | 0 | 0 or more | How many a player can have over all dimensions; 0 is no limit |
 | `whoMayRemove` | `anyone` | or `placer_and_operators` | Who may remove a pole, switch it between tether and anchor, or mark it |
+| `freePlacing` | true | | Whether poles that are only drawn can be placed. Always so while no mod adds tethers to craft |
 
 `/tethercrumbs reload` applies a changed file and tells the players. The commands are for operators (level 2), the
 console and RCON, and the owner of a single-player world, except `upload`:
