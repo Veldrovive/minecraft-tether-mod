@@ -48,7 +48,7 @@ class NearbyPolesTest {
 	void everyPoleThatLightsOrLinksCounts() {
 		Random random = new Random(1);
 		for (double linkDistance : new double[] {8, 16, 48, 128}) {
-			double reach = Math.max(PoleLight.RANGE, linkDistance + 2);
+			double reach = Math.max(TetherLight.RANGE, linkDistance + 2);
 			for (int i = 0; i < 300; i++) {
 				TetherSet one = new TetherSet();
 				one.place(PolePosition.onFloor(random.nextInt(-200, 200), random.nextInt(-60, 300) * 16, random.nextInt(-200, 200)),

@@ -94,6 +94,8 @@ class TetherCrumbsConfigTest {
 		config.polesCastLight = false;
 		config.poleBrightness = 1;
 		config.anchorBrightness = 15;
+		config.linesCastLight = true;
+		config.lineBrightness = 14;
 		config.lastMarkColor = DyeColor.LIGHT_BLUE;
 		JsonFile.write(file, config);
 		assertSameSettings(config, TetherCrumbsConfig.read(file));
@@ -161,7 +163,8 @@ class TetherCrumbsConfigTest {
 		TetherCrumbsConfig low = read("""
 				{"linkDistance": -5, "drawDistance": 0, "ribbonWidth": 0,
 				"droopPercent": -1, "waveSpeed": -3, "waveSpacing": 0, "waveDepthPercent": 0, "wiggleHeightCm": 1, "wiggleLength": 0,
-				"spoolOffsetX": -1, "spoolOffsetY": -1, "spoolScale": 0, "poleBrightness": 0, "anchorBrightness": -15}
+				"spoolOffsetX": -1, "spoolOffsetY": -1, "spoolScale": 0, "poleBrightness": 0, "anchorBrightness": -15,
+				"lineBrightness": 0}
 				""");
 		assertEquals(8, low.linkDistance);
 		assertEquals(64, low.drawDistance);
@@ -177,11 +180,13 @@ class TetherCrumbsConfigTest {
 		assertEquals(0.5F, low.spoolScale);
 		assertEquals(1, low.poleBrightness);
 		assertEquals(1, low.anchorBrightness);
+		assertEquals(1, low.lineBrightness);
 
 		TetherCrumbsConfig high = read("""
 				{"linkDistance": 1000, "drawDistance": 100000, "ribbonWidth": 9, "droopPercent": 100,
 				"waveSpeed": 1000, "waveSpacing": 1000, "waveDepthPercent": 1000, "wiggleHeightCm": 31, "wiggleLength": 7,
-				"spoolOffsetX": 1000, "spoolOffsetY": 1000, "spoolScale": 1000, "poleBrightness": 16, "anchorBrightness": 1000, "anchorColor": 305419896}
+				"spoolOffsetX": 1000, "spoolOffsetY": 1000, "spoolScale": 1000, "poleBrightness": 16, "anchorBrightness": 1000,
+				"lineBrightness": 16, "anchorColor": 305419896}
 				""");
 		assertEquals(48, high.linkDistance);
 		assertEquals(512, high.drawDistance);
@@ -197,6 +202,7 @@ class TetherCrumbsConfigTest {
 		assertEquals(3, high.spoolScale);
 		assertEquals(15, high.poleBrightness);
 		assertEquals(15, high.anchorBrightness);
+		assertEquals(15, high.lineBrightness);
 		assertEquals(0x345678, high.anchorColor);
 	}
 

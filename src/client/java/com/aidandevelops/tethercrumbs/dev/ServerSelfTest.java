@@ -122,15 +122,16 @@ final class ServerSelfTest extends TrailSelfTest {
 			TetherCrumbsConfig own = TetherCrumbsConfig.get();
 			TestSettingsScreen.checkOption(client, "link_distance", 32, false);
 			TestSettingsScreen.checkOption(client, "poles_cast_light", false, false);
+			TestSettingsScreen.checkOption(client, "lines_cast_light", false, false);
 			TestSettingsScreen.checkOption(client, "draw_distance", own.drawDistance, true);
 			Script.check("the player's own settings are kept", own.linkDistance == 16
 					&& own.polesCastLight);
 		}).screenshot("server-02-locked").run(() -> client.gui.screen().onClose())
-				.waitFor("where the server does not allow light no pole is lit",
-						() -> TetherCrumbsClient.poleLighting().litPoles() == 0);
+				.waitFor("where the server does not allow light no light is on",
+						() -> TetherCrumbsClient.poleLighting().lights() == 0);
 		TestServer.waitForSomeone(script, "set the default rules and reload",
 				() -> world.serverRules().equals(new TetherCrumbsConfig().hostRules().withFreePlacing()));
-		script.waitFor("where it does they are", () -> TetherCrumbsClient.poleLighting().litPoles() > 0);
+		script.waitFor("where it does they are", () -> TetherCrumbsClient.poleLighting().lights() > 0);
 	}
 
 	private void visitNether() {

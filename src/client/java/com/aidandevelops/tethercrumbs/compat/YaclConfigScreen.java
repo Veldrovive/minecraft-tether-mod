@@ -137,7 +137,13 @@ public final class YaclConfigScreen {
 						needs(LIGHT_MOD_ID, slider("pole_brightness", TetherCrumbsConfig.BRIGHTNESS, "light_level",
 								settings -> settings.poleBrightness, value -> config.poleBrightness = value)),
 						needs(LIGHT_MOD_ID, slider("anchor_brightness", TetherCrumbsConfig.BRIGHTNESS, "light_level",
-								settings -> settings.anchorBrightness, value -> config.anchorBrightness = value))))
+								settings -> settings.anchorBrightness, value -> config.anchorBrightness = value)),
+						needs(LIGHT_MOD_ID, option("lines_cast_light",
+								serverRules == null || serverRules.polesCastLight() ? null : false,
+								settings -> settings.linesCastLight, value -> config.linesCastLight = value)
+								.controller(TickBoxControllerBuilder::create).build()),
+						needs(LIGHT_MOD_ID, slider("line_brightness", TetherCrumbsConfig.BRIGHTNESS, "light_level",
+								settings -> settings.lineBrightness, value -> config.lineBrightness = value))))
 				.save(config::save)
 				.build();
 	}

@@ -371,7 +371,7 @@ final class PerfSelfTest extends ScriptedSelfTest {
 				double seconds = SHUTTLE_TICKS / 20.0;
 				log("lights " + name + (on ? " on" : " off"), String.format(Locale.ROOT,
 						"chunk builders %.1f ms/s, render thread %.1f ms/s; %d lights", (now[0] - before[0][0]) / 1.0e6 / seconds,
-						(now[1] - before[0][1]) / 1.0e6 / seconds, TetherCrumbsClient.poleLighting().litPoles()));
+						(now[1] - before[0][1]) / 1.0e6 / seconds, TetherCrumbsClient.poleLighting().lights()));
 			});
 		}
 		script.run(() -> {
@@ -435,7 +435,7 @@ final class PerfSelfTest extends ScriptedSelfTest {
 		}).waitTicks(SAMPLE_TICKS).run(() -> {
 			recording.stop(file(name + "-sample"));
 			log(name, probe.counted() + "; connected: " + (connection.probe() == null ? null : connection.probe().state())
-					+ "; lights: " + TetherCrumbsClient.poleLighting().litPoles());
+					+ "; lights: " + TetherCrumbsClient.poleLighting().lights());
 		}).waitTicks(20).run(() -> {
 			probe.startCounting();
 			recording.startTracing();

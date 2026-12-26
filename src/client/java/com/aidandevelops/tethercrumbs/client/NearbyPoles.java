@@ -12,7 +12,7 @@ import com.aidandevelops.tethercrumbs.core.TetherSet;
  */
 final class NearbyPoles {
 	/** At the least, in blocks: the farthest that a pole gives light, which is farther than it can be looked at. */
-	private static final double MIN_REACH = PoleLight.RANGE;
+	private static final double MIN_REACH = TetherLight.RANGE;
 	/** Added to the length of a link: it goes from head to head, and cells go by the bases. */
 	private static final double SLACK = 8.0;
 

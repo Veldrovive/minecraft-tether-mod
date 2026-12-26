@@ -951,6 +951,13 @@ public final class TetherSet {
 		return hops[slotOf(id)];
 	}
 
+	/** Whether both poles are there and linked. */
+	public boolean areLinked(int a, int b) {
+		int slot = findSlot(a);
+		int other = findSlot(b);
+		return slot != NO_POLE && other != NO_POLE && links.areLinked(slot, other);
+	}
+
 	/** Blocks between the heads of two poles, which is what a link between them adds to a path distance. */
 	public double length(int a, int b) {
 		return lengthOfSlots(slotOf(a), slotOf(b));

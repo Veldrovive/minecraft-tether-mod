@@ -130,5 +130,9 @@
 	"tethercrumbs.config.pole_brightness": "Pole brightness",
 	"tethercrumbs.config.pole_brightness.description": "The light level at a pole, which also decides how far the light reaches; a torch has 14. Needs the LambDynamicLights mod and is greyed out without it.",
 	"tethercrumbs.config.anchor_brightness": "Anchor brightness",
-	"tethercrumbs.config.anchor_brightness.description": "The light level at an anchor, which also decides how far the light reaches; a torch has 14. Needs the LambDynamicLights mod and is greyed out without it."
+	"tethercrumbs.config.anchor_brightness.description": "The light level at an anchor, which also decides how far the light reaches; a torch has 14. Needs the LambDynamicLights mod and is greyed out without it.",
+	"tethercrumbs.config.lines_cast_light": "Lines cast light",
+	"tethercrumbs.config.lines_cast_light.description": "Lines longer than 8 blocks light up what is around them too, from a few fixed points, for you only: mobs still spawn as if it were dark. Needs the LambDynamicLights mod and is greyed out without it.",
+	"tethercrumbs.config.line_brightness": "Line brightness",
+	"tethercrumbs.config.line_brightness.description": "The light level at the points of a line that give light, which also decides how far the light reaches; a torch has 14. Needs the LambDynamicLights mod and is greyed out without it."
 }

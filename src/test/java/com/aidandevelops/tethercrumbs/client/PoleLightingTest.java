@@ -29,9 +29,9 @@ class PoleLightingTest {
 	private int worldLight = NIGHT;
 	/** East of here it is as bright as by day. */
 	private int brightFromX = Integer.MAX_VALUE;
-	/** What the engine was told, in order: + or - and where the pole is along x. */
+	/** What the engine was told, in order: + or - and where the light is along x, with "line" if it is on one. */
 	private final List<String> told = new ArrayList<>();
-	private final List<PoleLight> inEngine = new ArrayList<>();
+	private final List<TetherLight> inEngine = new ArrayList<>();
 
 	private int place(int x, boolean anchor) {
 		return place(set, x, anchor);
@@ -46,18 +46,22 @@ class PoleLightingTest {
 	private void connect() {
 		lighting.connect(new PoleLighting.LightEngine() {
 			@Override
-			public void add(PoleLight light) {
-				told.add("+" + light.position().blockX());
+			public void add(TetherLight light) {
+				told.add("+" + where(light));
 				assertTrue(!inEngine.contains(light));
 				inEngine.add(light);
 			}
 
 			@Override
-			public void remove(PoleLight light) {
-				told.add("-" + light.position().blockX());
+			public void remove(TetherLight light) {
+				told.add("-" + where(light));
 				assertTrue(inEngine.remove(light));
 			}
 		});
+	}
+
+	private static String where(TetherLight light) {
+		return (light.source().isOnLine() ? "line" : "") + (int) Math.floor(light.x());
 	}
 
 	private int light(BlockPos block) {
@@ -75,7 +79,7 @@ class PoleLightingTest {
 			tick(player, tethers);
 		}
 		assertEquals(List.of(expected), told);
-		assertEquals(inEngine.size(), lighting.litPoles());
+		assertEquals(inEngine.size(), lighting.lights());
 	}
 
 	@Test
@@ -191,13 +195,13 @@ class PoleLightingTest {
 		for (int tick = 0; tick < 70 * TURN; tick++) {
 			tick(HERE, set);
 		}
-		assertEquals(PoleLight.MAX_LIGHTS, lighting.litPoles());
+		assertEquals(TetherLight.MAX_LIGHTS, lighting.lights());
 		for (int tick = 0; tick < 200 * TURN; tick++) {
 			tick(new Vec3(40.5, 64, 0.5), set);
-			assertTrue(lighting.litPoles() <= PoleLight.MAX_LIGHTS);
+			assertTrue(lighting.lights() <= TetherLight.MAX_LIGHTS);
 		}
-		assertEquals(PoleLight.MAX_LIGHTS, lighting.litPoles());
-		assertTrue(inEngine.stream().allMatch(light -> Math.abs(light.position().blockX() - 40) <= 32));
+		assertEquals(TetherLight.MAX_LIGHTS, lighting.lights());
+		assertTrue(inEngine.stream().allMatch(light -> Math.abs(light.x() - 40.5) <= 32));
 	}
 
 	/** The shade of a house, or the night at one end of a tunnel. */
@@ -233,7 +237,7 @@ class PoleLightingTest {
 		place(0, true);
 		place(10, false);
 		tick(HERE, set);
-		assertEquals(0, lighting.litPoles());
+		assertEquals(0, lighting.lights());
 		connect();
 		assertTicks(2 * TURN, HERE, set, "+0", "+10");
 	}
@@ -250,5 +254,85 @@ class PoleLightingTest {
 			lighting.tick(new Vec3(5000, 64, 0), set, false, config, this::light);
 		}
 		assertEquals(List.of("-0", "-10"), told);
+	}
+
+	@Test
+	void linesGoOnAmongThePolesByDistance() {
+		place(0, false);
+		place(16, false);
+		place(32, false);
+		config.linesCastLight = true;
+		connect();
+		assertTicks(6 * TURN, HERE, set, "+0", "+line8", "+16", "+line24", "+32");
+		assertEquals(config.lineBrightness, inEngine.get(1).brightness());
+	}
+
+	@Test
+	void theLightsOfALineGoOffWithIt() {
+		place(0, false);
+		int pole = place(16, false);
+		config.linesCastLight = true;
+		connect();
+		assertTicks(3 * TURN, HERE, set, "+0", "+line8", "+16");
+		set.remove(pole);
+		assertTicks(3 * TURN, HERE, set, "-line8", "-16");
+	}
+
+	/** The poles stay, and one between them takes the line over. */
+	@Test
+	void aLineThatIsReplacedGoesOff() {
+		place(0, false);
+		place(16, false);
+		config.linesCastLight = true;
+		connect();
+		assertTicks(3 * TURN, HERE, set, "+0", "+line8", "+16");
+		place(6, false);
+		assertTicks(4 * TURN, HERE, set, "+6", "-line8", "+line11");
+	}
+
+	@Test
+	void linesHaveSettingsOfTheirOwn() {
+		place(0, false);
+		place(16, false);
+		connect();
+		assertTicks(3 * TURN, HERE, set, "+0", "+16");
+		config.linesCastLight = true;
+		assertTicks(1, HERE, set, "+line8");
+		config.lineBrightness = 9;
+		assertTicks(1, HERE, set, "-line8", "+line8");
+		assertEquals(9, inEngine.getLast().brightness());
+		config.polesCastLight = false;
+		assertTicks(1, HERE, set, "-16", "-0");
+		config.linesCastLight = false;
+		assertTicks(1, HERE, set, "-line8");
+	}
+
+	@Test
+	void aLineIsLitOnlyWhereTheWorldIsDarker() {
+		place(0, false);
+		place(16, false);
+		config.linesCastLight = true;
+		worldLight = config.lineBrightness;
+		connect();
+		assertTicks(4 * TURN, HERE, set, "+0", "+16");
+		worldLight = config.lineBrightness - 1;
+		assertTicks(TURN, HERE, set, "+line8");
+	}
+
+	@Test
+	void linesCountTowardTheMostThereCanBe() {
+		for (int z = -40; z <= 40; z += 10) {
+			for (int x = -40; x <= 40; x += 10) {
+				set.place(PolePosition.onFloor(x, 1024, z), false, TetherRules.DEFAULT, TestSets.CLEAR);
+			}
+		}
+		config.linesCastLight = true;
+		connect();
+		for (int tick = 0; tick < 70 * TURN; tick++) {
+			tick(HERE, set);
+			assertTrue(lighting.lights() <= TetherLight.MAX_LIGHTS);
+		}
+		assertEquals(TetherLight.MAX_LIGHTS, lighting.lights());
+		assertTrue(inEngine.stream().anyMatch(light -> light.source().isOnLine()));
 	}
 }

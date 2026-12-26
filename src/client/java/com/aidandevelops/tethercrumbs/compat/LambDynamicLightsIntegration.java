@@ -11,8 +11,8 @@ import net.minecraft.core.BlockPos;
 
 import com.aidandevelops.tethercrumbs.TetherCrumbs;
 import com.aidandevelops.tethercrumbs.TetherCrumbsClient;
-import com.aidandevelops.tethercrumbs.client.PoleLight;
 import com.aidandevelops.tethercrumbs.client.PoleLighting;
+import com.aidandevelops.tethercrumbs.client.TetherLight;
 
 /**
  * LambDynamicLights' entrypoint. Only LambDynamicLights loads this class, the only one that refers to it, so the mod
@@ -28,27 +28,27 @@ public final class LambDynamicLightsIntegration implements DynamicLightsInitiali
 	/** Game thread only. */
 	private static final class Engine implements PoleLighting.LightEngine {
 		private final DynamicLightBehaviorManager manager;
-		private final Map<PoleLight, Behavior> behaviors = new HashMap<>();
+		private final Map<TetherLight, Behavior> behaviors = new HashMap<>();
 
 		Engine(DynamicLightBehaviorManager manager) {
 			this.manager = manager;
 		}
 
 		@Override
-		public void add(PoleLight light) {
+		public void add(TetherLight light) {
 			Behavior behavior = new Behavior(light);
 			behaviors.put(light, behavior);
 			manager.add(behavior);
 		}
 
 		@Override
-		public void remove(PoleLight light) {
+		public void remove(TetherLight light) {
 			manager.remove(behaviors.remove(light));
 		}
 	}
 
 	/**
-	 * A light at a pole's head. It never changes: a pole that does gets a new one. The threads that mesh the world ask
+	 * A light at a pole's head or on a line. It never changes: what does gets a new one. The threads that mesh the world ask
 	 * for the light level, the game thread asks for the rest.
 	 */
 	private static final class Behavior implements DynamicLightBehavior {
@@ -59,10 +59,10 @@ public final class LambDynamicLightsIntegration implements DynamicLightsInitiali
 		private final BoundingBox box;
 		private boolean seen;
 
-		Behavior(PoleLight light) {
-			x = light.position().headX();
-			y = light.position().headY();
-			z = light.position().headZ();
+		Behavior(TetherLight light) {
+			x = light.x();
+			y = light.y();
+			z = light.z();
 			brightness = light.brightness();
 			// The source alone, not the space it lights: LambDynamicLights adds the reach of the brightest light.
 			BlockPos block = BlockPos.containing(x, y, z);

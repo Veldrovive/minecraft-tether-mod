@@ -131,6 +131,8 @@ public final class TetherCrumbsConfig {
 	/** Light levels, as of a torch or a lamp. */
 	public int poleBrightness = 8;
 	public int anchorBrightness = 12;
+	public boolean linesCastLight = false;
+	public int lineBrightness = 6;
 
 	/** The colour a pole was last marked with, or null if none ever was. Not a setting: it is kept here to be remembered. */
 	public @Nullable DyeColor lastMarkColor;
@@ -214,5 +216,6 @@ public final class TetherCrumbsConfig {
 		spoolScale = SPOOL_SCALE.clamp(spoolScale, defaults.spoolScale);
 		poleBrightness = BRIGHTNESS.clamp(poleBrightness);
 		anchorBrightness = BRIGHTNESS.clamp(anchorBrightness);
+		lineBrightness = BRIGHTNESS.clamp(lineBrightness);
 	}
 }

@@ -21,6 +21,7 @@ import com.aidandevelops.tethercrumbs.TetherCrumbsConfig;
 import com.aidandevelops.tethercrumbs.TetherCrumbsConfig.Corner;
 import com.aidandevelops.tethercrumbs.client.PlayerConnection;
 import com.aidandevelops.tethercrumbs.client.TetherActions;
+import com.aidandevelops.tethercrumbs.client.TetherLight;
 import com.aidandevelops.tethercrumbs.client.TetherWorld;
 import com.aidandevelops.tethercrumbs.config.ServerRules;
 import com.aidandevelops.tethercrumbs.config.ServerRules.RemovePermission;
@@ -261,6 +262,10 @@ final class SettingsSelfTest extends TrailSelfTest {
 		change("poles cast no light", settings -> settings.polesCastLight = false);
 		script.waitTicks(TICKS_FOR_LIGHT).run(() -> checkLit("no pole is lit", 0))
 				.screenshot("settings-16-night-light-off");
+		change("only lines cast light", settings -> settings.linesCastLight = true);
+		script.waitTicks(TICKS_FOR_LIGHT).run(() -> checkLit("every line is lit", lightsOnLines()))
+				.screenshot("settings-16-night-lines-on");
+		change("lines cast no light", settings -> settings.linesCastLight = false);
 		change("poles as bright as can be, anchors as dark", settings -> {
 			settings.polesCastLight = true;
 			settings.poleBrightness = (int) TetherCrumbsConfig.BRIGHTNESS.max();
@@ -276,6 +281,14 @@ final class SettingsSelfTest extends TrailSelfTest {
 		script.run(() -> TestWorld.lookFrom(client, trail.x(LAST) + 6.0, trail.y() + 4.0, trail.z(LAST), trail.x(0),
 				trail.y(), trail.z(0))).waitTicks(TICKS_TO_ARRIVE).run(() -> checkLit("back in the overworld all "
 				+ "but the first are lit, which is too far away here", POLE_COUNT - 1)).screenshot("settings-18-night-after-nether");
+	}
+
+	private int lightsOnLines() {
+		int lights = 0;
+		for (int pole = 0; pole < LAST; pole++) {
+			lights += TetherLight.countOnLine(set().length(trail.id(pole), trail.id(pole + 1)));
+		}
+		return lights;
 	}
 
 	/** Stands beside the last link and looks at it, with the poles at both its ends in view. */
@@ -303,8 +316,8 @@ final class SettingsSelfTest extends TrailSelfTest {
 	}
 
 	private void checkLit(String what, int expected) {
-		int lit = TetherCrumbsClient.poleLighting().litPoles();
-		TetherCrumbs.LOGGER.info("Self-test: {} poles are registered as lights", lit);
+		int lit = TetherCrumbsClient.poleLighting().lights();
+		TetherCrumbs.LOGGER.info("Self-test: {} lights are on", lit);
 		Script.check(what, lit == expected);
 	}
 }

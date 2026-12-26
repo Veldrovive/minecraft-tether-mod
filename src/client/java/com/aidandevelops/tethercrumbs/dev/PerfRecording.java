@@ -15,7 +15,7 @@ final class PerfRecording {
 			"client.TetherWorld::tick", "client.TetherWorld::showServerSet", "client.ServerTethers::tick",
 			"client.LookedAtPole::tick", "client.TetherKeys::tick", "client.PoleHint::tick",
 			"client.PoleHint::extractRenderState", "client.PlayerConnection::tick", "client.PlayerConnection::check",
-			"client.PoleLighting::tick", "client.PoleLight::around", "client.SpoolHud::extractRenderState",
+			"client.PoleLighting::tick", "client.TetherLight::around", "client.SpoolHud::extractRenderState",
 			"client.PolePicker::pick", "render.TetherRenderer::prepare", "render.TetherRenderer::draw",
 			"render.TetherRenderer::updateLight", "render.TetherRenderer::moveCentre", "render.CellLight::signature",
 			"render.TetherRenderer::buildMeshes", "render.TetherRenderer::findVisibleMeshes", "render.CellGeometry::build",
