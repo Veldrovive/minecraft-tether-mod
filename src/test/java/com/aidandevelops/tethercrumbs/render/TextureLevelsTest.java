@@ -10,8 +10,8 @@ class TextureLevelsTest {
 	void levelsGoDownToASingleTexel() {
 		assertEquals(1, TextureLevels.count(1, 1));
 		assertEquals(3, TextureLevels.count(4, 5));
-		assertEquals(4, TextureLevels.count(3, 8));
-		assertEquals(4, TextureLevels.count(3, 15));
+		assertEquals(2, TextureLevels.count(3, 8));
+		assertEquals(2, TextureLevels.count(3, 15));
 		assertEquals(1, TextureLevels.size(3, 3));
 		assertEquals(2, TextureLevels.size(5, 1));
 	}

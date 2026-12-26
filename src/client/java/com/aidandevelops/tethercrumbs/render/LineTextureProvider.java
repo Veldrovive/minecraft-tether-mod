@@ -16,7 +16,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 /**
- * Loads the texture of a line, of any size, with all its smaller levels down to a single texel, for lines far away. The
+ * Loads the texture of a line, of any size, with its smaller levels down to where the shorter side is a single texel, for lines far away. The
  * game's own loader stops at the first odd width or height, and in the smaller levels gives holes a colour.
  */
 record LineTextureProvider(GpuSampler sampler) implements TextureProvider<TextureContents, TextureResources> {

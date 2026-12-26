@@ -7,9 +7,12 @@ final class TextureLevels {
 	private TextureLevels() {
 	}
 
-	/** How many levels there are, down to the one of a single texel. */
+	/**
+	 * How many levels there are: down to the one where the shorter side is a single texel. The game takes the size of a
+	 * level as the full size shifted right, without a floor of one, so a level past that has no room to write to.
+	 */
 	static int count(int width, int height) {
-		return Integer.SIZE - Integer.numberOfLeadingZeros(Math.max(width, height));
+		return Integer.SIZE - Integer.numberOfLeadingZeros(Math.min(width, height));
 	}
 
 	/** The width or height of a level, as the GPU has it. */
