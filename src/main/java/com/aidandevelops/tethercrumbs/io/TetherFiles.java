@@ -12,26 +12,24 @@ import com.aidandevelops.tethercrumbs.TetherCrumbs;
 import com.aidandevelops.tethercrumbs.core.TetherSnapshot;
 
 /**
- * Tether sets on disk, one compressed NBT file per dimension of a world. Safe to use off the game thread, as long as
+ * Tether sets on disk, one compressed NBT file per dimension of a server without the mod. Safe to use off the game thread, as long as
  * one file is not saved from two threads at once.
  */
 public final class TetherFiles {
-	private static final String FOLDER = "tethercrumbs";
+	private static final String FOLDER = "tethercrumbs/multiplayer";
 
 	private TetherFiles() {
 	}
 
 	/**
-	 * Where a dimension's tethers are kept: {@code <gameDir>/tethercrumbs/<worldKind>/<worldName>/<dimension>.dat}.
+	 * Where a dimension's tethers are kept: {@code <gameDir>/tethercrumbs/multiplayer/<server>/<dimension>.dat}.
 	 * Each part becomes exactly one file name, whatever characters it has, and different parts give different names.
 	 *
-	 * @param worldKind such as {@code singleplayer} or {@code multiplayer}
-	 * @param worldName the save folder or the server address
+	 * @param server    its address
 	 * @param dimension the dimension's id, such as {@code minecraft:overworld}
 	 */
-	public static Path resolve(Path gameDir, String worldKind, String worldName, String dimension) {
-		return gameDir.resolve(FOLDER).resolve(fileName(worldKind)).resolve(fileName(worldName))
-				.resolve(fileName(dimension) + ".dat");
+	public static Path resolve(Path gameDir, String server, String dimension) {
+		return gameDir.resolve(FOLDER).resolve(fileName(server)).resolve(fileName(dimension) + ".dat");
 	}
 
 	/** Percent-encodes what some file system does not allow in a name, including the names "." and "..". */
@@ -88,15 +86,6 @@ public final class TetherFiles {
 	/** Replaces a file in one step, keeping the previous one as the backup. */
 	public static void save(Path file, TetherSnapshot snapshot) throws IOException {
 		ReplacedFile.write(file, backupOf(file), temporary -> NbtIo.writeCompressed(TetherNbt.encode(snapshot), temporary));
-	}
-
-	/** Renames a file and its backup to end in {@code .imported}, because their tethers are now kept somewhere else. */
-	public static void retire(Path file) throws IOException {
-		for (Path old : new Path[] {file, backupOf(file)}) {
-			if (Files.exists(old)) {
-				Files.move(old, old.resolveSibling(old.getFileName() + ".imported"), StandardCopyOption.REPLACE_EXISTING);
-			}
-		}
 	}
 
 	private static Path backupOf(Path file) {

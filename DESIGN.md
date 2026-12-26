@@ -490,8 +490,8 @@ the tethers are in the world save (section 9).
 
 - **Settings:** `config/tethercrumbs.json` in the game folder, written by the mod itself, so it runs without a
   config-screen library.
-- **Tethers:** `tethercrumbs/<world>/<dimension>.dat` in the game folder: `<world>` is `singleplayer/<save folder>`
-  or `multiplayer/<server address>`. One set per entry in the multiplayer list (an entry is known by its address).
+- **Tethers:** `tethercrumbs/multiplayer/<server address>/<dimension>.dat` in the game folder. One set per entry in the
+  multiplayer list (an entry is known by its address).
 - **Every world has its own set** (Aidan's requirement): the file is named by the dimension's id, so the
   Overworld, the Nether, the End, a datapack dimension and each world of a multi-world server (which the server
   presents to the client as a dimension with its own id) are separate. Known limit: a proxy network that puts
@@ -611,11 +611,10 @@ world runs the same server code inside the game, so single player goes through i
 - **Commands.** `/tethercrumbs count`, `clear <radius>`, `clear all [dimension]`, `relink <radius>` and `reload` for operators and the
   console (each answers in one line, with English text for a console or a client without the mod);
   `/tethercrumbs upload` for every player with the mod.
-- **Tethers from before.** A player's own world takes over the local files of that save once, the first time a
-  dimension has no saved set, and renames the old file. On a server, `/tethercrumbs upload` adds the player's local
-  set of that server and dimension to the shared one (at most 5,000 poles at a time, only after the player gives the
-  command, and only with free placing): a pole that would stand too close to one already there, or in its cell, is
-  taken to be that pole, so doing it twice adds nothing; whether blocks are in the way of the links is not tested again.
+- **Tethers from before the server had the mod.** `/tethercrumbs upload` adds the player's local set of that server and
+  dimension to the shared one (at most 5,000 poles at a time, only after the player gives the command, and only with
+  free placing): a pole that would stand too close to one already there, or in its cell, is taken to be that pole, so
+  doing it twice adds nothing; whether blocks are in the way of the links is not tested again.
 - **Protocol** (version 3; version 2 added placing on a face, marks and the link changes, version 3 the kinds of
   pole, free placing and refusals for crafted tethers; Fabric's play payloads, which reach a receiver on the server
   thread). `tethercrumbs:hello`
@@ -749,8 +748,8 @@ its phase is advanced frame by frame.
 6e. Placing on the face looked at, marks, and the linking rule (sections 2 and 3a). **Built**, checked by the
    `mounts`, `marks` and `links` self-tests in single player; version 2 of the protocol has not met a dedicated
    server.
-7. Server side. **Done**: one shared set per dimension in the world save, rules, commands, upload and import of
-   older local tethers; checked by scripted clients on a throwaway dedicated server (section 9).
+7. Server side. **Done**: one shared set per dimension in the world save, rules, commands and the upload of local
+   tethers; checked by scripted clients on a throwaway dedicated server (section 9).
 8. Install into `instances/fabric-26.4/mods`. **Done** on 2026-12-23 with Aidan's go-ahead; the file there is
    replaced with each reviewed build. Still to do: Aidan removes Footsteps Trail once he is happy with the
    tethers.

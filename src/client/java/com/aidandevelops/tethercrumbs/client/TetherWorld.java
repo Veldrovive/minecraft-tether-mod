@@ -221,7 +221,7 @@ public final class TetherWorld {
 	private static Path fileOf(Minecraft client, ClientLevel level) {
 		ServerData server = client.getCurrentServer();
 		// The game always knows the address of a server it joined; the type just does not promise it.
-		return TetherFiles.resolve(FabricLoader.getInstance().getGameDir(), "multiplayer",
+		return TetherFiles.resolve(FabricLoader.getInstance().getGameDir(),
 				server == null ? "unknown" : server.ip, level.dimension().identifier().toString());
 	}
 

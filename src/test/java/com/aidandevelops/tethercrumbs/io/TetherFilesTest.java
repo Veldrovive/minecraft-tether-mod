@@ -31,7 +31,7 @@ class TetherFilesTest {
 
 	@BeforeEach
 	void resolveFile() {
-		file = TetherFiles.resolve(gameDir, "multiplayer", "example.org:25565", "minecraft:overworld");
+		file = TetherFiles.resolve(gameDir, "example.org:25565", "minecraft:overworld");
 	}
 
 	private Set<String> filesPresent() throws IOException {
@@ -43,14 +43,14 @@ class TetherFilesTest {
 	@Test
 	void namesAreSafeAndDistinct() {
 		assertEquals(gameDir.resolve("tethercrumbs/multiplayer/example.org%3A25565/minecraft%3Aoverworld.dat"), file);
-		assertEquals(gameDir.resolve("tethercrumbs/singleplayer/New World (1)/a%3Ab%2Fc.dat"),
-				TetherFiles.resolve(gameDir, "singleplayer", "New World (1)", "a:b/c"));
+		assertEquals(gameDir.resolve("tethercrumbs/multiplayer/New World (1)/a%3Ab%2Fc.dat"),
+				TetherFiles.resolve(gameDir, "New World (1)", "a:b/c"));
 		for (String hostile : new String[] {"..", ".", "", "../..", "/etc", "a\\..\\b", "\0"}) {
-			Path path = TetherFiles.resolve(gameDir, "multiplayer", hostile, "d");
+			Path path = TetherFiles.resolve(gameDir, hostile, "d");
 			assertEquals(path, path.normalize());
 			assertEquals(gameDir.resolve("tethercrumbs/multiplayer"), path.getParent().getParent());
 		}
-		assertNotEquals(TetherFiles.resolve(gameDir, "k", "a:b", "d"), TetherFiles.resolve(gameDir, "k", "a%3Ab", "d"));
+		assertNotEquals(TetherFiles.resolve(gameDir, "a:b", "d"), TetherFiles.resolve(gameDir, "a%3Ab", "d"));
 	}
 
 	@Test

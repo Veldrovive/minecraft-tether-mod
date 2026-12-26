@@ -299,10 +299,6 @@ In single-player and on a server with the mod, in the world save:
 `<save>/dimensions/<namespace>/<dimension>/data/tethercrumbs/tethers.dat`. The game writes it together with the rest of
 the world, and a copy of the save has its tethers. A file that cannot be read is moved aside as `.unreadable`.
 
-Single-player tethers from before the mod kept them in the save, in
-`<game folder>/tethercrumbs/singleplayer/<save folder>`, are moved into the save the first time that it is opened; the
-old files stay beside with `.imported` added to the name.
-
 On a server without the mod, in `<game folder>/tethercrumbs/multiplayer/<server address>/<dimension>.dat`: one file per
 dimension, so the Overworld, the Nether, the End and each world of a multi-world server have their own set. The previous
 file is kept beside it as `.bak`, and a file that cannot be read is moved aside as `.unreadable` instead of being
@@ -459,8 +455,7 @@ held at a wall that is in range while the player is not, on a crafting table, wi
 clicks place a pole, what the spool shows for the place aimed at, and its sign for the pole just placed. It
 saves `screenshots/pickaxe-*.png`. It needs a save without tethers and no `config/tethercrumbs.json`.
 `play-verify`, started after `play`, `mounts` or `marks` on the same save, checks that the same tethers were loaded from the
-save, and then clears them. It also checks the move of old files: before it, put a file with tethers in the old format
-at `<game folder>/tethercrumbs/singleplayer/<save folder>/minecraft%3Athe_nether.dat`.
+save, and then clears them.
 
 `ribbon` lays the same trail and watches where the ribbon to the player meets it: standing beside it at regular steps,
 in every tick of a run past its poles, behind a corner, between two branches, and close up while the line sways. It

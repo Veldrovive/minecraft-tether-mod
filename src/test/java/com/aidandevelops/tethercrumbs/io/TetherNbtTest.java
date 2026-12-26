@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
-import java.util.List;
 import java.util.Random;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -216,13 +215,6 @@ public class TetherNbtTest {
 		ByteArrayOutputStream compressed = new ByteArrayOutputStream();
 		NbtIo.writeCompressed(tag, compressed);
 		return new int[] {plain.size(), compressed.size()};
-	}
-
-	@Test
-	void allPolesCanBeGivenToOnePlayer() throws IOException {
-		TetherSnapshot given = TetherNbt.decode(TetherNbt.encode(sample(50).ownedBy(TestSets.STEVE)));
-		assertEquals(List.of(TestSets.STEVE), given.owners());
-		assertEquals(given.poleCount(), new TetherSet(given).countOwnedBy(TestSets.STEVE));
 	}
 
 	@Test

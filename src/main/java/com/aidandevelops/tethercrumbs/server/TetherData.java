@@ -52,19 +52,15 @@ public final class TetherData extends SavedData {
 		SavedDataStorage storage = level.getDataStorage();
 		TetherData data = storage.get(TYPE);
 		if (data == null) {
-			if (isSaved(level)) {
-				TetherFiles.moveAside(file(level));
+			Path file = file(level);
+			if (Files.exists(file)) {
+				TetherFiles.moveAside(file);
 			}
 			data = storage.computeIfAbsent(TYPE);
 			// Nothing worth a file yet.
 			data.setDirty(false);
 		}
 		return data;
-	}
-
-	/** Whether the world has a file of tethers for this dimension, be it one without any. */
-	public static boolean isSaved(ServerLevel level) {
-		return Files.exists(file(level));
 	}
 
 	private static Path file(ServerLevel level) {

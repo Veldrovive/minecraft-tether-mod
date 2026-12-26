@@ -106,13 +106,6 @@ public final class TetherSnapshot {
 				linkStart, lowerPoles);
 	}
 
-	/** The same poles, all of them placed by one player. */
-	public TetherSnapshot ownedBy(UUID player) {
-		int[] first = new int[poleCount()];
-		return new TetherSnapshot(version, nextId, ids, x, y, z, mount, kind, anchor, mark, first, List.of(player),
-				linkStart, lowerPoles);
-	}
-
 	private static void check(boolean valid, String problem) {
 		if (!valid) {
 			throw new IllegalArgumentException("Invalid tether set: " + problem);

@@ -19,7 +19,6 @@ import com.aidandevelops.tethercrumbs.client.PoleHint;
 import com.aidandevelops.tethercrumbs.client.PoleLighting;
 import com.aidandevelops.tethercrumbs.client.PoleMarking;
 import com.aidandevelops.tethercrumbs.client.ServerTethers;
-import com.aidandevelops.tethercrumbs.client.SingleplayerImport;
 import com.aidandevelops.tethercrumbs.client.SpoolHud;
 import com.aidandevelops.tethercrumbs.client.TetherActions;
 import com.aidandevelops.tethercrumbs.client.TetherCommand;
@@ -79,7 +78,6 @@ public final class TetherCrumbsClient implements ClientModInitializer {
 		PlayerConnection connection = new PlayerConnection(WORLD, RENDERER);
 		ServerTethers serverTethers = new ServerTethers(WORLD, connection.spool());
 		serverTethers.register();
-		SingleplayerImport.register();
 		LookedAtPole lookedAt = new LookedAtPole(WORLD);
 		TetherActions actions = new TetherActions(WORLD, lookedAt, connection.spool());
 		TetherKeys keys = new TetherKeys(actions, new PoleMarking(WORLD, lookedAt, actions));

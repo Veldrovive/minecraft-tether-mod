@@ -64,7 +64,7 @@ final class ServerSelfTest extends TrailSelfTest {
 	}
 
 	private Path ownFile() {
-		return TetherFiles.resolve(client.gameDirectory.toPath(), "multiplayer", server.address(), OVERWORLD);
+		return TetherFiles.resolve(client.gameDirectory.toPath(), server.address(), OVERWORLD);
 	}
 
 	private void uploadOwn() {

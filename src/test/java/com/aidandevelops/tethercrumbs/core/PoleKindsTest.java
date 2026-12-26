@@ -28,7 +28,7 @@ class PoleKindsTest {
 		int drawn = place(PolePosition.onFloor(0, 0, 0), PoleKinds.DRAWN);
 		int tether = place(PolePosition.onFloor(8, 0, 0), PoleKinds.TETHER);
 		int torch = place(PolePosition.onFloor(16, 0, 0), PoleKinds.TORCH_TETHER);
-		TetherSet restored = new TetherSet(set.snapshot().ownedBy(ALEX));
+		TetherSet restored = new TetherSet(set.snapshot());
 		for (TetherSet each : new TetherSet[] {set, restored}) {
 			assertEquals(PoleKinds.DRAWN, each.kind(drawn));
 			assertEquals(PoleKinds.TETHER, each.kind(tether));
