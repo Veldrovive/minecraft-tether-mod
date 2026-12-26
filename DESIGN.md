@@ -186,8 +186,8 @@ restricted to pairs in range and sight.
   change. Beside a settled line a placement casts 1 ray.
 - **Bounds,** for packed clusters only: a change looks at the 48 nearest poles and casts at most 256 rays; what
   is not reached stays as it is until `relink`. Within these bounds the result is exact.
-- **`/tethercrumbs relink <radius>`** applies the rule to every pair around the player: for networks laid under the
-  first rule, and after lowering `L` (links that are now too long go only then, or when a pole comes between). On
+- **`/tethercrumbs relink <radius>`** applies the rule to every pair around the player, for use after
+  lowering `L` (links that are now too long go only then, or when a pole comes between). On
   a server for operators (the owner of a single-player world counts); in the client's own command for its own
   tethers on servers without the mod. Poles in unloaded chunks, and their links, are left as they are. A wall
   built through a line later does not cut it.
@@ -199,7 +199,7 @@ restricted to pairs in range and sight.
   5 ms.
 - **The connection check is unchanged** (8 nearest, 8 rays). "Connected" still means a pole placed now will link;
   the reverse fails only when more than 8 poles are in range and none of the 8 nearest is in sight.
-- There are no settings: "Links per pole" is gone, and old rules and config files that still have it load.
+- There are no settings for it.
 
 **How it came about.** With the first rule (a new pole links to its 4 nearest), poles near each other all linked
 to each other. Aidan compared with Astroneer, which links a new tether only to the closest tether of each
@@ -580,9 +580,8 @@ world runs the same server code inside the game, so single player goes through i
 - **One shared set** for everyone on the server (Aidan's decision), as in Astroneer co-op. Each pole remembers who
   placed it.
 - **Storage.** The game's own saved data, one file per dimension in the world save
-  (`dimensions/<namespace>/<dimension>/data/tethercrumbs/tethers.dat`, format 4: format 2 added the owners, 3 the
-  mounts and marks, 4 the kinds, each left out when no pole has one; older formats still load, an older jar moves
-  a file of a newer format aside as unreadable), so it is
+  (`dimensions/<namespace>/<dimension>/data/tethercrumbs/tethers.dat`, format 4; mounts, marks and kinds are left
+  out when no pole has one, and a file of any other format counts as one that cannot be read), so it is
   written and backed up with the world and obeys `save-off`. There is no `.bak` beside it: the world's backups are
   the backup. A file that cannot be read is moved aside as `.unreadable`.
 - **Joining.** A client with the mod is sent the rules and the whole set of its dimension (about 4 bytes a pole),

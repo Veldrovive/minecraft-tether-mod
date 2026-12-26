@@ -18,19 +18,12 @@ import com.aidandevelops.tethercrumbs.core.TetherSnapshot;
 
 /**
  * The tether set as NBT, for files and the wire: a few arrays instead of a compound per pole, 13 bytes a pole and 4 a
- * link before compression, one more a pole if any is not on a floor, one more if any is a block, and one more if any is marked. Positions
- * are stored as steps from the previous pole and links as how many poles back they reach, which makes a trail nearly
- * the same few numbers over and over and compresses well.
- *
- * <p>Older formats are still read: in format 3 every pole is only drawn, format 2 has only poles on floors and without marks, and format 1, written before there was a server
- * side, no owners either.
+ * link before compression, one more a pole if any is not on a floor, one more if any is a block, and one more if any is
+ * marked. Positions are stored as steps from the previous pole and links as how many poles back they reach, which makes a
+ * trail nearly the same few numbers over and over and compresses well.
  */
 public final class TetherNbt {
 	private static final int FORMAT = 4;
-	private static final int FORMAT_WITHOUT_KINDS = 3;
-	/** Nor marks. */
-	private static final int FORMAT_WITHOUT_MOUNTS = 2;
-	private static final int FORMAT_WITHOUT_OWNERS = 1;
 
 	private static final String FORMAT_KEY = "format";
 	private static final String NEXT_ID = "nextId";
@@ -132,19 +125,18 @@ public final class TetherNbt {
 		return tag;
 	}
 
-	/** @throws IOException if the tag is not a valid tether set of a known format */
+	/** @throws IOException if the tag is not a valid tether set of this format */
 	public static TetherSnapshot decode(CompoundTag tag) throws IOException {
 		int format = tag.getIntOr(FORMAT_KEY, 0);
-		require(format >= FORMAT_WITHOUT_OWNERS && format <= FORMAT, "unknown format " + format);
+		require(format == FORMAT, "unknown format " + format);
 		int[] x = runningSum(intArray(tag, X_STEPS));
 		int[] y = runningSum(intArray(tag, Y_STEPS));
 		int[] z = runningSum(intArray(tag, Z_STEPS));
 		int poles = x.length;
 
-		boolean plain = format <= FORMAT_WITHOUT_MOUNTS;
-		byte[] mounts = plain ? new byte[poles] : bytesOrZeros(tag, MOUNTS, poles);
-		byte[] kinds = format <= FORMAT_WITHOUT_KINDS ? new byte[poles] : bytesOrZeros(tag, KINDS, poles);
-		byte[] marks = plain ? new byte[poles] : bytesOrZeros(tag, MARKS, poles);
+		byte[] mounts = bytesOrZeros(tag, MOUNTS, poles);
+		byte[] kinds = bytesOrZeros(tag, KINDS, poles);
+		byte[] marks = bytesOrZeros(tag, MARKS, poles);
 
 		boolean[] anchor = new boolean[poles];
 		for (int pole : intArray(tag, ANCHORS)) {
@@ -153,13 +145,7 @@ public final class TetherNbt {
 		}
 
 		int[] owner = new int[poles];
-		List<UUID> owners = List.of();
-		if (format == FORMAT_WITHOUT_OWNERS) {
-			Arrays.fill(owner, TetherSnapshot.NO_OWNER);
-		} else {
-			owners = owners(intArray(tag, OWNERS));
-			fillRuns(owner, intArray(tag, OWNER_RUNS), 0);
-		}
+		fillRuns(owner, intArray(tag, OWNER_RUNS), 0);
 
 		byte[] linkCounts = byteArray(tag, LINK_COUNTS);
 		require(linkCounts.length == poles, "array lengths differ");
@@ -178,8 +164,8 @@ public final class TetherNbt {
 		int[] ids = new int[poles];
 		fillRuns(ids, intArray(tag, ID_RUNS), 1);
 		try {
-			return TetherSnapshot.of(tag.getIntOr(NEXT_ID, 0), ids, x, y, z, mounts, kinds, anchor, marks, owner, owners,
-					linkStart, lowerPoles);
+			return TetherSnapshot.of(tag.getIntOr(NEXT_ID, 0), ids, x, y, z, mounts, kinds, anchor, marks, owner,
+					owners(intArray(tag, OWNERS)), linkStart, lowerPoles);
 		} catch (IllegalArgumentException e) {
 			throw new IOException(e.getMessage(), e);
 		}

@@ -541,7 +541,7 @@ public final class TetherSet {
 
 	/**
 	 * Decides anew about all links with an end whose base is within a radius of a point, for links that were made by other
-	 * rules. Those of poles where nothing is known about the blocks stay as they are.
+	 * limits. Those of poles where nothing is known about the blocks stay as they are.
 	 */
 	public LinkChanges relink(double px, double py, double pz, double radius, TetherRules rules, SightTest sight) {
 		IntArrayList poles = slotsNear(px, py, pz, radius);

@@ -53,12 +53,11 @@ class ServerRulesTest {
 				"""));
 	}
 
-	/** From before links were made by the present rule. */
 	@Test
-	void rulesThatAreGoneAreIgnored() throws IOException {
-		String old = "{\"linkDistance\": 20, \"linksPerPole\": 4, \"smallestLoop\": \"any\", \"polesCastLight\": false}";
-		assertEquals(new ServerRules(20, false, 0, RemovePermission.ANYONE, false), read(old));
-		assertEquals(old, Files.readString(file));
+	void whatIsNoRuleIsIgnoredAndLeftInTheFile() throws IOException {
+		String more = "{\"linkDistance\": 20, \"motto\": \"any\", \"polesCastLight\": false}";
+		assertEquals(new ServerRules(20, false, 0, RemovePermission.ANYONE, false), read(more));
+		assertEquals(more, Files.readString(file));
 	}
 
 	@Test

@@ -2,7 +2,6 @@ package com.aidandevelops.tethercrumbs.io;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -11,14 +10,12 @@ import java.util.Random;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tethercrumbs.core.Marks;
-import com.aidandevelops.tethercrumbs.core.Mount;
 import com.aidandevelops.tethercrumbs.core.PoleKinds;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 import com.aidandevelops.tethercrumbs.core.TestSets;
@@ -117,7 +114,7 @@ public class TetherNbtTest {
 		assertSame(marked, read);
 		assertEquals(3, new TetherSet(read).mark(3));
 		// A byte a pole, and nothing more than the empty array when there are none.
-		assertEquals(marked.poleCount(), sizes(TetherNbt.encode(marked))[0] - sizes(TetherNbt.encode(without))[0]);
+		assertEquals(marked.poleCount(), size(TetherNbt.encode(marked)) - size(TetherNbt.encode(without)));
 	}
 
 	@Test
@@ -133,88 +130,14 @@ public class TetherNbtTest {
 		assertSame(mixed.snapshot(), read);
 		assertEquals(PoleKinds.TORCH_TETHER, new TetherSet(read).kind(2));
 		// A byte a pole, and nothing more than the empty array when all are drawn.
-		assertEquals(300, sizes(TetherNbt.encode(mixed.snapshot()))[0] - sizes(TetherNbt.encode(drawn.snapshot()))[0]);
+		assertEquals(300, size(TetherNbt.encode(mixed.snapshot())) - size(TetherNbt.encode(drawn.snapshot())));
 		assertEquals(0, TetherNbt.encode(drawn.snapshot()).getByteArray("kinds").orElseThrow().length);
 	}
 
-	/** Format 3, which had mounts and marks. An older jar in turn refuses the number of this one. */
-	@Test
-	void readsTheFormatWithoutKinds() throws IOException {
-		TetherSet set = new TetherSet();
-		set.place(new PolePosition(3, 1000, -4, Mount.WEST, 7), true, TetherRules.DEFAULT, TestSets.CLEAR);
-		set.place(PolePosition.onFloor(9, 1001, -4), false, TetherRules.DEFAULT, TestSets.CLEAR);
-		set.setMark(1, 5);
-		CompoundTag tag = TetherNbt.encode(set.snapshot());
-		assertEquals(4, tag.getIntOr("format", 0));
-		tag.putInt("format", 3);
-		tag.remove("kinds");
-		assertSame(set.snapshot(), TetherNbt.decode(tag));
-	}
-
-	/** What the mod wrote before poles had mounts: three poles in a row, 0, 1 and 3, the first an anchor. */
-	private static CompoundTag formatTwo() {
-		CompoundTag tag = new CompoundTag();
-		tag.putInt("format", 2);
-		tag.putInt("nextId", 5);
-		tag.putIntArray("idRuns", new int[] {0, 2, 3, 1});
-		tag.putIntArray("x", new int[] {-7, 10, 10});
-		tag.putIntArray("y", new int[] {1032, -8, 0});
-		tag.putIntArray("z", new int[] {4, 0, -1});
-		tag.putIntArray("anchors", new int[] {0});
-		tag.putIntArray("owners", UUIDUtil.uuidToIntArray(TestSets.ALEX));
-		tag.putIntArray("ownerRuns", new int[] {0, 2, -1, 1});
-		tag.putByteArray("linkCounts", new byte[] {0, 1, 1});
-		tag.putIntArray("links", new int[] {1, 1});
-		return tag;
-	}
-
-	private static void assertIsTheRow(TetherSnapshot row, @Nullable UUID owner) {
-		TetherSet set = new TetherSet(row);
-		assertEquals(3, set.poleCount());
-		assertEquals(2, set.linkCount());
-		assertEquals(5, set.nextId());
-		assertEquals(PolePosition.onFloor(-7, 1032, 4), set.position(0));
-		assertEquals(PolePosition.onFloor(3, 1024, 4), set.position(1));
-		assertEquals(PolePosition.onFloor(13, 1024, 3), set.position(3));
-		assertTrue(set.isAnchor(0));
-		assertEquals(Marks.NONE, set.mark(0));
-		assertEquals(owner, set.owner(1));
-	}
-
-	@Test
-	void readsTheFormatWithoutMounts() throws IOException {
-		assertIsTheRow(TetherNbt.decode(formatTwo()), TestSets.ALEX);
-	}
-
-	@Test
-	void readsTheFormatWithoutOwners() throws IOException {
-		CompoundTag tag = formatTwo();
-		tag.putInt("format", 1);
-		tag.remove("owners");
-		tag.remove("ownerRuns");
-		assertIsTheRow(TetherNbt.decode(tag), null);
-	}
-
-	@Test
-	void aSetOfDrawnPolesOnFloorsWithoutMarksCostsAFewBytesMoreThanInFormatTwo() throws IOException {
-		CompoundTag tag = TetherNbt.encode(sample(5000));
-		int[] now = sizes(tag);
-		tag.putInt("format", 2);
-		tag.remove("mounts");
-		tag.remove("kinds");
-		tag.remove("marks");
-		int[] before = sizes(tag);
-		assertTrue(now[0] - before[0] <= 48, now[0] - before[0] + " bytes more");
-		assertTrue(now[1] - before[1] <= 48, now[1] - before[1] + " bytes more, compressed");
-	}
-
-	/** As they are, and compressed. */
-	private static int[] sizes(CompoundTag tag) throws IOException {
+	private static int size(CompoundTag tag) throws IOException {
 		ByteArrayOutputStream plain = new ByteArrayOutputStream();
 		NbtIo.write(tag, new DataOutputStream(plain));
-		ByteArrayOutputStream compressed = new ByteArrayOutputStream();
-		NbtIo.writeCompressed(tag, compressed);
-		return new int[] {plain.size(), compressed.size()};
+		return plain.size();
 	}
 
 	@Test

@@ -338,9 +338,8 @@ console and RCON, and the owner of a single-player world, except `upload`:
 | `/tethercrumbs upload` | For every player: add the tethers this client kept for this server and dimension before the server had the mod, up to 5,000 at once. The local file stays |
 
 A client and a server with versions of the mod that do not understand each other show no tethers; the client says so
-when joining. Poles on walls and ceilings and marks changed what they say to each other: a build with them and one from
-before do not go together, so replace the jar on both sides. The newer build reads the older files, but an older build cannot
-read a file that this one has written, and moves it aside as `.unreadable`.
+when joining. Replace the jar on both sides together. A file of tethers in the format of another version cannot be read, and is moved
+aside as `.unreadable`.
 
 ## Status
 

@@ -174,15 +174,6 @@ class TetherCrumbsConfigTest {
 		assertSameSettings(expected, read("{\"linkDistance\": 20, \"unknownSetting\": 1}"));
 	}
 
-	/** From before links were made by the present rule. They are gone when the file is next written. */
-	@Test
-	void settingsThatAreGoneAreIgnored() throws IOException {
-		TetherCrumbsConfig config = read("{\"linkDistance\": 20, \"linksPerPole\": 2, \"smallestLoop\": 3}");
-		assertEquals(20, config.linkDistance);
-		JsonFile.write(file, config);
-		assertFalse(Files.readString(file).contains("linksPerPole") || Files.readString(file).contains("smallestLoop"));
-	}
-
 	@Test
 	void withoutAUsableFileThereAreTheDefaults() throws IOException {
 		assertSameSettings(new TetherCrumbsConfig(), TetherCrumbsConfig.read(file, false));
