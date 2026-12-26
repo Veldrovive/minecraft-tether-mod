@@ -12,6 +12,7 @@ import net.minecraft.resources.Identifier;
 
 import com.aidandevelops.tethercrumbs.TetherCrumbs;
 import com.aidandevelops.tethercrumbs.TetherCrumbsConfig;
+import com.aidandevelops.tethercrumbs.client.BlockPoles;
 import com.aidandevelops.tethercrumbs.render.CellGeometry;
 import com.aidandevelops.tethercrumbs.render.LightSource;
 import com.aidandevelops.tethercrumbs.render.TetherRenderer;
@@ -189,7 +190,7 @@ final class BenchmarkSelfTest implements ClientTickEvents.EndTick {
 		int[] cells = {0};
 		long start = System.nanoTime();
 		measured.tethers.set.forEachCell(cell -> {
-			CellGeometry.build(measured.tethers.set, cell, TetherCrumbsConfig.get(), LightSource.NONE).close();
+			CellGeometry.build(measured.tethers.set, cell, TetherCrumbsConfig.get(), BlockPoles.hasBlocks(), LightSource.NONE).close();
 			cells[0]++;
 		});
 		TetherCrumbs.LOGGER.info("Benchmark {}: building the geometry of all {} cells took {} ms", measured.name,

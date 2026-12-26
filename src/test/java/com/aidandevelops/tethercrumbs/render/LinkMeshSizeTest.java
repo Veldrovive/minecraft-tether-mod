@@ -92,7 +92,7 @@ class LinkMeshSizeTest {
 			return;
 		}
 		links++;
-		try (CellGeometry geometry = CellGeometry.build(set, set.cellOf(0), config, LightSource.NONE)) {
+		try (CellGeometry geometry = CellGeometry.build(set, set.cellOf(0), config, false, LightSource.NONE)) {
 			int ribbonEnd = CellGeometry.ORIGIN_BYTES + geometry.ribbonVertices * RibbonShape.VERTEX_BYTES;
 			boolean exact = geometry.data.limit() == ribbonEnd + geometry.poleVertices * PoleShape.VERTEX_BYTES
 					&& geometry.data.limit() == geometry.data.capacity()

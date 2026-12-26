@@ -7,6 +7,7 @@ import net.minecraft.world.phys.AABB;
 import org.lwjgl.system.MemoryUtil;
 
 import com.aidandevelops.tethercrumbs.TetherCrumbsConfig;
+import com.aidandevelops.tethercrumbs.client.BlockPoles;
 import com.aidandevelops.tethercrumbs.core.Marks;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 import com.aidandevelops.tethercrumbs.core.TetherCell;
@@ -40,10 +41,11 @@ public final class CellGeometry implements AutoCloseable {
 	/**
 	 * Reads a cell's poles and links straight from the set. The cell must hold at least one pole.
 	 *
-	 * @param light only asked where the style is lit by the world
+	 * @param hasBlocks whether poles of the kinds that are blocks are there as such, so that the game draws them
+	 * @param light     only asked where the style is lit by the world
 	 */
-	public static CellGeometry build(TetherSet set, long cell, TetherCrumbsConfig config, LightSource light) {
-		Builder builder = new Builder(set, cell, config, light);
+	public static CellGeometry build(TetherSet set, long cell, TetherCrumbsConfig config, boolean hasBlocks, LightSource light) {
+		Builder builder = new Builder(set, cell, config, hasBlocks, light);
 		set.forEachLinkIn(cell, builder::countLink);
 		set.forEachPoleIn(cell, builder::countPole);
 		builder.allocate();
@@ -66,6 +68,7 @@ public final class CellGeometry implements AutoCloseable {
 
 		private final TetherSet set;
 		private final TetherStyle style;
+		private final boolean hasBlocks;
 		private final LightSource light;
 		private final int droopPercent;
 		private final int bandColor;
@@ -86,8 +89,9 @@ public final class CellGeometry implements AutoCloseable {
 		private double maxY = Double.NEGATIVE_INFINITY;
 		private double maxZ = Double.NEGATIVE_INFINITY;
 
-		Builder(TetherSet set, long cell, TetherCrumbsConfig config, LightSource light) {
+		Builder(TetherSet set, long cell, TetherCrumbsConfig config, boolean hasBlocks, LightSource light) {
 			this.set = set;
+			this.hasBlocks = hasBlocks;
 			style = config.style;
 			LightSource source = style.lit ? light : LightSource.NONE;
 			this.light = (x, y, z) -> {
@@ -114,10 +118,17 @@ public final class CellGeometry implements AutoCloseable {
 		}
 
 		void countPole(int id) {
-			poleVertices += style.shape(set.kind(id), set.isAnchor(id)).vertices();
-			if (set.mark(id) != Marks.NONE) {
-				poleVertices += style.mark.vertices();
+			boolean isBlock = isBlock(id);
+			if (!isBlock) {
+				poleVertices += style.shape(set.kind(id), set.isAnchor(id)).vertices();
 			}
+			if (set.mark(id) != Marks.NONE) {
+				poleVertices += style.mark(isBlock).vertices();
+			}
+		}
+
+		private boolean isBlock(int id) {
+			return BlockPoles.isBlock(set.kind(id), hasBlocks);
 		}
 
 		void allocate() {
@@ -163,10 +174,13 @@ public final class CellGeometry implements AutoCloseable {
 			double y = pole.baseY() - originY;
 			double z = pole.baseZ() - originZ;
 			int lightAtHead = light.at(pole.headX(), pole.headY(), pole.headZ());
-			style.shape(kind, anchor).write(data, x, y, z, pole.mount(), anchor ? anchorColor : bandColor, lightAtHead);
+			boolean isBlock = isBlock(id);
+			if (!isBlock) {
+				style.shape(kind, anchor).write(data, x, y, z, pole.mount(), anchor ? anchorColor : bandColor, lightAtHead);
+			}
 			int mark = set.mark(id);
 			if (mark != Marks.NONE) {
-				style.mark.write(data, x, y, z, pole.mount(), MarkColors.rgb(mark), lightAtHead);
+				style.mark(isBlock).write(data, x, y, z, pole.mount(), MarkColors.rgb(mark), lightAtHead);
 			}
 			AABB box = PoleShape.bounds(pole, kind, anchor, PoleShape.MAX_RADIUS).move(-originX, -originY, -originZ);
 			include(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);

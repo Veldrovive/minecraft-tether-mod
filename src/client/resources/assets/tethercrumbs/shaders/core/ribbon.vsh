@@ -29,9 +29,9 @@ layout(location = 0) out float sphericalVertexDistance;
 layout(location = 1) out float cylindricalVertexDistance;
 layout(location = 2) out float across;
 layout(location = 3) out float pathDistance;
+layout(location = 4) out float along;
 #ifdef LIT
-layout(location = 4) out vec4 lightColor;
-layout(location = 5) out float along;
+layout(location = 5) out vec4 lightColor;
 #endif
 
 // Below this a distant ribbon would fall between pixels and break up into dots.
@@ -94,9 +94,9 @@ void main() {
 
     across = TangentSide.w;
     pathDistance = PathDistance;
+    along = PlaceLength.x * PlaceLength.y * MAX_LENGTH;
 #ifdef LIT
     lightColor = sample_lightmap(Sampler2, Light);
-    along = PlaceLength.x * PlaceLength.y * MAX_LENGTH;
 #endif
     vec3 corner = centre + offset * across * halfWidth;
     gl_Position = ProjMat * ViewMat * vec4(corner, 1.0);

@@ -26,7 +26,7 @@ class CellLightTest {
 	private void assertSameAsTheMesh(String what) {
 		CellLight cellLight = new CellLight();
 		set.forEachCell(cell -> {
-			try (CellGeometry geometry = CellGeometry.build(set, cell, config, light)) {
+			try (CellGeometry geometry = CellGeometry.build(set, cell, config, false, light)) {
 				assertEquals(geometry.lightSignature, cellLight.signature(set, cell, light), what);
 			}
 		});

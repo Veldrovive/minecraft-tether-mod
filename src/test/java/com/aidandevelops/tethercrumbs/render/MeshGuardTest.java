@@ -60,7 +60,7 @@ class MeshGuardTest {
 	private CellGeometry overflowing(TetherSet set) {
 		config.style = TetherStyle.ROPE;
 		set.setMark(0, 0);
-		return CellGeometry.build(set, set.cellOf(0), config, (x, y, z) -> {
+		return CellGeometry.build(set, set.cellOf(0), config, false, (x, y, z) -> {
 			set.setMark(0, 1);
 			return 0;
 		});
@@ -86,7 +86,7 @@ class MeshGuardTest {
 		TetherSet set = onePole(0);
 		assertNull(guard.build(set.cellOf(0), () -> overflowing(set)));
 		try (CellGeometry geometry = guard.build(set.cellOf(0),
-				() -> CellGeometry.build(set, set.cellOf(0), config, LightSource.NONE))) {
+				() -> CellGeometry.build(set, set.cellOf(0), config, false, LightSource.NONE))) {
 			assertNotNull(geometry);
 		}
 	}
@@ -97,7 +97,7 @@ class MeshGuardTest {
 		TetherSet set = onePole(0);
 		set.setMark(0, 1);
 		config.style = TetherStyle.ROPE;
-		assertNull(guard.build(set.cellOf(0), () -> CellGeometry.build(set, set.cellOf(0), config, (x, y, z) -> {
+		assertNull(guard.build(set.cellOf(0), () -> CellGeometry.build(set, set.cellOf(0), config, false, (x, y, z) -> {
 			set.setMark(0, 0);
 			return 0;
 		})));

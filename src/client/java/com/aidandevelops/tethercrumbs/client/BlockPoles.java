@@ -43,7 +43,8 @@ public final class BlockPoles {
 		return isBlock(kind, HAS_BLOCKS);
 	}
 
-	static boolean isBlock(int kind, boolean hasBlocks) {
+	/** @param hasBlocks whether the mod with the tethers that can be crafted is there */
+	public static boolean isBlock(int kind, boolean hasBlocks) {
 		return hasBlocks && PoleKinds.isBlock(kind);
 	}
 

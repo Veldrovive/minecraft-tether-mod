@@ -29,6 +29,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tethercrumbs.TetherCrumbsConfig;
+import com.aidandevelops.tethercrumbs.client.BlockPoles;
 import com.aidandevelops.tethercrumbs.core.SightTest;
 import com.aidandevelops.tethercrumbs.core.TetherCell;
 import com.aidandevelops.tethercrumbs.core.TetherListener;
@@ -152,6 +153,7 @@ public final class TetherRenderer {
 	private int cellRange = rangeInCells();
 	/** Made when first needed, because there is no GPU device yet when mods load. */
 	private @Nullable FrameUniforms uniforms;
+	private @Nullable StyleTextures textures;
 	private @Nullable PlayerRibbon playerRibbon;
 	private int drawCalls;
 	private long buildNanos;
@@ -273,6 +275,7 @@ public final class TetherRenderer {
 		int maxIndices = findVisibleMeshes(camera.cullFrustum);
 		if (uniforms == null) {
 			uniforms = new FrameUniforms();
+			textures = new StyleTextures();
 		}
 		DeltaTracker tracker = Minecraft.getInstance().getDeltaTracker();
 		uniforms.advanceWaves(clock.seconds(tracker));
@@ -287,6 +290,8 @@ public final class TetherRenderer {
 		// Grows the game's shared index buffer now if it must: that is not possible inside the render pass.
 		RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).getBuffer(maxIndices);
 		uniforms.write(RenderSystem.getModelViewStack());
+		// Uploads them when they are first needed, which is not possible inside the render pass either.
+		textures.select(config.style);
 	}
 
 	/** Lets go of the cells that are now out of range and takes in those that are new. */
@@ -371,7 +376,7 @@ public final class TetherRenderer {
 			return;
 		}
 		try (CellGeometry geometry = guard.build(cell.key,
-				() -> CellGeometry.build(tethers, cell.key, config, lightSource()))) {
+				() -> CellGeometry.build(tethers, cell.key, config, BlockPoles.hasBlocks(), lightSource()))) {
 			if (geometry != null) {
 				cell.mesh = new CellMesh(geometry);
 			}
@@ -445,11 +450,13 @@ public final class TetherRenderer {
 					RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
 		}
 
+		textures.bindPole(pass);
 		pass.setPipeline(RenderSystem.getCompiledPipeline(TetherPipelines.pole(style), pass.activeSubpass()));
 		for (int i = 0; i < visibleMeshes.size(); i++) {
 			CellMesh mesh = visibleMeshes.get(i);
 			drawQuads(pass, mesh.origin, mesh.poles, mesh.poleIndices);
 		}
+		textures.bindLine(pass);
 		pass.setPipeline(RenderSystem.getCompiledPipeline(TetherPipelines.line(style), pass.activeSubpass()));
 		for (int i = 0; i < visibleMeshes.size(); i++) {
 			CellMesh mesh = visibleMeshes.get(i);

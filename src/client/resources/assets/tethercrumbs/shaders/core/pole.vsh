@@ -12,8 +12,9 @@
 layout(location = 0) in vec3 Position;
 layout(location = 1) in vec4 Color;
 layout(location = 2) in ivec3 CellOrigin;
+layout(location = 3) in vec2 TexturePlace;
 #ifdef LIT
-layout(location = 3) in ivec2 Light;
+layout(location = 4) in ivec2 Light;
 
 uniform sampler2D Sampler2;
 #endif
@@ -21,6 +22,7 @@ uniform sampler2D Sampler2;
 layout(location = 0) out float sphericalVertexDistance;
 layout(location = 1) out float cylindricalVertexDistance;
 layout(location = 2) out vec4 vertexColor;
+layout(location = 3) out vec2 texturePlace;
 
 void main() {
     vec3 pos = Position + vec3(CellOrigin - CameraBlockPos) + CameraOffset;
@@ -29,6 +31,7 @@ void main() {
     sphericalVertexDistance = fog_spherical_distance(pos);
     cylindricalVertexDistance = fog_cylindrical_distance(pos);
     vertexColor = Color;
+    texturePlace = TexturePlace;
 #ifdef LIT
     vertexColor *= sample_lightmap(Sampler2, Light);
 #endif

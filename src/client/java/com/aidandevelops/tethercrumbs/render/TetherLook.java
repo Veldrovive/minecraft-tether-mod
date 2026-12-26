@@ -34,11 +34,8 @@ public final class TetherLook {
 	/** Where the ribbon to the player ends, as a fraction of the player's height. */
 	public static final double WAIST_HEIGHT = 0.55;
 
+	/** Of the post of the small poles on the screen. */
 	public static final int POST_COLOR = 0x4A505C;
-	public static final int HEAD_COLOR = 0x23262E;
-	/** What burns on a torch tether, and its flame: more orange than the gold that anchors have. */
-	public static final int COAL_COLOR = 0x26211E;
-	public static final int FLAME_COLOR = 0xFFA63A;
 	/** How much white is mixed into the tether colour for a pole's band, which looks darker than a ribbon's white core. */
 	public static final float BAND_WHITENESS = 0.25F;
 

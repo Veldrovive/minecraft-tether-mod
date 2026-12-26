@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
+import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.phys.AABB;
@@ -27,6 +28,8 @@ class CellGeometryTest {
 	/** Block light that tells where it was asked for, along x. */
 	private static final LightSource LIGHT = (x, y, z) -> LightCoordsUtil.smoothPack((int) x, 240);
 
+	private static final PoleShape.Patch PATCH = new PoleShape.Patch(4, 8, 2, 6);
+
 	private final TetherSet set = new TetherSet();
 	private final TetherCrumbsConfig config = new TetherCrumbsConfig();
 
@@ -40,7 +43,7 @@ class CellGeometryTest {
 	}
 
 	private CellGeometry build(long cell) {
-		return CellGeometry.build(set, cell, config, LIGHT);
+		return CellGeometry.build(set, cell, config, false, LIGHT);
 	}
 
 	@Test
@@ -97,7 +100,7 @@ class CellGeometryTest {
 		place(0, 0, true);
 		place(8, 0, false);
 		config.droopPercent = 0;
-		config.tetherColor = 0xFFFFFF;
+		config.tetherColor = 0x405060;
 		config.anchorColor = 0x102030;
 		try (CellGeometry geometry = build(TetherCell.containing(0, 64 * 16, 0))) {
 			for (int vertex = 0; vertex < geometry.ribbonVertices; vertex++) {
@@ -106,7 +109,7 @@ class CellGeometryTest {
 			}
 			// The poles of a cell come in no particular order.
 			assertTrue(hasPoleVertexOf(geometry, 0x102030));
-			assertTrue(hasPoleVertexOf(geometry, 0xFFFFFF));
+			assertTrue(hasPoleVertexOf(geometry, ARGB.srgbLerp(TetherLook.BAND_WHITENESS, 0x405060, 0xFFFFFF)));
 			assertFalse(hasPoleVertexOf(geometry, TetherLook.DEFAULT_ANCHOR_COLOR));
 		}
 	}
@@ -196,10 +199,10 @@ class CellGeometryTest {
 
 	private void checkSizeAndAnchor(TetherStyle style, int kind) {
 		config.style = style;
-		config.anchorColor = 0xFFFFFF;
+		config.anchorColor = 0x102030;
 		for (boolean anchor : new boolean[] {false, true}) {
 			TetherSet single = single(PolePosition.onFloor(0, 0, 0), kind, anchor);
-			try (CellGeometry geometry = CellGeometry.build(single, TetherCell.containing(0, 0, 0), config, LIGHT)) {
+			try (CellGeometry geometry = CellGeometry.build(single, TetherCell.containing(0, 0, 0), config, false, LIGHT)) {
 				float top = 0;
 				for (int vertex = 0; vertex < geometry.poleVertices; vertex++) {
 					int start = CellGeometry.ORIGIN_BYTES + vertex * PoleShape.VERTEX_BYTES;
@@ -209,7 +212,7 @@ class CellGeometryTest {
 					top = Math.max(top, geometry.data.getFloat(start + 4));
 				}
 				assertEquals(PoleShape.height(kind, anchor), top, 1e-6, style.name());
-				assertEquals(anchor, hasPoleVertexOf(geometry, 0xFFFFFF), style.name());
+				assertEquals(anchor, hasPoleVertexOf(geometry, 0x102030), style.name());
 			}
 		}
 	}
@@ -232,17 +235,15 @@ class CellGeometryTest {
 					PolePosition pole = new PolePosition(5, 70, 6, mount, 0);
 					assertEquals(style.shape(PoleKinds.DRAWN, anchor), style.shape(PoleKinds.TETHER, anchor), what);
 					TetherSet torch = single(pole, PoleKinds.TORCH_TETHER, anchor);
-					try (CellGeometry geometry = CellGeometry.build(torch, torch.cellOf(0), config, dark)) {
+					try (CellGeometry geometry = CellGeometry.build(torch, torch.cellOf(0), config, false, dark)) {
 						assertEquals(style.shape(PoleKinds.TORCH_TETHER, anchor).vertices(), geometry.poleVertices, what);
-						assertTrue(hasPoleVertexOf(geometry, TetherLook.FLAME_COLOR), what);
-						// On other mounts the side that is not shaded can be the hidden one.
-						assertTrue(mount != Mount.FLOOR || hasPoleVertexOf(geometry, TetherLook.COAL_COLOR), what);
 						// The flame is the last box, without its underside.
 						int flame = geometry.poleVertices - 5 * CellGeometry.VERTICES_PER_QUAD;
 						for (int vertex = 0; vertex < geometry.poleVertices; vertex++) {
 							int start = CellGeometry.ORIGIN_BYTES + vertex * PoleShape.VERTEX_BYTES;
 							if (vertex >= flame) {
-								assertEquals((byte) (TetherLook.FLAME_COLOR >> 8), geometry.data.get(start + 13), what);
+								// Not shaded on any side.
+								assertEquals((byte) 0xFF, geometry.data.get(start + 13), what);
 								assertEquals(15 << 4, geometry.data.getShort(start + 16), what);
 							} else if (style.lit) {
 								assertEquals(2 << 4, geometry.data.getShort(start + 16), what);
@@ -287,7 +288,7 @@ class CellGeometryTest {
 	private AABB poleBox(PolePosition position, int kind, boolean anchor) {
 		TetherSet single = single(position, kind, anchor);
 		AABB box = null;
-		try (CellGeometry geometry = CellGeometry.build(single, single.cellOf(0), config, LIGHT)) {
+		try (CellGeometry geometry = CellGeometry.build(single, single.cellOf(0), config, false, LIGHT)) {
 			for (int vertex = 0; vertex < geometry.poleVertices; vertex++) {
 				int start = CellGeometry.ORIGIN_BYTES + vertex * PoleShape.VERTEX_BYTES;
 				float x = geometry.data.getFloat(start);
@@ -304,7 +305,7 @@ class CellGeometryTest {
 	/** One box, so that its corners can be told by hand: 0.1 to 0.2, 0.7 to 1 up, 0.3 to 0.4. */
 	@Test
 	void aBoxIsTurnedWithThePoleAndNotMirrored() {
-		PoleShape shape = new PoleShape(PoleShape.box(0.1, 0.7, 0.3, 0.2, 1, 0.4, 0xFFFFFF));
+		PoleShape shape = new PoleShape(PoleShape.box(0.1, 0.7, 0.3, 0.2, 1, 0.4, PoleShape.PLAIN, PATCH));
 		assertCorners(shape, Mount.FLOOR, 0.1, 0.7, 0.3, 0.2, 1, 0.4);
 		assertCorners(shape, Mount.CEILING, 0.1, -1, -0.4, 0.2, -0.7, -0.3);
 		assertCorners(shape, Mount.NORTH, 0.1, 0.3, -1, 0.2, 0.4, -0.7);
@@ -346,6 +347,69 @@ class CellGeometryTest {
 		}
 	}
 
+	/** The game draws those that are blocks. */
+	@Test
+	void ofAPoleThatIsABlockOnlyTheMarkIsDrawn() {
+		for (TetherStyle style : TetherStyle.values()) {
+			config.style = style;
+			for (int kind : new int[] {PoleKinds.TETHER, PoleKinds.TORCH_TETHER}) {
+				TetherSet single = single(PolePosition.onFloor(0, 0, 0), kind, true);
+				assertPoleVertices(0, single, true);
+				assertPoleVertices(style.shape(kind, true).vertices(), single, false);
+				single.setMark(0, MarkColors.markOf(DyeColor.LIME));
+				assertPoleVertices(style.mark(true).vertices(), single, true);
+			}
+			TetherSet drawn = single(PolePosition.onFloor(0, 0, 0), PoleKinds.DRAWN, false);
+			assertPoleVertices(style.shape(PoleKinds.DRAWN, false).vertices(), drawn, true);
+		}
+	}
+
+	private void assertPoleVertices(int expected, TetherSet single, boolean hasBlocks) {
+		try (CellGeometry geometry = CellGeometry.build(single, single.cellOf(0), config, hasBlocks, LIGHT)) {
+			assertEquals(expected, geometry.poleVertices);
+			assertTrue(geometry.bounds.getYsize() >= 1);
+			assertEquals(CellGeometry.ORIGIN_BYTES + expected * PoleShape.VERTEX_BYTES, geometry.data.limit());
+		}
+	}
+
+	/** Upright and not mirrored on every side, with the top of the picture at the tip of the pole. */
+	@Test
+	void theTextureTurnsWithThePole() {
+		PoleShape shape = new PoleShape(PoleShape.box(0.1, 0.7, 0.3, 0.2, 1, 0.4, PoleShape.PLAIN, PATCH));
+		for (Mount mount : Mount.values()) {
+			ByteBuffer data = ByteBuffer.allocate(shape.vertices() * PoleShape.VERTEX_BYTES).order(ByteOrder.nativeOrder());
+			shape.write(data, 0, 0, 0, mount, 0, 0);
+			for (int quad = 0; quad < shape.vertices(); quad += 4) {
+				boolean isEnd = height(data, mount, quad) == height(data, mount, quad + 1)
+						&& height(data, mount, quad) == height(data, mount, quad + 2);
+				for (int vertex = quad; vertex < quad + 4; vertex++) {
+					float right = fraction(data, vertex * PoleShape.VERTEX_BYTES + 20) * PoleShape.Patch.SHEET_SIZE;
+					float down = fraction(data, vertex * PoleShape.VERTEX_BYTES + 22) * PoleShape.Patch.SHEET_SIZE;
+					assertTrue(right > 4 && right < 6 && down > 8 && down < 14, mount.name());
+					if (!isEnd) {
+						assertEquals(height(data, mount, vertex) == 1 ? 8 : 14, down, 0.02, mount.name());
+					}
+				}
+				// Two sides of the quad, on the texture: they turn the same way as the corners do seen from outside.
+				float ax = place(data, quad + 1, 20) - place(data, quad, 20);
+				float ay = place(data, quad + 1, 22) - place(data, quad, 22);
+				float bx = place(data, quad + 2, 20) - place(data, quad + 1, 20);
+				float by = place(data, quad + 2, 22) - place(data, quad + 1, 22);
+				assertTrue(ax * by - ay * bx < 0, mount + ", quad " + quad);
+			}
+		}
+	}
+
+	private static float place(ByteBuffer data, int vertex, int offset) {
+		return fraction(data, vertex * PoleShape.VERTEX_BYTES + offset);
+	}
+
+	/** How far from its base along the pole a vertex is. */
+	private static float height(ByteBuffer data, Mount mount, int vertex) {
+		int start = vertex * PoleShape.VERTEX_BYTES;
+		return data.getFloat(start) * mount.x + data.getFloat(start + 4) * mount.y + data.getFloat(start + 8) * mount.z;
+	}
+
 	/** For both kinds of pole on every mount: below the head, in the mark's colour, lit as the style is. */
 	@Test
 	void aMarkedPoleHasABandOfItsColour() {
@@ -359,9 +423,9 @@ class CellGeometryTest {
 					TetherSet single = new TetherSet();
 					single.place(pole, anchor, TetherRules.DEFAULT, TestSets.CLEAR);
 					single.setMark(0, MarkColors.markOf(DyeColor.MAGENTA));
-					try (CellGeometry geometry = CellGeometry.build(single, single.cellOf(0), config, LIGHT)) {
+					try (CellGeometry geometry = CellGeometry.build(single, single.cellOf(0), config, false, LIGHT)) {
 						int plain = style.shape(PoleKinds.DRAWN, anchor).vertices();
-						assertEquals(plain + style.mark.vertices(), geometry.poleVertices, what);
+						assertEquals(plain + style.mark(false).vertices(), geometry.poleVertices, what);
 						int brightest = 0;
 						double farthest = 0;
 						for (int vertex = plain; vertex < geometry.poleVertices; vertex++) {
@@ -384,7 +448,7 @@ class CellGeometryTest {
 						assertEquals(0.09, farthest, 0.021, what);
 					}
 					single.setMark(0, Marks.NONE);
-					try (CellGeometry geometry = CellGeometry.build(single, single.cellOf(0), config, LIGHT)) {
+					try (CellGeometry geometry = CellGeometry.build(single, single.cellOf(0), config, false, LIGHT)) {
 						assertEquals(style.shape(PoleKinds.DRAWN, anchor).vertices(), geometry.poleVertices, what);
 					}
 				}
@@ -397,24 +461,29 @@ class CellGeometryTest {
 	void aMarkFacesEveryDirection() {
 		for (TetherStyle style : TetherStyle.values()) {
 			for (Mount mount : Mount.values()) {
-				int vertices = style.mark.vertices();
-				ByteBuffer data = ByteBuffer.allocate(vertices * PoleShape.VERTEX_BYTES).order(ByteOrder.nativeOrder());
-				style.mark.write(data, 0, 0, 0, mount, 0, 0);
-				double[][] area = new double[3][2];
-				for (int quad = 0; quad < vertices; quad += 4) {
-					for (int axis = 0; axis < 3; axis++) {
-						int next = (axis + 1) % 3;
-						int last = (axis + 2) % 3;
-						// The part along this axis of the cross product of two sides, which points to the front.
-						double toFront = side(data, quad, 0, next) * side(data, quad, 1, last)
-								- side(data, quad, 0, last) * side(data, quad, 1, next);
-						area[axis][toFront > 0 ? 0 : 1] += Math.abs(toFront);
-					}
-				}
-				for (double[] both : area) {
-					assertTrue(Math.min(both[0], both[1]) > 0.02, style + " " + mount);
-				}
+				checkMarkFacesEveryDirection(style.mark(false), mount, style + " " + mount);
+				checkMarkFacesEveryDirection(style.mark(true), mount, style + " on a block " + mount);
 			}
+		}
+	}
+
+	private static void checkMarkFacesEveryDirection(PoleShape mark, Mount mount, String what) {
+		int vertices = mark.vertices();
+		ByteBuffer data = ByteBuffer.allocate(vertices * PoleShape.VERTEX_BYTES).order(ByteOrder.nativeOrder());
+		mark.write(data, 0, 0, 0, mount, 0, 0);
+		double[][] area = new double[3][2];
+		for (int quad = 0; quad < vertices; quad += 4) {
+			for (int axis = 0; axis < 3; axis++) {
+				int next = (axis + 1) % 3;
+				int last = (axis + 2) % 3;
+				// The part along this axis of the cross product of two sides, which points to the front.
+				double toFront = side(data, quad, 0, next) * side(data, quad, 1, last)
+						- side(data, quad, 0, last) * side(data, quad, 1, next);
+				area[axis][toFront > 0 ? 0 : 1] += Math.abs(toFront);
+			}
+		}
+		for (double[] both : area) {
+			assertTrue(Math.min(both[0], both[1]) > 0.02, what);
 		}
 	}
 

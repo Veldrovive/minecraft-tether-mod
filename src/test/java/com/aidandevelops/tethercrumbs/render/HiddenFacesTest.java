@@ -88,8 +88,9 @@ class HiddenFacesTest {
 					PoleShape anchor = style.shape(kind, true);
 					assertTrue(check(pole, mount, what + ", kind " + kind) > 0, what);
 					assertTrue(check(anchor, mount, what + ", anchor of kind " + kind) > 0, what);
-					assertTrue(check(style.mark, mount, what + ", mark on kind " + kind, pole, anchor) > 0, what);
+					assertTrue(check(style.mark(false), mount, what + ", mark on kind " + kind, pole, anchor) > 0, what);
 				}
+				assertTrue(check(style.mark(true), mount, what + ", mark on a block", PoleShape.BLOCK_POST) > 0, what);
 			}
 		}
 	}
