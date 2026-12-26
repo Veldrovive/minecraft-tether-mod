@@ -4,9 +4,17 @@ A Fabric mod for Minecraft Java 26.4. You drop tether poles as you go; poles tha
 with a drooping line, and the lines show the way back to an **anchor** (a base, a portal, a mine entrance). The idea is
 Astroneer's tethers, used for finding the way home.
 
-It is purely visual: nothing is placed in the world. On its own the client works on any server: nothing is sent to it,
-other players see nothing, and the tethers are kept on this computer, one set per server and dimension. With the same
-jar on the server, everyone there who has the mod shares one set, kept in the world save (see "Server").
+There are two jars, built from this one repository. Install one of them:
+
+| Jar | Name in the game | What it is |
+| --- | --- | --- |
+| `tethercrumbs-crafted-<version>.jar` | Tether Crumbs | Tethers are crafted and are real blocks. Server and all players need it |
+| `tethercrumbs-<version>.jar` | Tether Crumbs (Client Only) | Tethers are only drawn, and free. Works on any server |
+
+**The client-only jar** is purely visual: nothing is placed in the world. On its own the client works on any server:
+nothing is sent to it, other players see nothing, and the tethers are kept on this computer, one set per server and
+dimension. With the same jar on the server, everyone there who has the mod shares one set, kept in the world save (see
+"Server"). This file describes that jar; what the other adds and changes is under "Tethers to craft".
 
 | Where to read | For |
 | --- | --- |
@@ -19,8 +27,8 @@ jar on the server, everyone there who has the mod shares one set, kept in the wo
 - Optional: **Mod Menu** and **YetAnotherConfigLib** for the settings screen, **LambDynamicLights** for light from the
   poles and lines. Without them the rest works the same, and the settings are changed in the config file.
 
-Put `tethercrumbs-<version>.jar` (from `build/libs` after a build, see below) into the `mods` folder of the game folder
-of a Fabric 26.4 profile. On Aidan's Mac that is
+Put one of the two jars (see "Build" for where they are) into the `mods` folder of the game folder of a Fabric 26.4
+profile. On Aidan's Mac that is
 `~/Library/Application Support/minecraft/instances/fabric-26.4/mods`. The version number does not change between
 builds yet, so a jar is identified by the commit it was built from.
 
@@ -53,7 +61,7 @@ other hand: no torch is placed. While you are mining a block the game gives the 
 a tether then too, whatever the other hand holds. It never removes a pole, and holding the button places no more than
 the one of the press.
 
-**Poles and links.** A line never passes through a block. A pole cannot be placed within a block of another. If you
+**Poles and links.** A line never passes through a block. A pole cannot be placed within half a block of another. If you
 are connected to a pole when you place one, the new pole links to it. A pole stands on the ground under you, up to 4
 blocks down if you are in the air.
 
@@ -122,6 +130,29 @@ a second line the key for marking.
 
 **The inventory icon.** While the inventory is open, survival or creative, a small anchor sits where the spool is
 otherwise. Clicking it places an anchor where you stand and closes the inventory; its tooltip names the keys.
+
+## Tethers to craft
+
+With `tethercrumbs-crafted-<version>.jar` in the game and on the server:
+
+| Item | Recipe, from top to bottom | Makes | Light |
+| --- | --- | --- | --- |
+| Tether | iron nugget, stick | 4 | none |
+| Torch Tether | coal or charcoal, iron nugget, stick | 4 | as a torch |
+
+- They are placed like torches: on the ground, on a wall, and also under a ceiling, as a lantern. They drop when what
+  holds them goes. A tether can stand in water; a torch tether is washed away.
+- `J`, `K`, both with Shift, the click with a pickaxe and the inventory icon place one that you carry: from the hands
+  first, then from the inventory. In creative none is used up.
+- A pole is broken like a torch, or with `J`, and drops its item. Anchors and marks are free.
+- **A line between two torch tethers gives real light** along its length, from points at most 6 blocks apart, so mobs do
+  not spawn beside it. Any other line gives none.
+- Tethers that were only drawn stay. To place such ones too, for free, turn off "Tethers must be crafted", in your
+  own world in the settings, on a server in its file; then the keys place those, and the items the crafted ones.
+- A player without this jar cannot join a server that has it.
+
+Commands such as `/fill` with `strict`, structure blocks and world editors can put poles there or take them away without
+the mod noticing. It does when the chunk is loaded the next time.
 
 ## Styles
 
@@ -238,11 +269,12 @@ read a file that this one has written, and moves it aside as `.unreadable`.
 
 ## Status
 
-Everything above is built. It was checked by unit tests (`./gradlew test`, 358 tests), by scripted runs in the real
-game on the Vulkan backend with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and with two
-players (see "Test in the game"). Not yet tried: the click with a pickaxe while a block is being mined, physical key
-and mouse presses, the OpenGL backend with the current drawing, the styles in motion or under water, light from lines,
-and a client and server whose versions do not understand each other.
+Everything above is built. The jar with tethers to craft was checked by unit tests only: it has not run in the game or
+on a server yet. The client-only jar was checked by unit tests (`./gradlew test`, 390 tests for both), by scripted runs
+in the real game on the Vulkan backend with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and
+with two players (see "Test in the game"). Not yet tried: the click with a pickaxe while a block is being mined,
+physical key and mouse presses, the OpenGL backend with the current drawing, the styles in motion or under water, light
+from lines, and a client and server whose versions do not understand each other.
 
 ## Build
 
@@ -253,7 +285,15 @@ the libraries into `~/.gradle` (about 600 MB).
 mise exec -- ./gradlew build
 ```
 
-The jar lands in `build/libs/tethercrumbs-<version>.jar`. The versions of Minecraft, Fabric and the optional mods it is
+This builds and tests both jars:
+
+| Jar | Lands in | Built from |
+| --- | --- | --- |
+| Client only | `build/libs/tethercrumbs-<version>.jar` | the root project, `src/` |
+| Tethers to craft | `crafted/build/libs/tethercrumbs-crafted-<version>.jar` | `crafted/`, with the first jar inside |
+
+`mise exec -- ./gradlew :build` builds the first alone. Both have the version from `gradle.properties`, and the second
+accepts only the first of the same version. The versions of Minecraft, Fabric and the optional mods it is
 compiled against are in `gradle.properties`; keep them in step with the installed jars. How a build is published on the
 mod sites is in `RELEASING.md`.
 
@@ -276,6 +316,9 @@ mod sites is in `RELEASING.md`.
 | `src/client/java/.../dev` | The scripted self-tests; they run only when asked for on the command line |
 | `src/client/resources` | Shaders and the list of mixins |
 | `src/test/java` | Unit tests |
+| `crafted/src/main/java` | The second jar: blocks, items, placing and breaking, light of lines, checking loaded chunks |
+| `crafted/src/main/resources` | Its `fabric.mod.json`, recipes, drops, models and English names |
+| `crafted/src/test/java` | Its unit tests |
 | `tools/launch_test.py` | Starts the game for a self-test without the launcher (macOS, Apple Silicon) |
 | `publish/` | The page text and the changelog for the mod sites |
 | `RELEASING.md` | How to publish a release |

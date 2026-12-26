@@ -2,8 +2,8 @@
 
 Status (2026-12-23): everything in the build order is built: drawing, model, playable client, settings, pole
 light, the interaction round, the three styles and the server side (steps 1 to 7). The same jar goes into a client
-and into a server. A second jar with craftable tether blocks is being built: section 14. How to install, use, build
-and test it is in `README.md`; this file is how it works and why.
+and into a server. A second jar with craftable tether blocks is built but not yet seen in the game: section 14. How to
+install, use, build and test it is in `README.md`; this file is how it works and why.
 
 A Fabric mod for Minecraft Java 26.4. You press a key to drop a tether pole; poles that can see each other join with
 a bright, drooping, glowing ribbon, so the ribbons show the path you took. Some poles are **anchors** (the "special
@@ -591,6 +591,8 @@ world runs the same server code inside the game, so single player goes through i
   server: `place`, `place_at`, `remove`, `switch_anchor`, `mark`, `upload`. The
   set may be larger than one packet of the game; Fabric splits and rejoins it.
 - After `clear`, `relink` and `upload` the whole set is sent again instead of single changes.
+- **With the second jar** poles can be blocks, which come and go by the game's own ways; section 14 says how the set
+  follows them and what of the above is different for them.
 
 Checked on a real dedicated server (Fabric 26.4, offline mode, the mods of Aidan's server beside it) by scripted
 clients: one player through placing, removing, a refusal, the Nether, rejoining and a server restart; two players
@@ -660,12 +662,17 @@ its phase is advanced frame by frame.
 - One mixin, client only: `MinecraftMixin`, for the click with a pickaxe (section 2). No access widener.
 - Fabric API hooks in use on the server: play networking, server lifecycle and connection events, the level-change
   event, commands.
+- The second jar has no mixin either. It uses the chunk load event and the creative tab event besides, and the game's
+  own methods of a block (section 14).
 - Fabric API hooks in use on the client: level render events, HUD element registry, key mappings, client commands, client tick
   and lifecycle events, screen events, and the client pre-attack callback (which cancels the attack for the click
   that removes a pole; it reports new presses separately from a held button).
 - **Source sets:** `src/main` is what a server loads (`core`, `io`, `world`, `config`, `network`, `server` and the
   `main` entrypoint) and may not refer to a client class, which Loom's split source sets enforce at compile time and
   a unit test checks in the class files; `src/client` is everything else. The mod's environment is `*`.
+- **Two projects:** the root project is the first jar; the subproject `crafted/` is the second (section 14). It is
+  compiled against the root's jar and nests that jar with Loom's `include`. Its package is
+  `com.aidandevelops.tethercrumbs.crafted`, all of it in `src/main`. `./gradlew build` builds and tests both.
 - **Packages:** `core` is the tether model (poles, links, the connection rule, path distances) with no Minecraft
   imports, unit-tested with JUnit (`./gradlew test`); `io` is the NBT format and the files; `render` is the
   drawing; `client` is the tether set of the current dimension, keys, the command, the connection check, the
@@ -707,8 +714,8 @@ its phase is advanced frame by frame.
 
 ## 14. Blocks and crafting
 
-Status (2026-12-26): designed, being built on the branch `crafted`. Sections 1 to 13 describe the mod as it was
-before; each stage of the build order below brings them up to date as it lands.
+Status (2026-12-26): both jars are built on the branch `crafted` and unit-tested; nothing of the second has been seen
+in the game or on a server yet (step 4 of the build order below).
 
 Aidan wants a version in which tethers are crafted and are real blocks, and keeps the version that is only drawn.
 
@@ -744,6 +751,9 @@ placing** allows them. The rule is always on without the second jar. With it, it
 server a line in `tethercrumbs-server.json`, in a player's own world a setting ("Tethers must be crafted", on by
 default). So there are not two modes in the code, only two kinds of pole and one rule.
 
+If the second jar is taken away, its poles stay in the set and are treated as drawn ones, on the server and on the
+client (`BlockPoles` decides that in one place there).
+
 ### Positions are on the block grid
 
 In both jars a new pole takes one block cell and a mount: on a floor its base is the middle of the cell's bottom,
@@ -756,7 +766,8 @@ right. `PolePosition` keeps its fields, so poles from before stay where they are
   sunk into it; on a dirt path it is a sixteenth above.
 - **On a face (Shift):** the cell next to the face, mounted by the face. On a partial block the pole stands off it.
 - **One pole a cell,** and no base within half a block of another (was one block: a floor pole and a wall pole in
-  neighbouring cells can be 0.71 apart).
+  neighbouring cells can be 0.71 apart). A block that is there always gets its pole: a drawn pole nearer than that, or
+  any pole in its cell, is removed for it.
 - **The spool** asks about the position the same function gives, so it stays right by construction.
 - **A block pole goes where a torch goes:** the cell must be replaceable and the block behind the mount must hold
   it (centre support for a floor or ceiling, a sturdy face for a wall). Where it cannot, placing is refused; when
@@ -771,9 +782,9 @@ right. `PolePosition` keeps its fields, so poles from before stay where they are
 | `tethercrumbs:torch_tether` | coal or charcoal over iron nugget over stick, makes 4 | block light 14 |
 | `tethercrumbs:line_light` | none, no item | invisible, like air; block light 10 |
 
-- A pole block has no collision, breaks at once, drops itself, is destroyed by a piston, and has a torch-like
-  outline. It is **not drawn by the game**: the mod draws the pole from the set as before, so styles, marks and
-  anchors need nothing new. Its state holds the mount (six values) and, for the tether, waterlogged.
+- A pole block has no collision, breaks at once, drops itself, is destroyed by a piston, and has an outline half a
+  block wide along the whole cell. It is **not drawn by the game**: the mod draws the pole from the set as before, so
+  styles, marks and anchors need nothing new. Its state holds the mount (six values) and, for the tether, waterlogged.
 - **No new pictures.** The item models are small box models that use vanilla textures; block particles likewise.
   Aidan draws icons if he wants others (he makes all artwork himself).
 - **Anchors and marks stay free** (Aidan's decision): `K` and `U` work on any pole as before and live in the set,
@@ -783,19 +794,31 @@ right. `PolePosition` keeps its fields, so poles from before stay where they are
 
 For kinds 1 and 2 the block decides whether the pole exists. The set follows it and still decides the links.
 
-- **Block added** (any way: the item, a command, a dispenser later): the block's own hook tells `TetherServer`,
-  which places the pole in the set with that kind and tells the players. Who placed it and whether it is an anchor
-  come from a placing context that is set around the call that puts the block there.
-- **Block gone** (broken, washed away, blown up, pushed, support removed, `/fill`): the hook removes the pole.
+- **Block added** (any way: the item, a command, a dispenser later): the block's own hook, `onPlace`, tells
+  `TetherServer`, which places the pole in the set with that kind and tells the players. Who placed it and whether it is
+  an anchor come from a placing context (`Placer`) that is set around the call that puts the block there. The game
+  calls `onPlace` for every change of the block's state, so a change of only the water in the cell is passed over, and
+  a block that was turned is a new pole.
+- **Block gone** (broken, washed away, blown up, pushed, support removed, `/fill`): the hook
+  `affectNeighborsAfterRemoval` removes the pole. `/setblock` and `/fill` call it only after the `onPlace` of the new
+  block, so it does nothing if there is a pole block in the cell again: that one has replaced the pole already.
+- **What the hooks do not see:** `/setblock`, `/fill` and `/clone` with `strict`, the source of `/clone ... move`,
+  structure blocks and editors that ask the game for no side effects. The set follows when the chunk is loaded the
+  next time; until then `J` on a pole left over answers that it is gone.
 - **Chunk loaded:** poles of kinds 1 and 2 in the chunk without their block are removed, pole blocks without a
-  pole are added. Only sections whose palette has such a block are looked through. This covers what no hook sees:
-  a crash between two saves, a restored region, an editor.
+  pole are added, without an owner or a mark and never as an anchor. Only sections whose palette has such a block are
+  looked through. This covers what no hook sees: a crash between two saves, a restored region, an editor. It runs as a
+  task of the server right after Fabric's chunk load event, because during the event the game does not hand the
+  chunk out yet, and it never loads another chunk.
 - **Placing by key.** `J`, `K`, Shift with either, and the pickaxe click ask the server as before. Without free
   placing the server takes one tether from the player (the hands first, then the inventory in order; none in
-  creative) and sets the block; with none left it refuses. Using the item itself is the game's own placing, so
-  tethers in the off hand work beside a pickaxe.
+  creative, where a plain tether is placed if none is carried) and sets the block; with none left it refuses. It also
+  refuses where the game would not let the player build (adventure mode, spawn protection, spectators: "not allowed")
+  and where the block cannot be ("no room"). Using the item itself is the game's own placing, so tethers in the off
+  hand work beside a pickaxe.
 - **Removing.** A block pole is broken like a torch; the click that removes a drawn pole leaves block poles to the
-  game. `J` on a block pole breaks it for the player, with its drop. "Who may remove" still governs drawn poles,
+  game. `J` on a block pole breaks it for the player, with its drop, or answers why not: it is gone, or the player may
+  not break blocks there. "Who may remove" still governs drawn poles,
   anchors and marks; the limit per player counts drawn poles only.
 - **Commands.** `clear` takes block poles out of the world without drops where the chunk is loaded; one in an
   unloaded chunk comes back with its chunk. `upload` adds drawn poles and needs free placing.
@@ -808,12 +831,15 @@ For kinds 1 and 2 the block decides whether the pole exists. The set follows it 
   heads, `floor(length / 6)` points at equal distances get a `line_light` block, in the cell of the point if that
   is air, else the cell above, else none. At level 10 and at most 6 apart the ground stays above light 0, where
   mobs spawn, for about 6 blocks to either side.
-- **Derived, like the links.** The wanted cells follow from the two heads alone. When links or kinds change, the
-  server works out the wanted cells before and after around the change and sets only the difference; a cell that
-  another lit line wants stays. Unloaded chunks are left alone and put right when they load, in the same pass as
-  the poles. A `line_light` nobody wants is removed there too.
-- Cost: every changed light is a real block change, as a torch is.
-- A server with the second jar switches the drawn light of poles (section 10) off by default.
+- **Derived, like the links.** The wanted cells follow from the two heads alone. When links or kinds change, the server
+  works out the wanted cells before and after around the change and sets only the difference; a cell that another lit
+  line wants stays. The lines asked are those of torch tethers within the link distance and 5 blocks of an end of a
+  line that went: two points that want the same cell can be 2.5 blocks apart. Unloaded chunks are left alone and put
+  right when they load, in the same pass as the poles. A `line_light` nobody wants is removed there too.
+- Cost: every changed light is a real block change, as a torch is. It is sent to the players and to the light engine,
+  but no neighbour is told, so an observer does not react.
+- A block, a piston or water that takes the cell of a light puts it out, an explosion does not. It comes back when the
+  chunk is loaded the next time or the line is made anew.
 
 ### Light in the client-only jar
 
@@ -825,9 +851,10 @@ poles does not govern them, but a server that forbids light from poles forbids t
 
 ### Rules and protocol
 
-Protocol 3: `hello` carries free placing; the set and `pole_placed` carry kinds; new refusals for "no tethers
-left" and "no room here". The first jar holds a small seam, `PoleBodies`, that the second fills in: place a block
-pole for a player, break one, and hear about changes to links and kinds. Nothing in the first jar refers to a
+Protocol 3: `hello` carries free placing; the set and `pole_placed` carry kinds; new refusals for "no tethers left",
+"no room here" and "not allowed here". Whether poles may cast drawn light (section 10) stays the server owner's choice,
+with the same default in both jars. The first jar holds a small seam, `PoleBodies`, that the second fills in: place a
+block pole for a player, break one, and hear about changes to links and kinds. Nothing in the first jar refers to a
 block or item of the second.
 
 ### Build order
@@ -836,7 +863,8 @@ block or item of the second.
    the free placing rule, the seam. Unit tests.
 2. **Done.** First jar, client: torch tip, hint text for block poles, the click leaves block poles alone, line light
    and its settings, the setting "Tethers must be crafted". Unit tests; not seen in the game yet.
-3. Second jar: the Gradle subproject, blocks, items, recipes, hooks, the chunk pass, line lights.
+3. **Done.** Second jar: the Gradle subproject, blocks, items, recipes, hooks, the chunk pass, line lights. Unit tests,
+   among them the data files read by the game's own readers; not seen in the game yet, nor run on a server.
 4. In the game: scripted self-tests for both jars, a dedicated server with two clients. Needs Aidan's go-ahead,
    because it opens game windows.
 5. Pages, texts and release steps for two projects (`RELEASING.md`, `publish/`). The pages themselves are Aidan's.
