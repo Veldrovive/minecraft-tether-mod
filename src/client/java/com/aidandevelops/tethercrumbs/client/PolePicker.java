@@ -24,7 +24,7 @@ final class PolePicker {
 	 * @return its id, or {@link TetherSet#NO_POLE}
 	 */
 	static int pick(TetherSet set, double x, double y, double z, double dx, double dy, double dz, double reach) {
-		IntList near = set.nearestPoles(x, y, z, reach + PoleShape.height(true) + RADIUS, Integer.MAX_VALUE);
+		IntList near = set.nearestPoles(x, y, z, reach + PoleShape.MAX_HEIGHT + RADIUS, Integer.MAX_VALUE);
 		int picked = TetherSet.NO_POLE;
 		double pickedDistance = reach;
 		for (int i = 0; i < near.size(); i++) {
@@ -40,7 +40,8 @@ final class PolePicker {
 
 	/** How far away a pole is on a line of sight, or infinity if it is not on it. */
 	static double distance(TetherSet set, int id, double x, double y, double z, double dx, double dy, double dz) {
-		return distanceToBox(x, y, z, dx, dy, dz, PoleShape.bounds(set.position(id), set.isAnchor(id), RADIUS));
+		return distanceToBox(x, y, z, dx, dy, dz,
+				PoleShape.bounds(set.position(id), set.kind(id), set.isAnchor(id), RADIUS));
 	}
 
 	/** Distance along a ray to a pole's box: infinite if the ray misses it or starts inside. */

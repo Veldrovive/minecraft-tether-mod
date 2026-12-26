@@ -114,7 +114,7 @@ public final class CellGeometry implements AutoCloseable {
 		}
 
 		void countPole(int id) {
-			poleVertices += style.shape(set.isAnchor(id)).vertices();
+			poleVertices += style.shape(set.kind(id), set.isAnchor(id)).vertices();
 			if (set.mark(id) != Marks.NONE) {
 				poleVertices += style.mark.vertices();
 			}
@@ -157,17 +157,18 @@ public final class CellGeometry implements AutoCloseable {
 
 		void addPole(int id) {
 			PolePosition pole = set.position(id);
+			int kind = set.kind(id);
 			boolean anchor = set.isAnchor(id);
 			double x = pole.baseX() - originX;
 			double y = pole.baseY() - originY;
 			double z = pole.baseZ() - originZ;
 			int lightAtHead = light.at(pole.headX(), pole.headY(), pole.headZ());
-			style.shape(anchor).write(data, x, y, z, pole.mount(), anchor ? anchorColor : bandColor, lightAtHead);
+			style.shape(kind, anchor).write(data, x, y, z, pole.mount(), anchor ? anchorColor : bandColor, lightAtHead);
 			int mark = set.mark(id);
 			if (mark != Marks.NONE) {
 				style.mark.write(data, x, y, z, pole.mount(), MarkColors.rgb(mark), lightAtHead);
 			}
-			AABB box = PoleShape.bounds(pole, anchor, PoleShape.MAX_RADIUS).move(-originX, -originY, -originZ);
+			AABB box = PoleShape.bounds(pole, kind, anchor, PoleShape.MAX_RADIUS).move(-originX, -originY, -originZ);
 			include(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
 		}
 

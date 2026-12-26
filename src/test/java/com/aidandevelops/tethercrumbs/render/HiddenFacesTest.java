@@ -9,12 +9,14 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tethercrumbs.core.Mount;
+import com.aidandevelops.tethercrumbs.core.PoleKinds;
 import com.aidandevelops.tethercrumbs.render.PoleShape.Box;
 
 /** Checks by itself, from the numbers of the boxes, that only faces are left out that are inside of another box. */
 class HiddenFacesTest {
 	private static final int SAMPLES = 9;
 	private static final double HAIR = 1e-7;
+	private static final int[] KINDS = {PoleKinds.DRAWN, PoleKinds.TETHER, PoleKinds.TORCH_TETHER};
 
 	private record Point(double x, double y, double z) {
 		boolean isInside(Box box) {
@@ -81,11 +83,28 @@ class HiddenFacesTest {
 		for (TetherStyle style : TetherStyle.values()) {
 			for (Mount mount : Mount.values()) {
 				String what = style + " on " + mount;
-				PoleShape pole = style.shape(false);
-				PoleShape anchor = style.shape(true);
-				assertTrue(check(pole, mount, what) > 0, what);
-				assertTrue(check(anchor, mount, what + ", anchor") > 0, what);
-				assertTrue(check(style.mark, mount, what + ", mark", pole, anchor) > 0, what);
+				for (int kind : KINDS) {
+					PoleShape pole = style.shape(kind, false);
+					PoleShape anchor = style.shape(kind, true);
+					assertTrue(check(pole, mount, what + ", kind " + kind) > 0, what);
+					assertTrue(check(anchor, mount, what + ", anchor of kind " + kind) > 0, what);
+					assertTrue(check(style.mark, mount, what + ", mark on kind " + kind, pole, anchor) > 0, what);
+				}
+			}
+		}
+	}
+
+	/** The flame stands on the coal, which shows around it. */
+	@Test
+	void ofATorchOnlyTheUndersideOfTheFlameIsAlwaysHidden() {
+		for (TetherStyle style : TetherStyle.values()) {
+			for (boolean anchor : new boolean[] {false, true}) {
+				PoleShape shape = style.shape(PoleKinds.TORCH_TETHER, anchor);
+				int flame = shape.boxes(Mount.FLOOR).length - 1;
+				for (int face = 0; face < PoleShape.FACES_PER_BOX; face++) {
+					assertEquals(face != 1, shape.isWritten(Mount.FLOOR, flame, face), style + ", flame, face " + face);
+					assertTrue(face == 1 || shape.isWritten(Mount.FLOOR, flame - 1, face), style + ", coal, face " + face);
+				}
 			}
 		}
 	}
@@ -95,10 +114,11 @@ class HiddenFacesTest {
 	void theFaceAgainstTheBlockIsKept() {
 		for (TetherStyle style : TetherStyle.values()) {
 			for (boolean anchor : new boolean[] {false, true}) {
-				Box[] boxes = style.shape(anchor).boxes(Mount.FLOOR);
+				PoleShape shape = style.shape(PoleKinds.DRAWN, anchor);
+				Box[] boxes = shape.boxes(Mount.FLOOR);
 				for (int box = 0; box < boxes.length; box++) {
 					if (boxes[box].y0() == 0) {
-						assertTrue(style.shape(anchor).isWritten(Mount.FLOOR, box, 1), style + ", box " + box);
+						assertTrue(shape.isWritten(Mount.FLOOR, box, 1), style + ", box " + box);
 					}
 				}
 			}

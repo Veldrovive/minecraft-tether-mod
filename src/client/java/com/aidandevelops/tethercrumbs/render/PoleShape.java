@@ -4,14 +4,17 @@ import java.nio.ByteBuffer;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.phys.AABB;
 
 import com.aidandevelops.tethercrumbs.core.Mount;
+import com.aidandevelops.tethercrumbs.core.PoleKinds;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 
 /**
- * The boxes a pole of some {@link TetherStyle} is made of, and how they are written as quads. In every style poles have
- * the same height and lines are tied to them at the same height, so what a pole looks like changes nothing else.
+ * The boxes a pole of some {@link TetherStyle} is made of, and how they are written as quads. In every style poles of a
+ * kind have the same height and lines are tied to them at the same height, so what a pole looks like changes nothing else.
  */
 public final class PoleShape {
 	/** Position (3 floats), colour (4 bytes), light (2 shorts). */
@@ -21,6 +24,13 @@ public final class PoleShape {
 	static final double POLE_HEIGHT = 1.0;
 	/** Well below the eyes of someone who has just placed it where they stand. */
 	static final double ANCHOR_HEIGHT = 1.32;
+	/** On top of either, a torch tether has its coal and on that the flame, together about as large as the head of a torch. */
+	private static final double COAL_HEIGHT = 0.09;
+	private static final double COAL_RADIUS = 0.065;
+	private static final double FLAME_HEIGHT = 0.09;
+	private static final double FLAME_RADIUS = 0.045;
+	/** No pole is taller. */
+	public static final double MAX_HEIGHT = ANCHOR_HEIGHT + COAL_HEIGHT + FLAME_HEIGHT;
 	/** In place of a colour: the one from the settings. */
 	static final int ACCENT = -1;
 
@@ -46,7 +56,7 @@ public final class PoleShape {
 	 * Coordinates are relative to the middle of the pole's foot.
 	 *
 	 * @param color 0xRRGGBB, or {@link #ACCENT}
-	 * @param glowing the same brightness on every side, as if it gave off light
+	 * @param glowing gives off light: the same brightness on every side, and as in full light wherever it stands
 	 */
 	record Box(double x0, double y0, double z0, double x1, double y1, double z1, int color, boolean glowing) {
 		private double low(int axis) {
@@ -158,6 +168,14 @@ public final class PoleShape {
 		return new Box(-radius, bottom, -radius, radius, top, radius, color, true);
 	}
 
+	/** What a torch tether has on top of a pole that ends at this height. */
+	static Box[] torch(double bottom) {
+		double flameBottom = bottom + COAL_HEIGHT;
+		return new Box[] {
+				post(bottom, flameBottom, COAL_RADIUS, TetherLook.COAL_COLOR),
+				glowingPost(flameBottom, flameBottom + FLAME_HEIGHT, FLAME_RADIUS, TetherLook.FLAME_COLOR)};
+	}
+
 	/**
 	 * A mark: a band tied around the post, with its two ends hanging down on opposite sides. The same from every side, so
 	 * it needs no more than that to be seen from anywhere.
@@ -185,14 +203,20 @@ public final class PoleShape {
 		return new PoleShape(Stream.of(boxesOnFloor(), more).flatMap(Stream::of).toArray(Box[]::new));
 	}
 
-	public static double height(boolean anchor) {
-		return anchor ? ANCHOR_HEIGHT : POLE_HEIGHT;
+	/** @param kind one of the {@link PoleKinds} */
+	static double height(int kind, boolean anchor) {
+		double height = anchor ? ANCHOR_HEIGHT : POLE_HEIGHT;
+		return kind == PoleKinds.TORCH_TETHER ? height + COAL_HEIGHT + FLAME_HEIGHT : height;
 	}
 
-	/** The box a whole pole is in, with something around it sideways. */
-	public static AABB bounds(PolePosition position, boolean anchor, double radius) {
+	/**
+	 * The box a whole pole is in, with something around it sideways.
+	 *
+	 * @param kind one of the {@link PoleKinds}
+	 */
+	public static AABB bounds(PolePosition position, int kind, boolean anchor, double radius) {
 		Mount mount = position.mount();
-		double height = height(anchor);
+		double height = height(kind, anchor);
 		double endX = position.baseX() + mount.x * height;
 		double endY = position.baseY() + mount.y * height;
 		double endZ = position.baseZ() + mount.z * height;
@@ -225,7 +249,9 @@ public final class PoleShape {
 		Box[] turned = boxes[mount.ordinal()];
 		int[] faces = visibleFaces[mount.ordinal()];
 		for (int i = 0; i < turned.length; i++) {
-			writeBox(out, x, y, z, turned[i], faces[i], turned[i].color == ACCENT ? accent : turned[i].color, light);
+			Box box = turned[i];
+			writeBox(out, x, y, z, box, faces[i], box.color == ACCENT ? accent : box.color,
+					box.glowing ? LightCoordsUtil.withBlock(light, LightEngine.MAX_LEVEL) : light);
 		}
 	}
 

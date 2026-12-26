@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import com.aidandevelops.tethercrumbs.TetherCrumbsConfig;
 import com.aidandevelops.tethercrumbs.core.Marks;
 import com.aidandevelops.tethercrumbs.core.Mount;
+import com.aidandevelops.tethercrumbs.core.PoleKinds;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 import com.aidandevelops.tethercrumbs.core.TestSets;
 import com.aidandevelops.tethercrumbs.core.TetherCell;
@@ -42,7 +43,8 @@ class CellGeometryTest {
 		place(-22, 0, false);
 		try (CellGeometry geometry = build(TetherCell.containing(-10, 64 * 16, 0))) {
 			assertEquals(RibbonShape.vertices(RibbonCurve.segments(12)), geometry.ribbonVertices);
-			assertEquals(TetherStyle.GLOW.shape(true).vertices() + TetherStyle.GLOW.shape(false).vertices(),
+			assertEquals(TetherStyle.GLOW.shape(PoleKinds.DRAWN, true).vertices()
+							+ TetherStyle.GLOW.shape(PoleKinds.DRAWN, false).vertices(),
 					geometry.poleVertices);
 			ByteBuffer data = geometry.data;
 			assertEquals(-32, data.getInt(0));
@@ -54,7 +56,7 @@ class CellGeometryTest {
 			assertEquals(10.5F, data.getFloat(last));
 			assertEquals((float) PolePosition.HEAD_HEIGHT, data.getFloat(last + 4));
 			assertEquals(12, data.getFloat(last + 16));
-			assertEquals(64 + PoleShape.height(true), geometry.bounds.maxY, 1e-9);
+			assertEquals(64 + PoleShape.height(PoleKinds.DRAWN, true), geometry.bounds.maxY, 1e-9);
 		}
 	}
 
@@ -179,23 +181,69 @@ class CellGeometryTest {
 
 	@Test
 	void polesOfEveryStyleHaveTheSameSizeAndShowAnAnchor() {
+		for (int kind : new int[] {PoleKinds.DRAWN, PoleKinds.TETHER, PoleKinds.TORCH_TETHER}) {
+			for (TetherStyle style : TetherStyle.values()) {
+				checkSizeAndAnchor(style, kind);
+			}
+		}
+	}
+
+	private void checkSizeAndAnchor(TetherStyle style, int kind) {
+		config.style = style;
+		config.anchorColor = 0xFFFFFF;
+		for (boolean anchor : new boolean[] {false, true}) {
+			TetherSet single = single(PolePosition.onFloor(0, 0, 0), kind, anchor);
+			try (CellGeometry geometry = CellGeometry.build(single, TetherCell.containing(0, 0, 0), config, LIGHT)) {
+				float top = 0;
+				for (int vertex = 0; vertex < geometry.poleVertices; vertex++) {
+					int start = CellGeometry.ORIGIN_BYTES + vertex * PoleShape.VERTEX_BYTES;
+					assertEquals(0.5, geometry.data.getFloat(start), PoleShape.MAX_RADIUS + 1e-6, style.name());
+					assertEquals(0.5, geometry.data.getFloat(start + 8), PoleShape.MAX_RADIUS + 1e-6, style.name());
+					assertTrue(geometry.data.getFloat(start + 4) >= 0, style.name());
+					top = Math.max(top, geometry.data.getFloat(start + 4));
+				}
+				assertEquals(PoleShape.height(kind, anchor), top, 1e-6, style.name());
+				assertEquals(anchor, hasPoleVertexOf(geometry, 0xFFFFFF), style.name());
+			}
+		}
+	}
+
+	private static TetherSet single(PolePosition position, int kind, boolean anchor) {
+		TetherSet single = new TetherSet();
+		single.place(position, kind, anchor, null, TetherRules.DEFAULT, TestSets.CLEAR);
+		return single;
+	}
+
+	/** Two boxes more than another pole, of which only the flame is in full light however dark it is around it. */
+	@Test
+	void aTorchTetherHasALitTip() {
+		LightSource dark = (x, y, z) -> LightCoordsUtil.pack(2, 7);
 		for (TetherStyle style : TetherStyle.values()) {
 			config.style = style;
-			config.anchorColor = 0xFFFFFF;
 			for (boolean anchor : new boolean[] {false, true}) {
-				TetherSet single = new TetherSet();
-				single.place(PolePosition.onFloor(0, 0, 0), anchor, TetherRules.DEFAULT, TestSets.CLEAR);
-				try (CellGeometry geometry = CellGeometry.build(single, TetherCell.containing(0, 0, 0), config, LIGHT)) {
-					float top = 0;
-					for (int vertex = 0; vertex < geometry.poleVertices; vertex++) {
-						int start = CellGeometry.ORIGIN_BYTES + vertex * PoleShape.VERTEX_BYTES;
-						assertEquals(0.5, geometry.data.getFloat(start), PoleShape.MAX_RADIUS + 1e-6, style.name());
-						assertEquals(0.5, geometry.data.getFloat(start + 8), PoleShape.MAX_RADIUS + 1e-6, style.name());
-						assertTrue(geometry.data.getFloat(start + 4) >= 0, style.name());
-						top = Math.max(top, geometry.data.getFloat(start + 4));
+				for (Mount mount : Mount.values()) {
+					String what = style + " " + mount;
+					PolePosition pole = new PolePosition(5, 70, 6, mount, 0);
+					assertEquals(style.shape(PoleKinds.DRAWN, anchor), style.shape(PoleKinds.TETHER, anchor), what);
+					TetherSet torch = single(pole, PoleKinds.TORCH_TETHER, anchor);
+					try (CellGeometry geometry = CellGeometry.build(torch, torch.cellOf(0), config, dark)) {
+						assertEquals(style.shape(PoleKinds.TORCH_TETHER, anchor).vertices(), geometry.poleVertices, what);
+						assertTrue(hasPoleVertexOf(geometry, TetherLook.FLAME_COLOR), what);
+						// On other mounts the side that is not shaded can be the hidden one.
+						assertTrue(mount != Mount.FLOOR || hasPoleVertexOf(geometry, TetherLook.COAL_COLOR), what);
+						// The flame is the last box, without its underside.
+						int flame = geometry.poleVertices - 5 * CellGeometry.VERTICES_PER_QUAD;
+						for (int vertex = 0; vertex < geometry.poleVertices; vertex++) {
+							int start = CellGeometry.ORIGIN_BYTES + vertex * PoleShape.VERTEX_BYTES;
+							if (vertex >= flame) {
+								assertEquals((byte) (TetherLook.FLAME_COLOR >> 8), geometry.data.get(start + 13), what);
+								assertEquals(15 << 4, geometry.data.getShort(start + 16), what);
+							} else if (style.lit) {
+								assertEquals(2 << 4, geometry.data.getShort(start + 16), what);
+							}
+							assertEquals(style.lit ? 7 << 4 : 0, geometry.data.getShort(start + 18), what);
+						}
 					}
-					assertEquals(PoleShape.height(anchor), top, 1e-6, style.name());
-					assertEquals(anchor, hasPoleVertexOf(geometry, 0xFFFFFF), style.name());
 				}
 			}
 		}
@@ -205,31 +253,33 @@ class CellGeometryTest {
 	void aTurnedPoleGoesOutFromItsSurfaceInEveryStyle() {
 		for (TetherStyle style : TetherStyle.values()) {
 			config.style = style;
-			for (boolean anchor : new boolean[] {false, true}) {
-				for (Mount mount : Mount.values()) {
-					PolePosition pole = new PolePosition(5, 70, 6, mount, mount.isWall() ? 7 : 0);
-					AABB box = poleBox(pole, anchor);
-					String what = style + " " + mount;
-					assertSpans(pole.baseX(), mount.x, anchor, box.minX, box.maxX, what);
-					assertSpans(pole.baseY(), mount.y, anchor, box.minY, box.maxY, what);
-					assertSpans(pole.baseZ(), mount.z, anchor, box.minZ, box.maxZ, what);
+			for (int kind : new int[] {PoleKinds.DRAWN, PoleKinds.TORCH_TETHER}) {
+				for (boolean anchor : new boolean[] {false, true}) {
+					for (Mount mount : Mount.values()) {
+						PolePosition pole = new PolePosition(5, 70, 6, mount, mount.isWall() ? 7 : 0);
+						AABB box = poleBox(pole, kind, anchor);
+						double height = PoleShape.height(kind, anchor);
+						String what = style + " " + mount;
+						assertSpans(pole.baseX(), mount.x, height, box.minX, box.maxX, what);
+						assertSpans(pole.baseY(), mount.y, height, box.minY, box.maxY, what);
+						assertSpans(pole.baseZ(), mount.z, height, box.minZ, box.maxZ, what);
+					}
 				}
 			}
 		}
 	}
 
 	/** On one axis: the whole height one way from the base, or on the axes across, no farther than the radius. */
-	private static void assertSpans(double base, int direction, boolean anchor, double min, double max, String what) {
-		double end = base + direction * PoleShape.height(anchor);
+	private static void assertSpans(double base, int direction, double height, double min, double max, String what) {
+		double end = base + direction * height;
 		double tolerance = direction == 0 ? PoleShape.MAX_RADIUS + 1e-6 : 1e-6;
 		assertEquals(Math.min(base, end), min, tolerance, what);
 		assertEquals(Math.max(base, end), max, tolerance, what);
 	}
 
 	/** The box around all vertices of the only pole there is. */
-	private AABB poleBox(PolePosition position, boolean anchor) {
-		TetherSet single = new TetherSet();
-		single.place(position, anchor, TetherRules.DEFAULT, TestSets.CLEAR);
+	private AABB poleBox(PolePosition position, int kind, boolean anchor) {
+		TetherSet single = single(position, kind, anchor);
 		AABB box = null;
 		try (CellGeometry geometry = CellGeometry.build(single, single.cellOf(0), config, LIGHT)) {
 			for (int vertex = 0; vertex < geometry.poleVertices; vertex++) {
@@ -304,7 +354,7 @@ class CellGeometryTest {
 					single.place(pole, anchor, TetherRules.DEFAULT, TestSets.CLEAR);
 					single.setMark(0, MarkColors.markOf(DyeColor.MAGENTA));
 					try (CellGeometry geometry = CellGeometry.build(single, single.cellOf(0), config, LIGHT)) {
-						int plain = style.shape(anchor).vertices();
+						int plain = style.shape(PoleKinds.DRAWN, anchor).vertices();
 						assertEquals(plain + style.mark.vertices(), geometry.poleVertices, what);
 						int brightest = 0;
 						double farthest = 0;
@@ -321,14 +371,15 @@ class CellGeometryTest {
 							assertTrue(geometry.bounds.inflate(1e-6).contains(x + pole.baseX(), y + pole.baseY(),
 									z + pole.baseZ()), what);
 							brightest = Math.max(brightest, geometry.data.get(start + 12) & 0xFF);
-							assertEquals(style.lit, geometry.data.getInt(start + 16) != 0, what);
+							// Full where it glows, though no shader looks at it there.
+							assertEquals(style.lit ? (int) pole.headX() : 15 << 4, geometry.data.getShort(start + 16), what);
 						}
 						assertEquals(color >> 16, brightest, what);
 						assertEquals(0.09, farthest, 0.021, what);
 					}
 					single.setMark(0, Marks.NONE);
 					try (CellGeometry geometry = CellGeometry.build(single, single.cellOf(0), config, LIGHT)) {
-						assertEquals(style.shape(anchor).vertices(), geometry.poleVertices, what);
+						assertEquals(style.shape(PoleKinds.DRAWN, anchor).vertices(), geometry.poleVertices, what);
 					}
 				}
 			}

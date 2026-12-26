@@ -10,6 +10,7 @@ import static com.aidandevelops.tethercrumbs.render.PoleShape.post;
 import java.util.function.ToIntFunction;
 
 import com.aidandevelops.tethercrumbs.TetherCrumbsConfig;
+import com.aidandevelops.tethercrumbs.core.PoleKinds;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 import com.aidandevelops.tethercrumbs.render.PoleShape.Box;
 
@@ -35,6 +36,8 @@ public enum TetherStyle {
 	private final ToIntFunction<TetherCrumbsConfig> lineColor;
 	private final PoleShape pole;
 	private final PoleShape anchor;
+	private final PoleShape torchPole;
+	private final PoleShape torchAnchor;
 	/** Added to the shape of a pole that is marked, in the colour of the mark. */
 	final PoleShape mark;
 
@@ -45,6 +48,8 @@ public enum TetherStyle {
 		this.lineColor = lineColor;
 		this.pole = pole;
 		this.anchor = anchor;
+		torchPole = pole.with(PoleShape.torch(POLE_HEIGHT));
+		torchAnchor = anchor.with(PoleShape.torch(ANCHOR_HEIGHT));
 		// Where the pole's own colours shine, so does the mark.
 		mark = PoleShape.mark(postRadius, !lit, pole, anchor);
 	}
@@ -54,7 +59,11 @@ public enum TetherStyle {
 		return lineColor.applyAsInt(config);
 	}
 
-	PoleShape shape(boolean isAnchor) {
+	/** @param kind one of the {@link PoleKinds} */
+	PoleShape shape(int kind, boolean isAnchor) {
+		if (kind == PoleKinds.TORCH_TETHER) {
+			return isAnchor ? torchAnchor : torchPole;
+		}
 		return isAnchor ? anchor : pole;
 	}
 

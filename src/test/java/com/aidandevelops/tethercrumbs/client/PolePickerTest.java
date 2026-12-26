@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import com.aidandevelops.tethercrumbs.core.Mount;
 import com.aidandevelops.tethercrumbs.core.Placement;
+import com.aidandevelops.tethercrumbs.core.PoleKinds;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 import com.aidandevelops.tethercrumbs.core.TetherRules;
 import com.aidandevelops.tethercrumbs.core.TetherSet;
@@ -65,6 +66,16 @@ class PolePickerTest {
 		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, 0.5, 1.2, 0.5, 1, 0, 0, 6));
 		set.setAnchor(pole, true);
 		assertEquals(pole, PolePicker.pick(set, 0.5, 1.2, 0.5, 1, 0, 0, 6));
+	}
+
+	@Test
+	void aTorchTetherCanBePickedByItsFlame() {
+		int anchor = place(3, 0, true);
+		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, 0.5, 1.45, 0.5, 1, 0, 0, 6));
+		set.remove(anchor);
+		int torch = ((Placement.Placed) set.place(PolePosition.onFloor(3, 0, 0), PoleKinds.TORCH_TETHER, true, null,
+				TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> true)).id();
+		assertEquals(torch, PolePicker.pick(set, 0.5, 1.45, 0.5, 1, 0, 0, 6));
 	}
 
 	@Test
