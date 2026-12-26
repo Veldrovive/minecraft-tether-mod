@@ -20,7 +20,7 @@ class NearbyPolesTest {
 
 	private int place(int x, int y, int z) {
 		int id = set.nextId();
-		set.place(PolePosition.onFloor(x, y * 16, z), false, TetherRules.DEFAULT, TestSets.CLEAR);
+		set.place(PolePosition.onFloor(x, y, z), false, TetherRules.DEFAULT, TestSets.CLEAR);
 		return id;
 	}
 
@@ -51,7 +51,7 @@ class NearbyPolesTest {
 			double reach = Math.max(TetherLight.RANGE, linkDistance + 2);
 			for (int i = 0; i < 300; i++) {
 				TetherSet one = new TetherSet();
-				one.place(PolePosition.onFloor(random.nextInt(-200, 200), random.nextInt(-60, 300) * 16, random.nextInt(-200, 200)),
+				one.place(PolePosition.onFloor(random.nextInt(-200, 200), random.nextInt(-60, 300), random.nextInt(-200, 200)),
 						false, TetherRules.DEFAULT, TestSets.CLEAR);
 				PolePosition pole = one.position(0);
 				double angle = random.nextDouble() * 2 * Math.PI;

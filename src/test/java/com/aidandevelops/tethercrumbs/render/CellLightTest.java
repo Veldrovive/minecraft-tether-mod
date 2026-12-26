@@ -39,8 +39,8 @@ class CellLightTest {
 		Random random = new Random(3);
 		for (int i = 0; i < 2_000; i++) {
 			Mount mount = Mount.values()[random.nextInt(6)];
-			set.place(new PolePosition(random.nextInt(-90, 90), random.nextInt(-600, 1500), random.nextInt(-90, 90), mount,
-					mount.isWall() ? random.nextInt(16) : 0), random.nextInt(9) == 0, TetherRules.DEFAULT, TestSets.CLEAR);
+			set.place(new PolePosition(random.nextInt(-90, 90), random.nextInt(-38, 94), random.nextInt(-90, 90), mount),
+					random.nextInt(9) == 0, TetherRules.DEFAULT, TestSets.CLEAR);
 		}
 		assertSameAsTheMesh("random");
 	}
@@ -48,8 +48,8 @@ class CellLightTest {
 	@Test
 	void anotherLightAnywhereAlongALinkChangesIt() {
 		config.style = TetherStyle.ROPE;
-		set.place(PolePosition.onFloor(1, 1024, 0), true, TetherRules.DEFAULT, TestSets.CLEAR);
-		set.place(PolePosition.onFloor(13, 1024, 0), false, TetherRules.DEFAULT, TestSets.CLEAR);
+		set.place(PolePosition.onFloor(1, 64, 0), true, TetherRules.DEFAULT, TestSets.CLEAR);
+		set.place(PolePosition.onFloor(13, 64, 0), false, TetherRules.DEFAULT, TestSets.CLEAR);
 		CellLight cellLight = new CellLight();
 		long cell = set.cellOf(0);
 		long before = cellLight.signature(set, cell, light);

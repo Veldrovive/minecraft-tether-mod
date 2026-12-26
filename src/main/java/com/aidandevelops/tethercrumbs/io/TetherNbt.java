@@ -12,6 +12,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 
 import com.aidandevelops.tethercrumbs.core.Marks;
+import com.aidandevelops.tethercrumbs.core.Mount;
 import com.aidandevelops.tethercrumbs.core.PoleKinds;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 import com.aidandevelops.tethercrumbs.core.TetherSnapshot;
@@ -23,17 +24,16 @@ import com.aidandevelops.tethercrumbs.core.TetherSnapshot;
  * trail nearly the same few numbers over and over and compresses well.
  */
 public final class TetherNbt {
-	private static final int FORMAT = 4;
+	private static final int FORMAT = 5;
 
 	private static final String FORMAT_KEY = "format";
 	private static final String NEXT_ID = "nextId";
 	/** Pairs of first id and count: ids mostly run on without gaps. */
 	private static final String ID_RUNS = "idRuns";
 	private static final String X_STEPS = "x";
-	/** In sixteenths of a block. */
 	private static final String Y_STEPS = "y";
 	private static final String Z_STEPS = "z";
-	/** As {@link PolePosition#packedMount}, a byte a pole, or none at all if every pole is on a floor. */
+	/** Each the ordinal of a {@link Mount}, a byte a pole, or none at all if every pole is on a floor. */
 	private static final String MOUNTS = "mounts";
 	/** Each one of the {@link PoleKinds}, a byte a pole, or none at all if every pole is only drawn. */
 	private static final String KINDS = "kinds";
@@ -71,12 +71,14 @@ public final class TetherNbt {
 		IntArrayList ownerRuns = new IntArrayList();
 		int runStart = 0;
 		int ownerRunStart = 0;
+		PolePosition previous = PolePosition.onFloor(0, 0, 0);
 		for (int pole = 0; pole < poles; pole++) {
-			boolean first = pole == 0;
-			x[pole] = snapshot.blockX(pole) - (first ? 0 : snapshot.blockX(pole - 1));
-			y[pole] = snapshot.ySixteenths(pole) - (first ? 0 : snapshot.ySixteenths(pole - 1));
-			z[pole] = snapshot.blockZ(pole) - (first ? 0 : snapshot.blockZ(pole - 1));
-			mounts[pole] = snapshot.packedMount(pole);
+			PolePosition position = snapshot.position(pole);
+			x[pole] = position.cellX() - previous.cellX();
+			y[pole] = position.cellY() - previous.cellY();
+			z[pole] = position.cellZ() - previous.cellZ();
+			previous = position;
+			mounts[pole] = (byte) position.mount().ordinal();
 			turned |= mounts[pole] != 0;
 			kinds[pole] = snapshot.kind(pole);
 			blocks |= PoleKinds.isBlock(kinds[pole]);

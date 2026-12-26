@@ -26,7 +26,7 @@ public final class TestSets {
 	}
 
 	public static Placement.Placed place(TetherSet set, int x, int y, int z, boolean anchor, TetherRules rules) {
-		return assertInstanceOf(Placement.Placed.class, set.place(PolePosition.onFloor(x, y * 16, z), anchor, rules,
+		return assertInstanceOf(Placement.Placed.class, set.place(PolePosition.onFloor(x, y, z), anchor, rules,
 				CLEAR));
 	}
 
@@ -48,7 +48,7 @@ public final class TestSets {
 		for (int i = 0; i < 225; i++) {
 			set.place(PolePosition.onFloor(i % 15, 0, i / 15), false, TetherRules.DEFAULT, ONLY_TO_HUB);
 		}
-		set.place(PolePosition.onFloor(7, 5 * 16, 7), false, TetherRules.DEFAULT, ONLY_TO_HUB);
+		set.place(PolePosition.onFloor(7, 5, 7), false, TetherRules.DEFAULT, ONLY_TO_HUB);
 		set.relink(7, 5, 7, 1, TetherRules.DEFAULT, ONLY_TO_HUB);
 		return set;
 	}
@@ -59,11 +59,10 @@ public final class TestSets {
 		return ids;
 	}
 
-	/** Around the origin, on any mount and with any inset. */
+	/** Around the origin, on any mount. */
 	public static PolePosition anyPosition(Random random, int size) {
-		Mount mount = Mount.of(random.nextInt(Mount.count()));
-		return new PolePosition(random.nextInt(size) - size / 2, random.nextInt(size * 16) - size * 8,
-				random.nextInt(size) - size / 2, mount, mount.isWall() ? random.nextInt(PolePosition.MAX_INSET + 1) : 0);
+		return new PolePosition(random.nextInt(size) - size / 2, random.nextInt(size) - size / 2,
+				random.nextInt(size) - size / 2, Mount.of(random.nextInt(Mount.count())));
 	}
 
 	/**
@@ -76,9 +75,9 @@ public final class TestSets {
 		while (set.poleCount() < poles) {
 			int baseX = random.nextInt(20_000) - 10_000;
 			int baseZ = random.nextInt(20_000) - 10_000;
-			set.place(PolePosition.onFloor(baseX, 64 * 16, baseZ), true, TetherRules.DEFAULT, CLEAR);
+			set.place(PolePosition.onFloor(baseX, 64, baseZ), true, TetherRules.DEFAULT, CLEAR);
 			for (int i = 0; i < 100 && set.poleCount() < poles; i++) {
-				set.place(PolePosition.onFloor(baseX + random.nextInt(60) - 30, 64 * 16 + random.nextInt(160), baseZ + random.nextInt(60) - 30),
+				set.place(PolePosition.onFloor(baseX + random.nextInt(60) - 30, 64 + random.nextInt(10), baseZ + random.nextInt(60) - 30),
 						false, TetherRules.DEFAULT, CLEAR);
 			}
 			for (int trail = 0; trail < 3; trail++) {
@@ -91,7 +90,7 @@ public final class TestSets {
 					x += Math.cos(heading) * 12;
 					y += random.nextGaussian() * 2;
 					z += Math.sin(heading) * 12;
-					set.place(PolePosition.onFloor((int) Math.floor(x), (int) Math.floor(y * 16), (int) Math.floor(z)), false,
+					set.place(PolePosition.onFloor((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)), false,
 							TetherRules.DEFAULT, CLEAR);
 				}
 			}

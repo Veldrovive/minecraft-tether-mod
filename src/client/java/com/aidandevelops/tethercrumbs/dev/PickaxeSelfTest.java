@@ -123,8 +123,8 @@ final class PickaxeSelfTest extends TrailSelfTest {
 		}).screenshot("pickaxe-4-aimed-at-wall");
 		click();
 		script.run(() -> {
-			PolePosition expected = new PolePosition(trail.originX() + 59, (int) trail.y() * 16 + 24,
-					trail.originZ() + WALL_Z, Mount.NORTH, 0);
+			PolePosition expected = new PolePosition(trail.originX() + 59, (int) trail.y() + 1,
+					trail.originZ() + WALL_Z - 1, Mount.NORTH);
 			int id = set().nextId() - 1;
 			boolean placed = set().poleCount() == polesBefore + 1 && set().contains(id);
 			TetherCrumbs.LOGGER.info("Self-test: expected {}, placed {}", expected,
@@ -182,8 +182,8 @@ final class PickaxeSelfTest extends TrailSelfTest {
 		script.run(() -> checkSpool("with a torch in the other hand", SpoolGauge.State.CONNECTED));
 		clickForLong();
 		script.run(() -> {
-			PolePosition expected = new PolePosition(trail.originX() + OBSTACLE_X, (int) trail.y() * 16 + 24,
-					trail.originZ() + 5, Mount.WEST, 0);
+			PolePosition expected = new PolePosition(trail.originX() + OBSTACLE_X - 1, (int) trail.y() + 1,
+					trail.originZ() + 5, Mount.WEST);
 			int id = set().nextId() - 1;
 			Script.check("with Shift a pole comes before the torch in the other hand",
 					set().poleCount() == polesBefore + 1 && set().contains(id) && set().position(id).equals(expected));

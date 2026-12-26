@@ -83,14 +83,14 @@ public final class PathDistances {
 		return squaredLength(x[a], y[a], z[a], mount[a], x[b], y[b], z[b], mount[b]);
 	}
 
-	/** The mounts are packed, see {@link PolePosition#packedMount}. */
+	/** The mounts are ordinals of {@link Mount}. */
 	static double length(int ax, int ay, int az, byte aMount, int bx, int by, int bz, byte bMount) {
 		return Math.sqrt(squaredLength(ax, ay, az, aMount, bx, by, bz, bMount));
 	}
 
 	static double squaredLength(int ax, int ay, int az, byte aMount, int bx, int by, int bz, byte bMount) {
 		double dx = (double) ax - bx;
-		double dy = ((double) ay - by) / 16;
+		double dy = (double) ay - by;
 		double dz = (double) az - bz;
 		// Poles mounted alike, as nearly all are, are as far apart at their heads as they are at their bases.
 		if (aMount != bMount) {

@@ -88,7 +88,7 @@ placed and proposed the spool's place.
 There is no separate remove key: looking at the pole and clicking or pressing `J` covers it, and the clear command
 below covers many at once.
 
-**Position.** A new pole takes one cell of the block grid and a mount (section 14). At your feet that is the block
+**Position.** A pole takes one cell of the block grid and a mount (section 14). At your feet that is the block
 column you are in and the cell whose bottom is nearest to the floor: floors from half a block below the cell's bottom
 (exclusive) to half a block above it belong to it, so on a bottom slab the pole is sunk in and on a dirt path it is a
 sixteenth above. In the air or swimming it drops to the first floor within 4 blocks below; with no floor your feet
@@ -97,12 +97,11 @@ count instead. Placing where a pole already stands does nothing, with a short me
 **On the block you look at** (Aidan's request): Shift+`J` and Shift+`K` put the pole on the face under the
 crosshair, within the game's own reach: a floor, a ceiling or a wall, also slabs, panes, stairs and fences. The pole
 takes the cell next to that block on the side looked at, so beside a block that does not fill its own it stands off
-it. Its base is the middle of the cell's bottom, of its top, or of the side against the wall. A pole keeps its
-**mount** (floor, ceiling or one of four walls) in one byte, together with an inset into the block that only poles
-from before the grid have; those also keep their heights to a sixteenth. It is the same pole turned:
+it. Its base is the middle of the cell's bottom, of its top, or of the side against the wall. A pole's position
+is its cell and its **mount** (floor, ceiling or one of four walls). It is the same pole turned:
 the head is 0.86 block out along the face's normal, and one class, `PolePosition`, is the only place that works out
-base, head and cell, for links, sight, drawing, the ribbon to the player and the look ray. A server checks reach (8
-blocks), that the position is on the grid and that the block behind it has a collision shape, and refuses otherwise.
+base and head, for links, sight, drawing, the ribbon to the player and the look ray. A server checks reach (8
+blocks) and that the block behind it has a collision shape, and refuses otherwise.
 Known limit: with Sneak set to Toggle each Shift press toggles sneaking.
 
 **Marks** (Aidan's request: a way to tell others "already mined out this area"). A pole can carry one of the 16
@@ -580,7 +579,7 @@ world runs the same server code inside the game, so single player goes through i
 - **One shared set** for everyone on the server (Aidan's decision), as in Astroneer co-op. Each pole remembers who
   placed it.
 - **Storage.** The game's own saved data, one file per dimension in the world save
-  (`dimensions/<namespace>/<dimension>/data/tethercrumbs/tethers.dat`, format 4; mounts, marks and kinds are left
+  (`dimensions/<namespace>/<dimension>/data/tethercrumbs/tethers.dat`, format 5; mounts, marks and kinds are left
   out when no pole has one, and a file of any other format counts as one that cannot be read), so it is
   written and backed up with the world and obeys `save-off`. There is no `.bak` beside it: the world's backups are
   the backup. A file that cannot be read is moved aside as `.unreadable`.
@@ -614,9 +613,7 @@ world runs the same server code inside the game, so single player goes through i
   dimension to the shared one (at most 5,000 poles at a time, only after the player gives the command, and only with
   free placing): a pole that would stand too close to one already there, or in its cell, is taken to be that pole, so
   doing it twice adds nothing; whether blocks are in the way of the links is not tested again.
-- **Protocol** (version 3; version 2 added placing on a face, marks and the link changes, version 3 the kinds of
-  pole, free placing and refusals for crafted tethers; Fabric's play payloads, which reach a receiver on the server
-  thread). `tethercrumbs:hello`
+- **Protocol** (version 4; Fabric's play payloads, which reach a receiver on the server thread). `tethercrumbs:hello`
   keeps its name and beginning for ever and carries the version and the rules; every other name contains the
   version, so two versions never misread each other: a client told another version shows no tethers and says so.
   To the client: `set` (whole dimension), `pole_placed` (id, position, kind, anchor, owner, links, other links removed
@@ -745,8 +742,7 @@ its phase is advanced frame by frame.
    shader's own text agree with the formula. Aidan judges the motion in the game.
 6d. The ribbon to the player ends on the nearest line; wave animation Both. **Done**; `ribbon` self-test.
 6e. Placing on the face looked at, marks, and the linking rule (sections 2 and 3a). **Built**, checked by the
-   `mounts`, `marks` and `links` self-tests in single player; version 2 of the protocol has not met a dedicated
-   server.
+   `mounts`, `marks` and `links` self-tests in single player; not on a dedicated server.
 7. Server side. **Done**: one shared set per dimension in the world save, rules, commands and the upload of local
    tethers; checked by scripted clients on a throwaway dedicated server (section 9).
 8. Install into `instances/fabric-26.4/mods`. **Done** on 2026-12-23 with Aidan's go-ahead; the file there is
@@ -786,33 +782,32 @@ Aidan wants a version in which tethers are crafted and are real blocks, and keep
 
 ### Kinds of pole
 
-Every pole has a **kind**: drawn only (0), a tether block (1) or a torch tether block (2). It is stored (format 4,
-left out when every pole is drawn only), sent with the set and with `pole_placed`, and decides how the pole is drawn
+Every pole has a **kind**: drawn only (0), a tether block (1) or a torch tether block (2). It is stored (left out
+when every pole is drawn only), sent with the set and with `pole_placed`, and decides how the pole is drawn
 (one of a kind that is a block by the game, without the second jar by the mod, where a torch tether has a lit tip in
 every style). The model and everything after it treat all kinds alike: links, path distances, waves, the spool.
 
-A world with the second jar can hold drawn poles too: those from before, and new ones where the rule **free
-placing** allows them. The rule is always on without the second jar. With it, it is off by default: on a dedicated
-server a line in `tethercrumbs-server.json`, in a player's own world a setting ("Tethers must be crafted", on by
-default). So there are not two modes in the code, only two kinds of pole and one rule.
+A world with the second jar can hold drawn poles too, where the rule **free placing** allows them. The rule is
+always on without the second jar. With it, it is off by default: on a dedicated server a line in
+`tethercrumbs-server.json`, in a player's own world a setting ("Tethers must be crafted", on by default). So there are not two modes in the code, only two kinds of pole and one rule.
 
 If the second jar is taken away, its poles stay in the set and are treated as drawn ones, on the server and on the
 client (`BlockPoles` decides that in one place there).
 
 ### Positions are on the block grid
 
-In both jars a new pole takes one block cell and a mount: on a floor its base is the middle of the cell's bottom,
+In both jars a pole takes one block cell and a mount: on a floor its base is the middle of the cell's bottom,
 on a ceiling the middle of its top, on a wall the middle of the cell's side against the wall. Aidan decided to drop
 the placing to a sixteenth (half-height on a slab, set back on a pane or fence) in both, as long as the spool stays
-right. `PolePosition` keeps its fields, so poles from before stay where they are and no file changes for this.
+right. `PolePosition`, the file and the protocol hold the cell and the mount, so there is no other place for a pole.
 
 - **At the feet:** the cell whose bottom is nearest the floor under the player (floor heights from `y - 0.5`,
   exclusive, to `y + 0.5` give cell `y`). A drawn pole on a bottom slab or a carpet stands in that block's cell,
   sunk into it; on a dirt path it is a sixteenth above.
 - **On a face (Shift):** the cell next to the face, mounted by the face. On a partial block the pole stands off it.
-- **One pole a cell,** and no base within half a block of another (was one block: a floor pole and a wall pole in
-  neighbouring cells can be 0.71 apart). A block that is there always gets its pole: a drawn pole nearer than that, or
-  any pole in its cell, is removed for it.
+- **One pole a cell,** and no base within half a block of another: a floor pole and a ceiling pole in the cell under it
+  would have their bases in one point (a floor pole and a wall pole in neighbouring cells are 0.71 apart). A block that is
+  there always gets its pole: a drawn pole nearer than that, or any pole in its cell, is removed for it.
 - **The spool** asks about the position the same function gives, so it stays right by construction.
 - **A block pole goes where a torch goes:** the cell must be replaceable and the block behind the mount must hold
   it (centre support for a floor or ceiling, a sturdy face for a wall). Where it cannot, placing is refused; when
@@ -864,9 +859,7 @@ decides the links.
   next time; until then `J` on a pole left over answers that it is gone.
 - **Chunk loaded:** poles of kinds 1 and 2 in the chunk without their block are removed, pole blocks without a pole
   are added, without an owner or a mark, and a pole that differs from its block in being an anchor follows the block.
-  Blocks saved before they had `anchor` read as plain ones, so anchors from builds before 2026-12-26 are lost that
-  way. Only sections whose palette has such a block are looked through. This covers what no hook sees: a crash between
-  two saves, a restored region, an editor. It runs as a task of the server right after Fabric's chunk load event,
+  Only sections whose palette has such a block are looked through. This covers what no hook sees: a crash between two saves, a restored region, an editor. It runs as a task of the server right after Fabric's chunk load event,
   because during the event the game does not hand the chunk out yet, and it never loads another chunk.
 - **Placing by the item** is the only way that is on by default in this jar (section 2).
 - **Placing by key,** where that is switched on. `J`, `K`, Shift with either, and the pickaxe click ask the server as
@@ -888,7 +881,7 @@ decides the links.
 
 - A torch tether lights like a torch, so it keeps mobs from spawning.
 - **No drawn light beside it.** Where the rule "tethers must be crafted" is in force, no pole or line gives light through
-  LambDynamicLights (section 10), also not a drawn pole from before, and the five settings for it are greyed out and say
+  LambDynamicLights (section 10), and the five settings for it are greyed out and say
   why: an ordinary tether is to give no light (Aidan's decision). With free placing, and on a server without the mod, where
   only drawn poles exist, they work as in the first jar.
 - **A line is lit when both its poles are torch tethers** (Aidan's decision). Along the straight line between the
@@ -915,7 +908,7 @@ poles does not govern them, but a server that forbids light from poles forbids t
 
 ### Rules and protocol
 
-Protocol 3: `hello` carries free placing; the set and `pole_placed` carry kinds; new refusals for "no tethers left",
+`hello` carries free placing; the set and `pole_placed` carry kinds; new refusals for "no tethers left",
 "no room here" and "not allowed here". Whether poles may cast drawn light (section 10) stays the server owner's
 choice, with the same default in both jars. The first jar holds a small seam, `PoleBodies`, that the second fills in:
 place a block pole for a player, break one, make one an anchor or not, and hear about changes to links and kinds.
@@ -923,8 +916,7 @@ Nothing in the first jar refers to a block or item of the second.
 
 ### Build order
 
-1. **Done.** First jar, shared and server code: grid positions and the spacing rule, kinds, format 4, protocol 3,
-   the free placing rule, the seam. Unit tests.
+1. **Done.** First jar, shared and server code: grid positions and the spacing rule, kinds, the free placing rule, the seam. Unit tests.
 2. **Done.** First jar, client: torch tip, hint text for block poles, the click leaves block poles alone, line light
    and its settings, the setting "Tethers must be crafted". Unit tests; not seen in the game yet.
 3. **Done.** Second jar: the Gradle subproject, blocks, items, recipes, hooks, the chunk pass, line lights. Unit tests,
@@ -936,8 +928,8 @@ Nothing in the first jar refers to a block or item of the second.
 ### Not settled
 
 - haven's server runs the first jar, and players without the mod can join. With the second jar they could not.
-- With the second jar's defaults a drawn pole (from before, or on a server without the mod) can only be removed by command
-  until one of the settings for it is switched on.
+- With the second jar's defaults a drawn pole (placed with free placing on, or on a server without the mod) can only be
+  removed by command until one of the settings for it is switched on.
 
 ## Open questions
 

@@ -67,7 +67,7 @@ public final class TetherSet {
 	private int[] x;
 	private int[] y;
 	private int[] z;
-	/** As {@link PolePosition#packedMount}. */
+	/** The ordinal of a {@link Mount}. */
 	private byte[] mount;
 	/** How many poles are not on a floor. */
 	private int turnedPoles;
@@ -244,7 +244,7 @@ public final class TetherSet {
 			int slot = SlotQueue.slot(near.pop());
 			boolean spaced = !besideBlocks || !PoleKinds.isBlock(kind[slot]);
 			if (spaced && distanceSquared(px, py, pz, slot, PolePoints.BASES) < rules.minSpacing() * rules.minSpacing()
-					|| positionOfSlot(slot).isInCell(position.cellX(), position.cellY(), position.cellZ())) {
+					|| isInCell(slot, position.cellX(), position.cellY(), position.cellZ())) {
 				return ids[slot];
 			}
 		}
@@ -311,7 +311,7 @@ public final class TetherSet {
 	}
 
 	private double headY(int slot) {
-		return y[slot] / 16.0 + PolePoints.HEADS.y[mount[slot]] + PolePosition.HEAD_HEIGHT;
+		return y[slot] + PolePoints.HEADS.y[mount[slot]] + PolePosition.HEAD_HEIGHT;
 	}
 
 	private double headZ(int slot) {
@@ -467,10 +467,10 @@ public final class TetherSet {
 		owner = IntArrays.grow(owner, slotEnd, slot);
 		ids[slot] = id;
 		nextId = id + 1;
-		x[slot] = position.blockX();
-		y[slot] = position.ySixteenths();
-		z[slot] = position.blockZ();
-		mount[slot] = position.packedMount();
+		x[slot] = position.cellX();
+		y[slot] = position.cellY();
+		z[slot] = position.cellZ();
+		mount[slot] = (byte) position.mount().ordinal();
 		kind[slot] = (byte) newKind;
 		countSpecial(slot, 1);
 		state[slot] = anchor ? ANCHOR : PLAIN;
@@ -766,8 +766,8 @@ public final class TetherSet {
 	}
 
 	private double squaredLength(PolePosition position, int slot) {
-		return PathDistances.squaredLength(position.blockX(), position.ySixteenths(), position.blockZ(), position.packedMount(),
-				x[slot], y[slot], z[slot], mount[slot]);
+		return PathDistances.squaredLength(position.cellX(), position.cellY(), position.cellZ(),
+				(byte) position.mount().ordinal(), x[slot], y[slot], z[slot], mount[slot]);
 	}
 
 	private ConnectionProbe probeResult(ConnectionProbe.State result, PolePosition position, int slot) {
@@ -791,19 +791,19 @@ public final class TetherSet {
 		return found;
 	}
 
-	/**
-	 * The pole in a cell of the block grid, or {@link #NO_POLE}. Of poles from before there was one to a cell, that nearest to
-	 * the middle.
-	 */
+	/** The pole in a cell of the block grid, or {@link #NO_POLE}. */
 	public int poleInCell(int cellX, int cellY, int cellZ) {
-		findNear(cellX + 0.5, cellY + 0.5, cellZ + 0.5, 1.0);
-		while (!near.isEmpty()) {
-			int slot = SlotQueue.slot(near.pop());
-			if (positionOfSlot(slot).isInCell(cellX, cellY, cellZ)) {
+		long cell = TetherCell.containing(cellX, cellY, cellZ);
+		for (int slot = grid.first(cell); slot != PoleGrid.END; slot = grid.next(slot)) {
+			if (isInCell(slot, cellX, cellY, cellZ)) {
 				return ids[slot];
 			}
 		}
 		return NO_POLE;
+	}
+
+	private boolean isInCell(int slot, int cellX, int cellY, int cellZ) {
+		return x[slot] == cellX && y[slot] == cellY && z[slot] == cellZ;
 	}
 
 	/**
@@ -818,9 +818,8 @@ public final class TetherSet {
 		int minZ = (chunkZ << CHUNK_BITS) - around;
 		int maxX = ((chunkX + 1) << CHUNK_BITS) - 1 + around;
 		int maxZ = ((chunkZ + 1) << CHUNK_BITS) - 1 + around;
-		// The block a pole is fixed to, by which it is found, can be one outside.
-		long low = TetherCell.containing(minX - 1, 0, minZ - 1);
-		long high = TetherCell.containing(maxX + 1, 0, maxZ + 1);
+		long low = TetherCell.containing(minX, 0, minZ);
+		long high = TetherCell.containing(maxX, 0, maxZ);
 		IntArrayList found = new IntArrayList();
 		grid.forEachCell(cell -> {
 			if (TetherCell.x(cell) < TetherCell.x(low) || TetherCell.x(cell) > TetherCell.x(high)
@@ -828,12 +827,8 @@ public final class TetherSet {
 				return;
 			}
 			for (int slot = grid.first(cell); slot != PoleGrid.END; slot = grid.next(slot)) {
-				if (PoleKinds.isBlock(kind[slot])) {
-					PolePosition position = positionOfSlot(slot);
-					if (position.cellX() >= minX && position.cellX() <= maxX && position.cellZ() >= minZ
-							&& position.cellZ() <= maxZ) {
-						found.add(ids[slot]);
-					}
+				if (PoleKinds.isBlock(kind[slot]) && x[slot] >= minX && x[slot] <= maxX && z[slot] >= minZ && z[slot] <= maxZ) {
+					found.add(ids[slot]);
 				}
 			}
 		});
@@ -847,9 +842,9 @@ public final class TetherSet {
 
 	/** The same with those whose head is within a radius of the head of a pole at this position, or a hair farther. */
 	private void findHeadsNear(PolePosition position, double radius) {
-		int packed = position.packedMount();
-		findNear(position.blockX() + PolePoints.HEADS.x[packed], position.baseY() + PolePoints.HEADS.y[packed],
-				position.blockZ() + PolePoints.HEADS.z[packed], radius + ROUNDING, PolePoints.HEADS);
+		int mounted = position.mount().ordinal();
+		findNear(position.cellX() + PolePoints.HEADS.x[mounted], position.cellY() + PolePoints.HEADS.y[mounted],
+				position.cellZ() + PolePoints.HEADS.z[mounted], radius + ROUNDING, PolePoints.HEADS);
 	}
 
 	/** @param points which point of the poles is meant, and the given one is measured the same way */
@@ -857,7 +852,7 @@ public final class TetherSet {
 		near.clear();
 		// Cells go by the bases. While all poles are on floors, those are as far apart as the points are.
 		double around = radius + (turnedPoles == 0 ? 0.0 : points.reach);
-		// A block of slack on the low side, because a pole's cell is that of its block's corner, not its centre.
+		// A block of slack on the low side, because a pole goes by its block's lowest corner, not its base.
 		int minX = cellCoordinate(px - around - 1);
 		int minY = cellCoordinate(py - around - 1);
 		int minZ = cellCoordinate(pz - around - 1);
@@ -897,16 +892,16 @@ public final class TetherSet {
 	}
 
 	private double distanceSquared(double px, double py, double pz, int slot, PolePoints points) {
-		int packed = mount[slot];
-		double dx = x[slot] + points.x[packed] - px;
-		double dy = y[slot] / 16.0 + points.y[packed] - py;
-		double dz = z[slot] + points.z[packed] - pz;
+		int mounted = mount[slot];
+		double dx = x[slot] + points.x[mounted] - px;
+		double dy = y[slot] + points.y[mounted] - py;
+		double dz = z[slot] + points.z[mounted] - pz;
 		return dx * dx + dy * dy + dz * dz;
 	}
 
 	private boolean isInSight(PolePosition position, int slot, SightTest sight) {
-		int order = PolePosition.compare(position.blockX(), position.ySixteenths(), position.blockZ(), position.packedMount(),
-				x[slot], y[slot], z[slot], mount[slot]);
+		int order = PolePosition.compare(position.cellX(), position.cellY(), position.cellZ(),
+				(byte) position.mount().ordinal(), x[slot], y[slot], z[slot], mount[slot]);
 		return isInSight(order, position.headX(), position.headY(), position.headZ(), headX(slot), headY(slot), headZ(slot),
 				sight);
 	}
@@ -926,7 +921,7 @@ public final class TetherSet {
 	}
 
 	private PolePosition positionOfSlot(int slot) {
-		return PolePosition.of(x[slot], y[slot], z[slot], mount[slot]);
+		return new PolePosition(x[slot], y[slot], z[slot], Mount.of(mount[slot]));
 	}
 
 	public boolean isAnchor(int id) {

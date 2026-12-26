@@ -27,9 +27,9 @@ final class PlainRule {
 		}
 	}
 
-	private static final Comparator<PolePosition> POSITIONS = Comparator.comparingInt(PolePosition::blockX)
-			.thenComparingInt(PolePosition::ySixteenths).thenComparingInt(PolePosition::blockZ)
-			.thenComparingInt(PolePosition::packedMount);
+	private static final Comparator<PolePosition> POSITIONS = Comparator.comparingInt(PolePosition::cellX)
+			.thenComparingInt(PolePosition::cellY).thenComparingInt(PolePosition::cellZ)
+			.thenComparing(PolePosition::mount);
 
 	private PlainRule() {
 	}
@@ -80,8 +80,8 @@ final class PlainRule {
 	static double squaredLength(TetherSet set, Link link) {
 		PolePosition a = set.position(link.lower);
 		PolePosition b = set.position(link.higher);
-		return PathDistances.squaredLength(a.blockX(), a.ySixteenths(), a.blockZ(), a.packedMount(), b.blockX(),
-				b.ySixteenths(), b.blockZ(), b.packedMount());
+		return PathDistances.squaredLength(a.cellX(), a.cellY(), a.cellZ(), (byte) a.mount().ordinal(), b.cellX(),
+				b.cellY(), b.cellZ(), (byte) b.mount().ordinal());
 	}
 
 	private static boolean inSight(TetherSet set, Link link, SightTest sight) {

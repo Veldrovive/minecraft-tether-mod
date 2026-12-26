@@ -64,25 +64,25 @@ class TetherRequestsTest {
 	@Test
 	void aPoleOnAWallOrACeilingWithinReachCanBeChanged() {
 		// From x = 0 to x = -1.5.
-		tethers.add(0, new PolePosition(0, 16, 0, Mount.WEST, 0), false, ALEX, IntList.of());
-		assertNull(check(0, false, -9.9, 1.0, ANYONE));
-		assertEquals(Refusal.OUT_OF_REACH, check(0, false, -10.1, 1.0, ANYONE));
-		assertNull(check(0, false, 7.4, 1.0, ANYONE));
-		assertEquals(Refusal.OUT_OF_REACH, check(0, false, 7.6, 1.0, ANYONE));
+		tethers.add(0, new PolePosition(-1, 0, 0, Mount.WEST), false, ALEX, IntList.of());
+		assertNull(check(0, false, -9.9, 0.5, ANYONE));
+		assertEquals(Refusal.OUT_OF_REACH, check(0, false, -10.1, 0.5, ANYONE));
+		assertNull(check(0, false, 7.4, 0.5, ANYONE));
+		assertEquals(Refusal.OUT_OF_REACH, check(0, false, 7.6, 0.5, ANYONE));
 		// From 20 down to 18.5.
-		tethers.add(1, new PolePosition(0, 320, 0, Mount.CEILING, 0), false, ALEX, IntList.of());
+		tethers.add(1, new PolePosition(0, 19, 0, Mount.CEILING), false, ALEX, IntList.of());
 		assertNull(check(1, false, 0, 10.6, ANYONE));
 		assertEquals(Refusal.OUT_OF_REACH, check(1, false, 0, 10.4, ANYONE));
 	}
 
 	@Test
 	void aPoleCanBePlacedOnASurfaceWithinReach() {
-		PolePosition wall = new PolePosition(5, 32, 0, Mount.WEST, 0);
-		// Its base is at 5, 2, 0.5: the pole itself comes nearer, which does not count.
-		assertNull(TetherRequests.checkPlace(wall, -2.9, 2, 0.5, position -> position == wall));
-		assertEquals(Refusal.OUT_OF_REACH, TetherRequests.checkPlace(wall, -3.1, 2, 0.5, position -> true));
-		assertEquals(Refusal.OUT_OF_REACH, TetherRequests.checkPlace(wall, Double.NaN, 2, 0.5, position -> true));
-		assertEquals(Refusal.NO_SURFACE, TetherRequests.checkPlace(wall, 2, 2, 0.5, position -> false));
+		PolePosition wall = new PolePosition(4, 2, 0, Mount.WEST);
+		// Its base is at 5, 2.5, 0.5: the pole itself comes nearer, which does not count.
+		assertNull(TetherRequests.checkPlace(wall, -2.9, 2.5, 0.5, position -> position == wall));
+		assertEquals(Refusal.OUT_OF_REACH, TetherRequests.checkPlace(wall, -3.1, 2.5, 0.5, position -> true));
+		assertEquals(Refusal.OUT_OF_REACH, TetherRequests.checkPlace(wall, Double.NaN, 2.5, 0.5, position -> true));
+		assertEquals(Refusal.NO_SURFACE, TetherRequests.checkPlace(wall, 2, 2.5, 0.5, position -> false));
 	}
 
 	/** The blocks there may not even be loaded. */
@@ -97,8 +97,8 @@ class TetherRequestsTest {
 	@Test
 	void mergedPolesKeepTheirMounts() {
 		TetherSet own = new TetherSet();
-		PolePosition wall = new PolePosition(5, 32, 0, Mount.EAST, 7);
-		PolePosition ceiling = new PolePosition(9, 64, 0, Mount.CEILING, 0);
+		PolePosition wall = new PolePosition(5, 2, 0, Mount.EAST);
+		PolePosition ceiling = new PolePosition(9, 3, 0, Mount.CEILING);
 		own.place(wall, false, TetherRules.DEFAULT, CLEAR);
 		own.place(ceiling, false, TetherRules.DEFAULT, CLEAR);
 		assertEquals(2, TetherRequests.merge(tethers, own.snapshot(), ALEX, 0, ANYONE));
@@ -156,12 +156,12 @@ class TetherRequestsTest {
 		assertEquals(PoleKinds.DRAWN, tethers.kind(0));
 	}
 
-	/** They were allowed when poles only had to be a block apart. */
+	/** This mod makes no such file, but what is uploaded can be anything. */
 	@Test
 	void ofTwoPolesInOneCellOneIsMergedAndTwiceAddsNothing() {
 		TetherSet own = new TetherSet();
 		own.add(0, PolePosition.onFloor(0, 0, 0), false, null, IntList.of());
-		own.add(1, new PolePosition(0, 16, 0, Mount.CEILING, 0), false, null, IntList.of(0));
+		own.add(1, new PolePosition(0, 0, 0, Mount.CEILING), false, null, IntList.of(0));
 		own.add(2, PolePosition.onFloor(5, 0, 0), false, null, IntList.of(0));
 		assertEquals(2, TetherRequests.merge(tethers, own.snapshot(), ALEX, 0, ANYONE));
 		assertEquals(1, tethers.linkCount());

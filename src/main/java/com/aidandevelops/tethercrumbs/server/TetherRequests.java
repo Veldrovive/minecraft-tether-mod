@@ -107,7 +107,7 @@ final class TetherRequests {
 		int count = 0;
 		for (int pole = 0; pole < added.poleCount() && rules.allowAnother(standing + count); pole++) {
 			int id = added.id(pole);
-			// Looked at again, because two poles of the other set can be closer than is allowed now, as in one cell.
+			// Looked at again, because nothing says that the poles of the other set keep the rules among themselves.
 			if (newIds.containsKey(id) || tethers.poleInTheWay(added.position(pole), placing) != TetherSet.NO_POLE) {
 				continue;
 			}

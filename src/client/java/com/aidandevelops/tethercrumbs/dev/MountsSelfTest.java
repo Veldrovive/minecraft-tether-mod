@@ -68,27 +68,27 @@ final class MountsSelfTest extends TrailSelfTest {
 
 	private void placeOnEachMount() {
 		keyboard.holdShift(true);
-		place("floor", false, 54.5, 2.5, 57.5, 0.0, 2.5, 57, 0, 2, Mount.FLOOR, 0);
-		place("wall", false, 56.8, 4.5, WALL_X, 2.3, 4.5, WALL_X, 40, 4, Mount.WEST, 0);
-		place("ceiling", true, 55.5, 6.5, 57.5, ROOF_Y, 6.5, 57, ROOF_Y * 16, 6, Mount.CEILING, 0);
-		place("slab", false, 54.0, 8.5, 56.5, 0.5, 8.5, 56, 16, 8, Mount.FLOOR, 0);
-		place("pane", false, 50.0, 5.5, 53.4375, 1.53, 5.5, 53, 24, 5, Mount.WEST, 0);
+		place("floor", false, 54.5, 2.5, 57.5, 0.0, 2.5, 57, 0, 2, Mount.FLOOR);
+		place("wall", false, 56.8, 4.5, WALL_X, 2.3, 4.5, WALL_X - 1, 2, 4, Mount.WEST);
+		place("ceiling", true, 55.5, 6.5, 57.5, ROOF_Y, 6.5, 57, ROOF_Y - 1, 6, Mount.CEILING);
+		place("slab", false, 54.0, 8.5, 56.5, 0.5, 8.5, 56, 1, 8, Mount.FLOOR);
+		place("pane", false, 50.0, 5.5, 53.4375, 1.53, 5.5, 52, 1, 5, Mount.WEST);
 		// Too near to each other for a pole on each side at one height.
-		place("pillar north", false, 50.5, 9.0, 50.5, 1.53, PILLAR_Z, PILLAR_X, 24, PILLAR_Z, Mount.NORTH, 0);
-		place("pillar south", false, 50.5, 16.0, 50.5, 1.53, PILLAR_Z + 1, PILLAR_X, 24, PILLAR_Z, Mount.SOUTH, 0);
-		place("pillar west", false, 47.0, 12.5, PILLAR_X, 2.53, 12.5, PILLAR_X, 40, PILLAR_Z, Mount.WEST, 0);
-		place("pillar east", true, 54.0, 12.5, PILLAR_X + 1, 2.53, 12.5, PILLAR_X, 40, PILLAR_Z, Mount.EAST, 0);
+		place("pillar north", false, 50.5, 9.0, 50.5, 1.53, PILLAR_Z, PILLAR_X, 1, PILLAR_Z - 1, Mount.NORTH);
+		place("pillar south", false, 50.5, 16.0, 50.5, 1.53, PILLAR_Z + 1, PILLAR_X, 1, PILLAR_Z + 1, Mount.SOUTH);
+		place("pillar west", false, 47.0, 12.5, PILLAR_X, 2.53, 12.5, PILLAR_X - 1, 2, PILLAR_Z, Mount.WEST);
+		place("pillar east", true, 54.0, 12.5, PILLAR_X + 1, 2.53, 12.5, PILLAR_X + 1, 2, PILLAR_Z, Mount.EAST);
 		keyboard.holdShift(false);
 	}
 
 	/** Stands on the field, looks at a point and presses J, or K for an anchor, while Shift is held. */
 	private void place(String name, boolean anchor, double fromX, double fromZ, double x, double y, double z,
-			int blockX, int sixteenths, int blockZ, Mount mount, int inset) {
+			int cellX, int cellY, int cellZ, Mount mount) {
 		look(fromX, fromZ, x, y, z);
 		press(anchor);
 		script.run(() -> {
-			PolePosition expected = new PolePosition(trail.originX() + blockX, (int) trail.y() * 16 + sixteenths,
-					trail.originZ() + blockZ, mount, inset);
+			PolePosition expected = new PolePosition(trail.originX() + cellX, (int) trail.y() + cellY,
+					trail.originZ() + cellZ, mount);
 			int id = set().nextId() - 1;
 			boolean placed = set().poleCount() == polesBefore + 1 && set().contains(id);
 			TetherCrumbs.LOGGER.info("Self-test: expected {}, placed {}, message \"{}\"", expected,
@@ -139,10 +139,9 @@ final class MountsSelfTest extends TrailSelfTest {
 		checkRefused("looking at a pole, which stays", Refusal.TOO_CLOSE.message());
 		keyboard.holdShift(false);
 		// What only a client that is wrong or lies would ask.
-		request("in the air", new PolePosition(0, 40, 4, Mount.WEST, 0), WALL_X - 2, Refusal.NO_SURFACE);
-		request("inside the wall", new PolePosition(0, 40, 4, Mount.WEST, 5), WALL_X, Refusal.NO_SURFACE);
-		request("on the wall's far side", new PolePosition(0, 40, 7, Mount.EAST, 0), WALL_X - 1, Refusal.NO_SURFACE);
-		request("far away", new PolePosition(0, 0, 4, Mount.FLOOR, 0), WALL_X - 40, Refusal.OUT_OF_REACH);
+		request("in the air", new PolePosition(WALL_X - 3, 2, 4, Mount.WEST), Refusal.NO_SURFACE);
+		request("inside the wall", new PolePosition(WALL_X, 2, 7, Mount.EAST), Refusal.NO_SURFACE);
+		request("far away", PolePosition.onFloor(WALL_X - 40, 0, 4), Refusal.OUT_OF_REACH);
 	}
 
 	private void checkRefused(String why, Component message) {
@@ -153,12 +152,16 @@ final class MountsSelfTest extends TrailSelfTest {
 		});
 	}
 
-	/** Asks the server without the client's own checks. */
-	private void request(String where, PolePosition place, int x, Refusal expected) {
+	/**
+	 * Asks the server without the client's own checks.
+	 *
+	 * @param place relative to the field's origin
+	 */
+	private void request(String where, PolePosition place, Refusal expected) {
 		script.run(() -> {
 			polesBefore = set().poleCount();
-			PolePosition position = new PolePosition(trail.originX() + x, (int) trail.y() * 16 + place.ySixteenths(),
-					trail.originZ() + place.blockZ(), place.mount(), place.inset());
+			PolePosition position = new PolePosition(trail.originX() + place.cellX(), (int) trail.y() + place.cellY(),
+					trail.originZ() + place.cellZ(), place.mount());
 			ClientPlayNetworking.send(new TetherPayloads.PlaceAt(position, false));
 		}).waitTicks(TICKS_TO_SHOW);
 		checkRefused("where the server is asked for one " + where, expected.message());
@@ -175,7 +178,7 @@ final class MountsSelfTest extends TrailSelfTest {
 		script.run(() -> Script.check("J alone removes the pole on the wall",
 				set().poleCount() == polesBefore - 1 && !set().contains(poles.get("wall"))));
 		keyboard.holdShift(true);
-		place("wall", false, 56.8, 4.5, WALL_X, 2.3, 4.5, WALL_X, 40, 4, Mount.WEST, 0);
+		place("wall", false, 56.8, 4.5, WALL_X, 2.3, 4.5, WALL_X - 1, 2, 4, Mount.WEST);
 		keyboard.holdShift(false);
 	}
 

@@ -39,7 +39,7 @@ final class PoleSurface {
 	/** The position in the cell next to one side of a block, fixed to that side. */
 	private static PolePosition on(BlockPos block, Direction side) {
 		BlockPos cell = block.relative(side);
-		return PolePosition.inCell(cell.getX(), cell.getY(), cell.getZ(), switch (side) {
+		return new PolePosition(cell.getX(), cell.getY(), cell.getZ(), switch (side) {
 			case UP -> Mount.FLOOR;
 			case DOWN -> Mount.CEILING;
 			case NORTH -> Mount.NORTH;
@@ -49,14 +49,11 @@ final class PoleSurface {
 		});
 	}
 
-	/**
-	 * Whether a pole can be placed at this position: it is on the block grid, and the block behind it is one that {@link
-	 * #lookedAt} finds.
-	 */
+	/** Whether a pole can be placed at this position: the block behind it is one that {@link #lookedAt} finds. */
 	static boolean holds(BlockGetter blocks, PolePosition position) {
 		Mount mount = position.mount();
 		BlockPos behind = new BlockPos(position.cellX() - mount.x, position.cellY() - mount.y, position.cellZ() - mount.z);
-		return position.isOnGrid() && !collisionShape(blocks.getBlockState(behind), blocks, behind).isEmpty();
+		return !collisionShape(blocks.getBlockState(behind), blocks, behind).isEmpty();
 	}
 
 	private static VoxelShape collisionShape(BlockState state, BlockGetter blocks, BlockPos position) {

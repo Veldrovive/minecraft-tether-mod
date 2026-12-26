@@ -98,7 +98,7 @@ class ConnectionProbeTest {
 					first.clear(ax, ay, az, bx, by, bz) && second.clear(ax, ay, az, bx, by, bz);
 			for (int i = 0; i < 100; i++) {
 				int x = random.nextInt(40);
-				int y = random.nextInt(64);
+				int y = random.nextInt(4);
 				int z = random.nextInt(40);
 				int[] tests = {0};
 				ConnectionProbe probe = randomSet.probe(PolePosition.onFloor(x, y, z), rules, (ax, ay, az, bx, by, bz) -> {

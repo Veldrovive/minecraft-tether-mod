@@ -33,9 +33,6 @@ import com.aidandevelops.tethercrumbs.server.TetherServer;
 final class CraftedBodies implements PoleBodies {
 	@Override
 	public @Nullable Refusal place(ServerPlayer player, PolePosition position, boolean anchor) {
-		if (!position.isOnGrid()) {
-			return Refusal.NO_ROOM;
-		}
 		ServerLevel level = player.level();
 		BlockPos cell = Facings.cell(position);
 		Direction facing = Facings.facing(position.mount());

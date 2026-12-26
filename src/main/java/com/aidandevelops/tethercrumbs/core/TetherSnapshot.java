@@ -22,10 +22,9 @@ public final class TetherSnapshot {
 	final int nextId;
 	final int[] ids;
 	final int[] x;
-	/** Sixteenths of a block. */
 	final int[] y;
 	final int[] z;
-	/** As {@link PolePosition#packedMount}. */
+	/** Each the ordinal of a {@link Mount}. */
 	final byte[] mount;
 	/** Each one of the {@link PoleKinds}. */
 	final byte[] kind;
@@ -69,7 +68,7 @@ public final class TetherSnapshot {
 	 * Builds a snapshot from data that came from outside, such as a file. The arrays are kept, not copied; their
 	 * layout is that of the accessors below.
 	 *
-	 * @param mount      for each pole, as {@link PolePosition#packedMount}
+	 * @param mount      for each pole, the ordinal of its {@link Mount}
 	 * @param kind       for each pole, one of the {@link PoleKinds}
 	 * @param mark       for each pole, one of the {@link Marks}
 	 * @param owner      for each pole, an index into {@code owners} or {@link #NO_OWNER}
@@ -89,7 +88,7 @@ public final class TetherSnapshot {
 		for (int pole = 0; pole < poles; pole++) {
 			check(ids[pole] > previousId, "ids are not ascending");
 			previousId = ids[pole];
-			check(PolePosition.isPackedMount(mount[pole]), "a mount is not known");
+			check(Mount.isMount(mount[pole]), "a mount is not known");
 			check(PoleKinds.isKind(kind[pole]), "a kind is not known");
 			check(Marks.isMark(mark[pole]), "a mark is not known");
 			check(owner[pole] >= NO_OWNER && owner[pole] < owners.size(), "an owner is not known");
@@ -129,25 +128,8 @@ public final class TetherSnapshot {
 		return ids[pole];
 	}
 
-	public int blockX(int pole) {
-		return x[pole];
-	}
-
-	public int ySixteenths(int pole) {
-		return y[pole];
-	}
-
-	public int blockZ(int pole) {
-		return z[pole];
-	}
-
-	/** As {@link PolePosition#packedMount}. */
-	public byte packedMount(int pole) {
-		return mount[pole];
-	}
-
 	public PolePosition position(int pole) {
-		return PolePosition.of(x[pole], y[pole], z[pole], mount[pole]);
+		return new PolePosition(x[pole], y[pole], z[pole], Mount.of(mount[pole]));
 	}
 
 	public boolean isAnchor(int pole) {

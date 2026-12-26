@@ -132,7 +132,7 @@ final class LinksSelfTest extends TrailSelfTest {
 				int id = set().nextId() - 1;
 				Script.check("J places a pole at " + pole[0] + ", " + pole[1], set().contains(id) && !placed.contains(id)
 						&& set().position(id).equals(PolePosition.onFloor(trail.originX() + pole[0],
-								(int) trail.y() * 16, trail.originZ() + pole[1])));
+								(int) trail.y(), trail.originZ() + pole[1])));
 				placed.add(id);
 			});
 		}

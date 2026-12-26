@@ -240,9 +240,8 @@ public final class TetherServer {
 	 * The block of a pole is there, whatever put it there, so the pole is too: nothing is asked of the rules but how poles are
 	 * linked, and poles that are in its way are removed, see {@link TetherSet#poleGivingWay}.
 	 *
-	 * @param position on the block grid
-	 * @param kind     one of the {@link PoleKinds} that are blocks
-	 * @param owner    who placed it, if that is known
+	 * @param kind  one of the {@link PoleKinds} that are blocks
+	 * @param owner who placed it, if that is known
 	 */
 	public void bodyPlaced(ServerLevel level, PolePosition position, int kind, @Nullable UUID owner, boolean anchor) {
 		TetherSet tethers = TetherData.of(level).tethers();

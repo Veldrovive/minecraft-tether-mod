@@ -71,7 +71,7 @@ class TetherPayloadsTest {
 				Hello::write, Hello::read);
 		assertArrives(new PolePlaced(0, PolePosition.onFloor(0, 0, 0), PoleKinds.TORCH_TETHER, true, null, IntList.of(), LinkChanges.NONE), PolePlaced::write,
 				PolePlaced::read);
-		assertArrives(new PolePlaced(Integer.MAX_VALUE - 1, PolePosition.onFloor(-29_999_999, -1024, 29_999_999),
+		assertArrives(new PolePlaced(Integer.MAX_VALUE - 1, PolePosition.onFloor(-29_999_999, -64, 29_999_999),
 				PoleKinds.DRAWN, false, ALEX, IntList.of(5, 0, Integer.MAX_VALUE - 2),
 				new LinkChanges(IntList.of(0, 5, 5, 9), IntList.of(0, Integer.MAX_VALUE - 2))), PolePlaced::write, PolePlaced::read);
 		assertArrives(new PoleRemoved(300, new LinkChanges(IntList.of(), IntList.of(299, 301))), PoleRemoved::write, PoleRemoved::read);
@@ -88,45 +88,34 @@ class TetherPayloadsTest {
 		}
 	}
 
-	/** Every mount with every inset it can have, on both sides of the origin and at the edges of the world. */
+	/** On both sides of the origin and at the edges of the world. */
 	@Test
 	void positionsArriveWhateverTheMount() {
-		int count = 0;
-		for (int packed = 0; packed <= Byte.MAX_VALUE; packed++) {
-			byte mount = (byte) packed;
-			PolePosition[] positions;
-			try {
-				positions = new PolePosition[] {PolePosition.of(0, 0, 0, mount), PolePosition.of(-1, -1, -1, mount),
-						PolePosition.of(-29_999_984, -64 * 16 + 15, 29_999_983, mount),
-						PolePosition.of(Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, mount)};
-			} catch (IllegalArgumentException e) {
-				continue;
-			}
-			for (PolePosition position : positions) {
+		for (Mount mount : Mount.values()) {
+			for (PolePosition position : new PolePosition[] {new PolePosition(0, 0, 0, mount), new PolePosition(-1, -1, -1, mount),
+					new PolePosition(-29_999_984, -64, 29_999_983, mount),
+					new PolePosition(Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, mount)}) {
 				assertArrives(new PlaceAt(position, false), PlaceAt::write, PlaceAt::read);
 				assertArrives(new PlaceAt(position, true), PlaceAt::write, PlaceAt::read);
 				assertArrives(new PolePlaced(8, position, PoleKinds.TETHER, false, STEVE, IntList.of(7, 1), LinkChanges.NONE), PolePlaced::write,
 						PolePlaced::read);
 				assertArrives(new PolePlaced(0, position, PoleKinds.DRAWN, true, null, IntList.of(), LinkChanges.NONE), PolePlaced::write, PolePlaced::read);
 			}
-			count++;
 		}
-		assertEquals(2 + 4 * 16, count);
 	}
 
 	@Test
 	void aPositionTakesThirteenBytes() {
 		FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
-		new PlaceAt(new PolePosition(-5, 1000, 6, Mount.EAST, 15), true).write(buffer);
+		new PlaceAt(new PolePosition(-5, 60, 6, Mount.EAST), true).write(buffer);
 		assertEquals(3 * Integer.BYTES + 1 + 1, buffer.readableBytes());
 	}
 
-	/** Such as a floor with an inset, a mount there is none of, or the highest bit. */
 	@Test
 	void aMountThatIsNoneIsNotTaken() {
-		for (int packed : new int[] {6, 7, 8, 9, 0x7E, 0x80, 0xFF}) {
+		for (int mount : new int[] {-1, 6, 7, 0x80}) {
 			FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
-			buffer.writeInt(0).writeInt(0).writeInt(0).writeByte(packed).writeBoolean(true);
+			buffer.writeInt(0).writeInt(0).writeInt(0).writeVarInt(mount).writeBoolean(true);
 			assertThrows(DecoderException.class, () -> PlaceAt.read(buffer));
 		}
 	}
@@ -223,7 +212,7 @@ class TetherPayloadsTest {
 	void theLargestUploadFits() {
 		TetherSet dense = new TetherSet();
 		for (int i = 0; i < TetherPayloads.MAX_UPLOADED_POLES; i++) {
-			dense.place(new PolePosition(i % 70 * 3 - 20_000_000, i, i / 70 * 3, Mount.EAST, i % 16), i % 2 == 0,
+			dense.place(new PolePosition(i % 70 * 3 - 20_000_000, i / 16, i / 70 * 3, Mount.EAST), i % 2 == 0,
 					TetherRules.of(48), CLEAR);
 		}
 		FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());

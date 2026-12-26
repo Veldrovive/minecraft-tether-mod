@@ -47,7 +47,7 @@ class PoleLightingTest {
 
 	private static int place(TetherSet tethers, int x, boolean anchor) {
 		int id = tethers.nextId();
-		tethers.place(PolePosition.onFloor(x, 1024, 0), anchor, TetherRules.DEFAULT, TestSets.CLEAR);
+		tethers.place(PolePosition.onFloor(x, 64, 0), anchor, TetherRules.DEFAULT, TestSets.CLEAR);
 		return id;
 	}
 
@@ -331,7 +331,7 @@ class PoleLightingTest {
 	void linesCountTowardTheMostThereCanBe() {
 		for (int z = -40; z <= 40; z += 10) {
 			for (int x = -40; x <= 40; x += 10) {
-				set.place(PolePosition.onFloor(x, 1024, z), false, TetherRules.DEFAULT, TestSets.CLEAR);
+				set.place(PolePosition.onFloor(x, 64, z), false, TetherRules.DEFAULT, TestSets.CLEAR);
 			}
 		}
 		config.linesCastLight = true;

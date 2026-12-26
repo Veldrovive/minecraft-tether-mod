@@ -1,7 +1,6 @@
 package com.aidandevelops.tethercrumbs.crafted;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -26,7 +25,6 @@ class FacingsTest {
 		BlockPos cell = new BlockPos(-17, -3, 32);
 		for (Direction facing : Direction.values()) {
 			PolePosition position = Facings.position(cell, facing);
-			assertTrue(position.isOnGrid());
 			assertEquals(cell, Facings.cell(position));
 			assertEquals(facing, Facings.facing(position.mount()));
 		}

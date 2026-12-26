@@ -20,7 +20,7 @@ class TetherLightTest {
 	private final TetherCrumbsConfig config = new TetherCrumbsConfig();
 
 	private void place(int x, int z, boolean anchor) {
-		set.place(PolePosition.onFloor(x, 64 * 16, z), anchor, TetherRules.DEFAULT, TestSets.CLEAR);
+		set.place(PolePosition.onFloor(x, 64, z), anchor, TetherRules.DEFAULT, TestSets.CLEAR);
 	}
 
 	private List<TetherLight> around(double x, double z) {
@@ -80,8 +80,8 @@ class TetherLightTest {
 	@Test
 	void theLightsOfALineAreAtEqualDistancesBetweenTheHeads() {
 		TetherRules far = TetherRules.of(48);
-		set.place(PolePosition.onFloor(0, 1024, 0), false, far, TestSets.CLEAR);
-		set.place(PolePosition.onFloor(24, 1024, 0), false, far, TestSets.CLEAR);
+		set.place(PolePosition.onFloor(0, 64, 0), false, far, TestSets.CLEAR);
+		set.place(PolePosition.onFloor(24, 64, 0), false, far, TestSets.CLEAR);
 		config.linesCastLight = true;
 		config.polesCastLight = false;
 		config.lineBrightness = 7;
@@ -118,7 +118,7 @@ class TetherLightTest {
 		place(0, 0, false);
 		place(16, 0, false);
 		// As far from the player as the light in the middle of the line, and linked to nothing.
-		set.place(PolePosition.onFloor(8, 1024, 40), false, TetherRules.DEFAULT, TestSets.NO_SIGHT);
+		set.place(PolePosition.onFloor(8, 64, 40), false, TetherRules.DEFAULT, TestSets.NO_SIGHT);
 		config.linesCastLight = true;
 		List<TetherLight> lights = around(8.5, 20.5);
 		assertEquals(4, lights.size());

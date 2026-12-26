@@ -32,7 +32,7 @@ class LinkMeshSizeTest {
 	void theLinkThatEndedTheGame() {
 		for (TetherStyle style : TetherStyle.values()) {
 			config.style = style;
-			checkBothWays(PolePosition.onFloor(3, 114 * 16, 0), PolePosition.onFloor(3, 129 * 16, 0));
+			checkBothWays(PolePosition.onFloor(3, 114, 0), PolePosition.onFloor(3, 129, 0));
 		}
 		assertEquals(2 * TetherStyle.values().length, links);
 	}
@@ -45,8 +45,8 @@ class LinkMeshSizeTest {
 				for (int base = power - 16; base <= power + 16; base++) {
 					for (int height = 2; height <= 16; height++) {
 						for (Mount mount : MOUNTS) {
-							checkBothWays(new PolePosition(-5, base * 16, 40, mount, 0),
-									new PolePosition(-5, (base + height) * 16, 40, mount, 0));
+							checkBothWays(new PolePosition(-5, base, 40, mount),
+									new PolePosition(-5, base + height, 40, mount));
 						}
 					}
 				}
@@ -60,11 +60,9 @@ class LinkMeshSizeTest {
 		Random random = new Random(7);
 		while (links < RANDOM_LINKS) {
 			config.style = TetherStyle.values()[random.nextInt(TetherStyle.values().length)];
-			PolePosition from = pole(random, near(random), near(random) * 16 + random.nextInt(16), near(random));
-			boolean wholeBlocks = random.nextBoolean();
-			PolePosition to = pole(random, from.blockX() + random.nextInt(-12, 13),
-					from.ySixteenths() + (wholeBlocks ? random.nextInt(-12, 13) * 16 : random.nextInt(-192, 193)),
-					from.blockZ() + random.nextInt(-12, 13));
+			PolePosition from = pole(random, near(random), near(random), near(random));
+			PolePosition to = pole(random, from.cellX() + random.nextInt(-12, 13), from.cellY() + random.nextInt(-12, 13),
+					from.cellZ() + random.nextInt(-12, 13));
 			check(from, to);
 		}
 	}
@@ -73,9 +71,8 @@ class LinkMeshSizeTest {
 		return POWERS_OF_TWO[random.nextInt(POWERS_OF_TWO.length)] + random.nextInt(-20, 21);
 	}
 
-	private static PolePosition pole(Random random, int x, int ySixteenths, int z) {
-		Mount mount = MOUNTS[random.nextInt(MOUNTS.length)];
-		return new PolePosition(x, ySixteenths, z, mount, mount.isWall() ? random.nextInt(16) : 0);
+	private static PolePosition pole(Random random, int x, int y, int z) {
+		return new PolePosition(x, y, z, MOUNTS[random.nextInt(MOUNTS.length)]);
 	}
 
 	/** The mesh is relative to the cell of the pole that was placed first. */

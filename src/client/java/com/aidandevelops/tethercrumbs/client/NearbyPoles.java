@@ -36,7 +36,7 @@ final class NearbyPoles {
 		if (tethers.poleCount() == 0) {
 			return false;
 		}
-		long now = TetherCell.containing(Mth.floor(x), Mth.floor(y * 16.0), Mth.floor(z));
+		long now = TetherCell.containing(Mth.floor(x), Mth.floor(y), Mth.floor(z));
 		if (tethers != set || tethers.version() != version || now != cell || linkDistance != this.linkDistance) {
 			set = tethers;
 			version = tethers.version();

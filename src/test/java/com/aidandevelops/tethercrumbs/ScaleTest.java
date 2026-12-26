@@ -45,14 +45,14 @@ class ScaleTest {
 
 		// A trail well away from everything else, 12 blocks a step.
 		time("extend a trail by one pole", 1000, 1.0, i ->
-				set.place(PolePosition.onFloor(50_000 + 12 * i, 1024, 0), false, TetherRules.DEFAULT, TestSets.CLEAR));
+				set.place(PolePosition.onFloor(50_000 + 12 * i, 64, 0), false, TetherRules.DEFAULT, TestSets.CLEAR));
 		// Then an anchor at its start gives the whole trail its first distances.
-		int trailStart = ((Placement.Placed) set.place(PolePosition.onFloor(50_000 - 12, 1024, 0), false, TetherRules.DEFAULT,
+		int trailStart = ((Placement.Placed) set.place(PolePosition.onFloor(50_000 - 12, 64, 0), false, TetherRules.DEFAULT,
 				TestSets.CLEAR)).id();
 		time("anchor that lowers 1,000 poles", 1, 50, i -> set.setAnchor(trailStart, true));
 
 		time("place in the built world", 1000, 1.0, i ->
-				set.place(beside(set.position(i * 90), 3, 48), false, TetherRules.DEFAULT, TestSets.CLEAR));
+				set.place(beside(set.position(i * 90), 3, 3), false, TetherRules.DEFAULT, TestSets.CLEAR));
 		time("make an existing pole an anchor", 1000, 5, i -> set.setAnchor(i * 90 + 45, true));
 		time("connection probe", 1000, 1.0, i ->
 				set.probe(beside(set.position(i * 90), 5, 0), TetherRules.DEFAULT, TestSets.NO_SIGHT));
@@ -144,7 +144,7 @@ class ScaleTest {
 			set.recomputeDistances();
 			int[] stale = {0};
 			for (int i = 0; i < 300; i++) {
-				set.place(beside(set.position(i * 16 + 7), 3, 48), false, TetherRules.DEFAULT, TestSets.CLEAR);
+				set.place(beside(set.position(i * 16 + 7), 3, 3), false, TetherRules.DEFAULT, TestSets.CLEAR);
 				stale[0] += set.distancesStale() ? 1 : 0;
 				set.recomputeDistances();
 			}
@@ -179,8 +179,8 @@ class ScaleTest {
 		System.out.printf("  rays: %,d%n", rays[0] / 10);
 	}
 
-	private static PolePosition beside(PolePosition pole, int sideways, int sixteenthsUp) {
-		return PolePosition.onFloor(pole.blockX() + sideways, pole.ySixteenths() + sixteenthsUp, pole.blockZ() + sideways);
+	private static PolePosition beside(PolePosition pole, int sideways, int up) {
+		return PolePosition.onFloor(pole.cellX() + sideways, pole.cellY() + up, pole.cellZ() + sideways);
 	}
 
 	/** Runs an action a number of times and prints the first, the median and the slowest run. */

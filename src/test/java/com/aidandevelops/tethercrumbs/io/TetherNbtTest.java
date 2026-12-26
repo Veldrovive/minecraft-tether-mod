@@ -199,12 +199,12 @@ public class TetherNbtTest {
 	@Test
 	void rejectsWhatIsNotAValidSet() {
 		assertThrows(IOException.class, () -> TetherNbt.decode(new CompoundTag()));
-		assertInvalid(tag -> tag.putInt("format", 5));
+		assertInvalid(tag -> tag.putInt("format", 4));
+		assertInvalid(tag -> tag.putInt("format", 6));
 		assertInvalid(tag -> tag.putInt("format", 0));
 		assertInvalid(tag -> tag.remove("mounts"));
 		assertInvalid(tag -> tag.putByteArray("mounts", new byte[3]));
 		assertInvalid(tag -> tag.putByteArray("mounts", bytesWith(6)));
-		assertInvalid(tag -> tag.putByteArray("mounts", bytesWith(8)));
 		assertInvalid(tag -> tag.putByteArray("mounts", bytesWith(-128)));
 		assertInvalid(tag -> tag.remove("kinds"));
 		assertInvalid(tag -> tag.putByteArray("kinds", new byte[3]));

@@ -23,12 +23,12 @@ public enum Mount {
 		this.z = z;
 	}
 
-	public boolean isWall() {
-		return y == 0;
-	}
-
 	static int count() {
 		return VALUES.length;
+	}
+
+	static boolean isMount(int ordinal) {
+		return ordinal >= 0 && ordinal < VALUES.length;
 	}
 
 	static Mount of(int ordinal) {

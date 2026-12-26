@@ -263,7 +263,7 @@ public final class TetherRenderer {
 			return;
 		}
 		CameraRenderState camera = context.levelState().cameraRenderState;
-		long cameraCell = TetherCell.containing(Mth.floor(camera.pos.x), Mth.floor(camera.pos.y * 16.0),
+		long cameraCell = TetherCell.containing(Mth.floor(camera.pos.x), Mth.floor(camera.pos.y),
 				Mth.floor(camera.pos.z));
 		if (!centreKnown || cameraCell != centre) {
 			moveCentre(cameraCell);

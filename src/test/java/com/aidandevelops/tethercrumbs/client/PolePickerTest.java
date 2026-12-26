@@ -86,22 +86,22 @@ class PolePickerTest {
 
 	@Test
 	void aPoleOnAWallOrACeilingIsPickedWhereItIs() {
-		int wall = place(new PolePosition(4, 32, 0, Mount.WEST, 0));
-		int ceiling = place(new PolePosition(-3, 48, 0, Mount.CEILING, 0));
-		int inPane = place(new PolePosition(0, 16, 4, Mount.NORTH, 7));
-		// From x = 3 to 4 at a height of 2; above it a pole on a floor would be.
-		assertEquals(wall, PolePicker.pick(set, 3.5, 2.05, -2, 0, 0, 1, 6));
-		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, 3.5, 2.5, -2, 0, 0, 1, 6));
-		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, 2.9, 2, -2, 0, 0, 1, 6));
+		int wall = place(new PolePosition(3, 1, 0, Mount.WEST));
+		int ceiling = place(new PolePosition(-3, 2, 0, Mount.CEILING));
+		int north = place(new PolePosition(0, 0, 3, Mount.NORTH));
+		// From x = 3 to 4 at a height of 1.5; above it a pole on a floor would be.
+		assertEquals(wall, PolePicker.pick(set, 3.5, 1.55, -2, 0, 0, 1, 6));
+		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, 3.5, 2, -2, 0, 0, 1, 6));
+		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, 2.9, 1.5, -2, 0, 0, 1, 6));
 		set.setAnchor(wall, true);
-		assertEquals(wall, PolePicker.pick(set, 2.9, 2, -2, 0, 0, 1, 6));
+		assertEquals(wall, PolePicker.pick(set, 2.9, 1.5, -2, 0, 0, 1, 6));
 		// Down from 3 to 2.
 		assertEquals(ceiling, PolePicker.pick(set, -2.5, 2.1, -2, 0, 0, 1, 6));
 		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, -2.5, 1.9, -2, 0, 0, 1, 6));
 		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, -2.5, 3.1, -2, 0, 0, 1, 6));
-		// Its base is at z = 4 + 7/16, a sixteenth less than the middle of the block.
-		assertEquals(inPane, PolePicker.pick(set, -2, 1, 4.43, 1, 0, 0, 6));
-		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, -2, 1, 4.45, 1, 0, 0, 6));
+		// Its base is at z = 4.
+		assertEquals(north, PolePicker.pick(set, -2, 0.5, 3.99, 1, 0, 0, 6));
+		assertEquals(TetherSet.NO_POLE, PolePicker.pick(set, -2, 0.5, 4.01, 1, 0, 0, 6));
 	}
 
 	@Test

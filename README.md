@@ -164,8 +164,6 @@ an anchor has a wider golden band above that.
 - They are ordinary blocks with models: the Style setting and the anchor color do not change them, only their lines
   and marks, and they are seen as far as the chunks around them are drawn. Their lines are seen up to the draw
   distance.
-- Poles placed with a build from before the anchor items become plain tethers when their chunk is loaded: make them
-  anchors again with `K`.
 - While a tether is in either hand, the spool shows what one placed on the block you look at would do.
 - **A line between two torch tethers gives real light** along its length, from points at most 6 blocks apart, so mobs do
   not spawn beside it. Any other line gives none.

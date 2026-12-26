@@ -175,8 +175,8 @@ class LinkRuleTest {
 	/** On any mount, or in a grid on the floor, where many are equally far apart. */
 	private static PolePosition anyPlace(Random random, int size, boolean grid) {
 		PolePosition any = anyPosition(random, size);
-		return grid ? PolePosition.onFloor(any.blockX() / 4 * 4, any.ySixteenths() / 256 * 64, any.blockZ() / 4 * 4)
-				: new PolePosition(any.blockX(), any.ySixteenths() / 8, any.blockZ(), any.mount(), any.inset());
+		return grid ? PolePosition.onFloor(any.cellX() / 4 * 4, any.cellY() / 16 * 4, any.cellZ() / 4 * 4)
+				: new PolePosition(any.cellX(), any.cellY() / 8, any.cellZ(), any.mount());
 	}
 
 	/** Under both bounds of {@link LinkRule}. Placed one at a time with some removed on the way, and then relinked from the first rule's links. */
@@ -269,7 +269,7 @@ class LinkRuleTest {
 	}
 
 	private static PolePosition at(int x, int y, int z) {
-		return PolePosition.onFloor(x, y * 16, z);
+		return PolePosition.onFloor(x, y, z);
 	}
 
 	private static Set<Set<PolePosition>> assertLinksInEachOrder(PolePosition a, PolePosition b, PolePosition c) {
@@ -356,8 +356,9 @@ class LinkRuleTest {
 				rays[0]++;
 				return walls.clear(ax, ay, az, bx, by, bz);
 			};
-			// Farther by twice the height of a head, for poles on walls and ceilings.
-			linked += other.relink(0, 0, 0, radius + 16 + 2 * PolePosition.HEAD_HEIGHT, TetherRules.DEFAULT, counting).addedCount();
+			// Farther by twice the height of a head if there are poles on walls and ceilings.
+			double around = radius + 16 + (grid ? 0 : 2 * PolePosition.HEAD_HEIGHT);
+			linked += other.relink(0, 0, 0, around, TetherRules.DEFAULT, counting).addedCount();
 			int allowed = rays[0];
 			rays[0] = 0;
 			assertEquals(inside.size(), field.clear(0, 0, 0, radius, TetherRules.DEFAULT, counting));

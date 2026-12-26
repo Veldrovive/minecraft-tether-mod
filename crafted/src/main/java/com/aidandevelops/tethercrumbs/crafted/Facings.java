@@ -34,7 +34,7 @@ final class Facings {
 	}
 
 	static PolePosition position(BlockPos cell, Direction facing) {
-		return PolePosition.inCell(cell.getX(), cell.getY(), cell.getZ(), mount(facing));
+		return new PolePosition(cell.getX(), cell.getY(), cell.getZ(), mount(facing));
 	}
 
 	static BlockPos cell(PolePosition position) {

@@ -18,7 +18,7 @@ class RemoteChangesTest {
 	void addsAPoleAsItIsTold() {
 		set.add(4, PolePosition.onFloor(0, 0, 0), true, ALEX, IntList.of());
 		// Nearer than the rules allow, farther than a link may be, and over a gap in the ids.
-		set.add(9, PolePosition.onFloor(0, 1, 0), false, null, IntList.of(4));
+		set.add(9, new PolePosition(0, 0, 0, Mount.CEILING), false, null, IntList.of(4));
 		set.add(10, PolePosition.onFloor(500, 0, 0), false, STEVE, IntList.of(9, 4));
 		assertEquals(3, set.poleCount());
 		assertEquals(3, set.linkCount());

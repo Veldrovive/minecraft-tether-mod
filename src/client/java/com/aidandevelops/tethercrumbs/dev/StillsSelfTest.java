@@ -81,7 +81,8 @@ final class StillsSelfTest extends TrailSelfTest {
 			for (Mount mount : Mount.values()) {
 				for (int i = 0; i < 4; i++) {
 					PolePosition position = new PolePosition(trail.originX() + i * BETWEEN_POLES,
-							((int) trail.y() + POLES_Y) * 16, trail.originZ() + row * BETWEEN_ROWS - 8, mount, 0);
+							(int) trail.y() + (mount == Mount.CEILING ? POLES_Y - 1 : POLES_Y),
+							trail.originZ() + row * BETWEEN_ROWS - 8, mount);
 					int id = set().nextId();
 					set().place(position, i >= 2, TetherRules.of(1), (ax, ay, az, bx, by, bz) -> true);
 					if (i % 2 == 1) {

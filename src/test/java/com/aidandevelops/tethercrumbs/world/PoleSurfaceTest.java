@@ -84,7 +84,7 @@ class PoleSurfaceTest {
 	}
 
 	private static PolePosition cell(int x, int y, int z, Mount mount) {
-		return PolePosition.inCell(x, y, z, mount);
+		return new PolePosition(x, y, z, mount);
 	}
 
 	@Test
@@ -175,17 +175,5 @@ class PoleSurfaceTest {
 		assertFalse(PoleSurface.holds(level, cell(0, 1, 0, Mount.CEILING)));
 		put(Blocks.TORCH.defaultBlockState());
 		assertFalse(PoleSurface.holds(level, cell(0, 1, 0, Mount.FLOOR)));
-	}
-
-	/** Such as a client of another kind could ask for. */
-	@Test
-	void aPlaceOffTheGridHoldsNoPole() {
-		put(Blocks.STONE.defaultBlockState());
-		assertTrue(PoleSurface.holds(level, new PolePosition(0, 8, 0, Mount.WEST, 0)));
-		assertFalse(PoleSurface.holds(level, new PolePosition(0, 9, 0, Mount.WEST, 0)));
-		assertTrue(PoleSurface.holds(level, PolePosition.onFloor(0, 16, 0)));
-		assertFalse(PoleSurface.holds(level, PolePosition.onFloor(0, 17, 0)));
-		blocks.put(new BlockPos(1, 0, 0), Blocks.STONE.defaultBlockState());
-		assertFalse(PoleSurface.holds(level, new PolePosition(0, 8, 0, Mount.WEST, 7)));
 	}
 }

@@ -92,7 +92,7 @@ final class TestTethers {
 		if (!TestWorld.isOpenGround(level, blockX, y, blockZ)) {
 			roughness += UNSUITABLE_GROUND_PENALTY;
 		}
-		int id = switch (set.place(PolePosition.onFloor(blockX, (int) Math.round(y * 16.0), blockZ), anchor,
+		int id = switch (set.place(PolePosition.onFloor(blockX, (int) Math.round(y), blockZ), anchor,
 				TetherRules.DEFAULT, ALWAYS_CLEAR)) {
 			case Placement.Placed placed -> placed.id();
 			case Placement.TooClose tooClose -> tooClose.nearestId();

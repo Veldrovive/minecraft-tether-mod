@@ -55,7 +55,7 @@ abstract class TrailSelfTest extends ScriptedSelfTest {
 
 	/** At once, and only into this client's copy of the server's set, which will do for looking at. */
 	final void addToOwnCopy(int x, int z, boolean anchor) {
-		set().place(PolePosition.onFloor(trail.originX() + x, (int) trail.y() * 16, trail.originZ() + z), anchor,
+		set().place(PolePosition.onFloor(trail.originX() + x, (int) trail.y(), trail.originZ() + z), anchor,
 				config.rules(), (ax, ay, az, bx, by, bz) -> true);
 	}
 

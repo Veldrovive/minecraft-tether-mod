@@ -8,7 +8,6 @@ import static com.aidandevelops.tethercrumbs.core.TestSets.pole;
 import static com.aidandevelops.tethercrumbs.core.TestSets.wallAt;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -45,8 +44,8 @@ class PlacingTest {
 		TetherSet above = new TetherSet();
 		TetherRules five = new TetherRules(5, 1, 8);
 		above.place(PolePosition.onFloor(0, 0, 0), false, five, CLEAR);
-		assertEquals(IntList.of(), linkedTo(above.place(PolePosition.onFloor(3, 4 * 16 + 1, 0), false, five, CLEAR)));
-		assertEquals(1, linkedTo(above.place(PolePosition.onFloor(-3, 4 * 16, 0), false, five, CLEAR)).size());
+		assertEquals(IntList.of(), linkedTo(above.place(PolePosition.onFloor(3, 5, 0), false, five, CLEAR)));
+		assertEquals(1, linkedTo(above.place(PolePosition.onFloor(-3, 4, 0), false, five, CLEAR)).size());
 	}
 
 	private static IntList linkedTo(Placement placement) {
@@ -57,15 +56,15 @@ class PlacingTest {
 	void onlyLinksWhatIsInSightAndTestsFromHeadToHead() {
 		pole(set, 4, 0);
 		int farButVisible = pole(set, -10, 0);
-		Placement placement = set.place(PolePosition.onFloor(0, 8, 0), false, TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> {
+		Placement placement = set.place(PolePosition.onFloor(0, 1, 0), false, TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> {
 			// Always from the one that comes first by position.
 			assertTrue(ax < bx);
-			assertEquals(ax == 0.5 ? 0.5 + PolePosition.HEAD_HEIGHT : PolePosition.HEAD_HEIGHT, ay);
-			assertEquals(bx == 0.5 ? 0.5 + PolePosition.HEAD_HEIGHT : PolePosition.HEAD_HEIGHT, by);
+			assertEquals(ax == 0.5 ? 1 + PolePosition.HEAD_HEIGHT : PolePosition.HEAD_HEIGHT, ay);
+			assertEquals(bx == 0.5 ? 1 + PolePosition.HEAD_HEIGHT : PolePosition.HEAD_HEIGHT, by);
 			return wallAt(3).clear(ax, ay, az, bx, by, bz);
 		});
 		assertEquals(IntList.of(farButVisible), linkedTo(placement));
-		assertEquals(IntList.of(), linkedTo(set.place(PolePosition.onFloor(0, 80, 0), false, TetherRules.DEFAULT,
+		assertEquals(IntList.of(), linkedTo(set.place(PolePosition.onFloor(0, 5, 0), false, TetherRules.DEFAULT,
 				NO_SIGHT)));
 	}
 
@@ -75,16 +74,16 @@ class PlacingTest {
 		long version = set.version();
 		assertEquals(new Placement.TooClose(first), set.place(PolePosition.onFloor(0, 0, 0), false,
 				TetherRules.DEFAULT, CLEAR));
-		assertEquals(new Placement.TooClose(first), set.place(PolePosition.onFloor(0, 15, 0), true,
+		assertEquals(new Placement.TooClose(first), set.place(new PolePosition(0, 0, 0, Mount.WEST), true,
 				TetherRules.DEFAULT, CLEAR));
-		assertEquals(new Placement.TooClose(first), set.place(PolePosition.onFloor(0, -7, 0), false,
+		// In the cell under it, but the bases would be in one place.
+		assertEquals(new Placement.TooClose(first), set.place(new PolePosition(0, -1, 0, Mount.CEILING), false,
 				TetherRules.DEFAULT, CLEAR));
 		assertEquals(1, set.poleCount());
 		assertEquals(version, set.version());
 		pole(set, 1, 0);
 		place(set, 0, 1, 0, false, TetherRules.DEFAULT);
-		// The cell below, exactly half a block away.
-		assertInstanceOf(Placement.Placed.class, set.place(PolePosition.onFloor(0, -8, 0), false, TetherRules.DEFAULT, CLEAR));
+		place(set, 0, -1, 0, false, TetherRules.DEFAULT);
 		assertEquals(4, set.poleCount());
 	}
 

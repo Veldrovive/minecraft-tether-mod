@@ -42,7 +42,7 @@ public record BlockSight(Level level) implements SightTest {
 				player.blockInteractionRange());
 	}
 
-	/** Whether a pole can be placed at this position: on the block grid, with something behind it to be fixed to. */
+	/** Whether a pole can be placed at this position: with something behind it to be fixed to. */
 	public boolean hasSurface(PolePosition position) {
 		// The surface can be in the next block, and that in the next chunk.
 		return isLoaded(position.baseX() - 1.0, position.baseZ() - 1.0, position.baseX() + 1.0, position.baseZ() + 1.0)

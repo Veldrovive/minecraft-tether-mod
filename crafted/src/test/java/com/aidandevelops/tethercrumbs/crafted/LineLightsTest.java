@@ -67,24 +67,24 @@ class LineLightsTest {
 
 	// Points
 
-	private static List<Vec3> pointsAlong(double length) {
-		// A pole's height goes by sixteenths, so lengths that are not whole are only possible upward.
-		return LineLights.points(at(0, 0), PolePosition.onFloor(0, (int) Math.round(length * 16), 0));
+	private static int countOfPointsTo(int x, int y, int z) {
+		return LineLights.points(at(0, 0), PolePosition.onFloor(x, y, z)).size();
 	}
 
 	@Test
 	void aLineHasAPointForEverySixBlocks() {
-		assertEquals(0, pointsAlong(5.9).size());
-		assertEquals(1, pointsAlong(6).size());
-		assertEquals(1, pointsAlong(11.9).size());
-		assertEquals(2, pointsAlong(12).size());
-		assertEquals(2, pointsAlong(16).size());
-		assertEquals(8, pointsAlong(48).size());
+		// 5.9 and 11.9 blocks long.
+		assertEquals(0, countOfPointsTo(5, 3, 1));
+		assertEquals(1, countOfPointsTo(6, 0, 0));
+		assertEquals(1, countOfPointsTo(10, 5, 4));
+		assertEquals(2, countOfPointsTo(12, 0, 0));
+		assertEquals(2, countOfPointsTo(0, 16, 0));
+		assertEquals(8, countOfPointsTo(48, 0, 0));
 	}
 
 	@Test
 	void pointsAreAtEqualDistancesAndTheSameFromBothEnds() {
-		for (PolePosition to : List.of(at(6, 0), at(12, 0), at(16, 0), at(48, 0), at(11, -9), PolePosition.onFloor(-13, 75, 30))) {
+		for (PolePosition to : List.of(at(6, 0), at(12, 0), at(16, 0), at(48, 0), at(11, -9), PolePosition.onFloor(-13, 5, 30))) {
 			PolePosition from = at(0, 0);
 			List<Vec3> points = LineLights.points(from, to);
 			assertEquals(points.reversed(), LineLights.points(to, from));

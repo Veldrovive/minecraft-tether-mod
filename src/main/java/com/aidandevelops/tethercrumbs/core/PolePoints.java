@@ -1,8 +1,8 @@
 package com.aidandevelops.tethercrumbs.core;
 
 /**
- * Where a certain point of a pole is, relative to its block and its height, for every packed mount of a
- * {@link PolePosition}. Tables, so that going through many poles costs a look-up each and nothing is worked out.
+ * Where a certain point of a pole is, relative to the lowest corner of its cell, by the ordinal of its {@link Mount}.
+ * Tables, so that going through many poles costs a look-up each and nothing is worked out.
  */
 final class PolePoints {
 	static final PolePoints BASES = new PolePoints(0.0);
@@ -12,36 +12,25 @@ final class PolePoints {
 	 */
 	static final PolePoints HEADS = new PolePoints(PolePosition.HEAD_HEIGHT);
 
-	final double[] x;
-	final double[] y;
-	final double[] z;
+	final double[] x = new double[Mount.count()];
+	final double[] y = new double[Mount.count()];
+	final double[] z = new double[Mount.count()];
 	/** How far from the base a point can be on any axis, compared with that of a pole on a floor. */
 	final double reach;
 
 	/** @param out how far the point is from the base */
 	private PolePoints(double out) {
-		int size = Byte.MAX_VALUE + 1;
-		x = new double[size];
-		y = new double[size];
-		z = new double[size];
 		reach = 2 * out;
-		for (int packed = 0; packed < size; packed++) {
-			if (PolePosition.isPackedMount((byte) packed)) {
-				PolePosition pole = PolePosition.of(0, 0, 0, (byte) packed);
-				Mount mount = pole.mount();
-				x[packed] = onSurface(mount.x, pole.inset()) + mount.x * out;
-				y[packed] = (mount.y - 1) * out;
-				z[packed] = onSurface(mount.z, pole.inset()) + mount.z * out;
-			}
+		for (int i = 0; i < Mount.count(); i++) {
+			Mount mount = Mount.of(i);
+			x[i] = base(mount.x) + mount.x * out;
+			y[i] = base(mount.y) + (mount.y - 1) * out;
+			z[i] = base(mount.z) + mount.z * out;
 		}
 	}
 
-	/** Place of the base within the block on one sideways axis: its middle, unless the pole points along the axis. */
-	private static double onSurface(int direction, int inset) {
-		return switch (direction) {
-			case 1 -> 1.0 - inset / 16.0;
-			case -1 -> inset / 16.0;
-			default -> 0.5;
-		};
+	/** Place of the base on one axis: the middle of the cell, unless the pole points along the axis. */
+	private static double base(int direction) {
+		return (1 - direction) / 2.0;
 	}
 }

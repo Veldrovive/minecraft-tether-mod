@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
-import com.aidandevelops.tethercrumbs.core.Mount;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 
 class PoleFloorTest {
@@ -15,8 +14,8 @@ class PoleFloorTest {
 
 	@Test
 	void standsInTheColumnAtTheFeet() {
-		assertEquals(PolePosition.onFloor(12, 64 * 16, 7), PoleFloor.under(12.9, 64, 7.1, floorAt(64)));
-		assertEquals(PolePosition.onFloor(-1, 64 * 16, -8), PoleFloor.under(-0.1, 64, -7.5, floorAt(64)));
+		assertEquals(PolePosition.onFloor(12, 64, 7), PoleFloor.under(12.9, 64, 7.1, floorAt(64)));
+		assertEquals(PolePosition.onFloor(-1, 64, -8), PoleFloor.under(-0.1, 64, -7.5, floorAt(64)));
 	}
 
 	@Test
@@ -26,22 +25,22 @@ class PoleFloorTest {
 				// A raycast ends a hair inside the floor.
 				{63.996, 64}, {64.4999, 64}};
 		for (double[] at : floorsAndCells) {
-			assertEquals(PolePosition.inCell(0, (int) at[1], 0, Mount.FLOOR), PoleFloor.under(0, at[0], 0, floorAt(at[0])),
+			assertEquals(PolePosition.onFloor(0, (int) at[1], 0), PoleFloor.under(0, at[0], 0, floorAt(at[0])),
 					"a floor at " + at[0]);
 		}
 	}
 
 	@Test
 	void withoutAFloorTheFeetCount() {
-		assertEquals(PolePosition.inCell(0, 70, 0, Mount.FLOOR), PoleFloor.under(0, 70.5, 0, floorAt(0)));
-		assertEquals(PolePosition.inCell(0, 71, 0, Mount.FLOOR), PoleFloor.under(0, 70.6, 0, floorAt(0)));
+		assertEquals(PolePosition.onFloor(0, 70, 0), PoleFloor.under(0, 70.5, 0, floorAt(0)));
+		assertEquals(PolePosition.onFloor(0, 71, 0), PoleFloor.under(0, 70.6, 0, floorAt(0)));
 	}
 
 	@Test
 	void dropsToAFloorWithinReachOnly() {
-		assertEquals(64 * 16, PoleFloor.under(0, 65.2, 0, floorAt(64)).ySixteenths());
-		assertEquals(64 * 16, PoleFloor.under(0, 68, 0, floorAt(64)).ySixteenths());
-		assertEquals(69 * 16, PoleFloor.under(0, 69, 0, floorAt(64)).ySixteenths());
+		assertEquals(64, PoleFloor.under(0, 65.2, 0, floorAt(64)).cellY());
+		assertEquals(64, PoleFloor.under(0, 68, 0, floorAt(64)).cellY());
+		assertEquals(69, PoleFloor.under(0, 69, 0, floorAt(64)).cellY());
 	}
 
 	@Test

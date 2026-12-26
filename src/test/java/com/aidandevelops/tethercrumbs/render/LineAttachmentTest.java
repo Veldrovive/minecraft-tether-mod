@@ -76,14 +76,14 @@ class LineAttachmentTest {
 		assertEnd(12, 0);
 	}
 
-	/** From a pole on a wall, with its head at 9.14, 1, 0.5, to one on a ceiling, with its head at 0.5, 4.14, 0.5. */
+	/** From a pole on a wall, with its head at 9.14, 0.5, 0.5, to one on a ceiling, with its head at 0.5, 4.14, 0.5. */
 	@Test
 	void theLineRunsBetweenTheHeadsOfTurnedPoles() {
-		set.add(0, new PolePosition(10, 16, 0, Mount.WEST, 0), true, null, IntArrayList.of());
-		set.add(1, new PolePosition(0, 80, 0, Mount.CEILING, 0), false, null, IntArrayList.of(0));
+		set.add(0, new PolePosition(9, 0, 0, Mount.WEST), true, null, IntArrayList.of());
+		set.add(1, new PolePosition(0, 4, 0, Mount.CEILING), false, null, IntArrayList.of(0));
 		for (double place : new double[] {0, 0.25, 0.5, 1}) {
 			double x = 9.14 - 8.64 * place;
-			double y = 1 + 3.14 * place;
+			double y = 0.5 + 3.64 * place;
 			attachment.disconnect();
 			// Beside the line, at a right angle to it.
 			attachment.connect(set, 0, x, y, 2.5, TestSets.CLEAR, RAYS);
@@ -91,7 +91,7 @@ class LineAttachmentTest {
 			assertEquals(x, attachment.x, 1e-9);
 			assertEquals(y, attachment.y, 1e-9);
 			assertEquals(0.5, attachment.z, 1e-9);
-			assertEquals(place * Math.hypot(8.64, 3.14), attachment.pathDistance, 1e-9);
+			assertEquals(place * Math.hypot(8.64, 3.64), attachment.pathDistance, 1e-9);
 		}
 	}
 

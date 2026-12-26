@@ -246,7 +246,7 @@ class PathDistancesTest {
 			// Phases of growing and of shrinking, so that emptied slots get cleared out too.
 			int placeShare = step / 1000 % 2 == 0 ? 85 : 30;
 			if (action < placeShare || ids.isEmpty()) {
-				set.place(PolePosition.onFloor(random.nextInt(100) / grid * grid, grid == 1 ? random.nextInt(100) : 64 * random.nextInt(2),
+				set.place(PolePosition.onFloor(random.nextInt(100) / grid * grid, grid == 1 ? random.nextInt(7) : 4 * random.nextInt(2),
 						random.nextInt(100) / grid * grid), random.nextInt(40) == 0, rules,
 						(ax, ay, az, bx, by, bz) -> random.nextInt(5) != 0);
 			} else if (action < 97) {
@@ -299,7 +299,7 @@ class PathDistancesTest {
 		Random random = new Random(31);
 		TetherRules rules = new TetherRules(5, 1, 8);
 		for (int i = 0; i < 3000; i++) {
-			farSet.place(PolePosition.onFloor(far + random.nextInt(50), random.nextInt(300), random.nextInt(50)),
+			farSet.place(PolePosition.onFloor(far + random.nextInt(50), random.nextInt(19), random.nextInt(50)),
 					false, rules, TestSets.CLEAR);
 			if (farSet.distancesStale()) {
 				farSet.recomputeDistances();

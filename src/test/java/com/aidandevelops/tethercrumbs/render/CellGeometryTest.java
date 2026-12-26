@@ -39,7 +39,7 @@ class CellGeometryTest {
 	}
 
 	private void place(int x, int z, boolean anchor) {
-		set.place(PolePosition.onFloor(x, 64 * 16, z), anchor, TetherRules.DEFAULT, TestSets.CLEAR);
+		set.place(PolePosition.onFloor(x, 64, z), anchor, TetherRules.DEFAULT, TestSets.CLEAR);
 	}
 
 	private CellGeometry build(long cell) {
@@ -50,7 +50,7 @@ class CellGeometryTest {
 	void ribbonsRunFromHeadToHeadAndCarryThePathDistance() {
 		place(-10, 0, true);
 		place(-22, 0, false);
-		try (CellGeometry geometry = build(TetherCell.containing(-10, 64 * 16, 0))) {
+		try (CellGeometry geometry = build(TetherCell.containing(-10, 64, 0))) {
 			assertEquals(RibbonShape.vertices(RibbonCurve.segments(12)), geometry.ribbonVertices);
 			assertEquals(TetherStyle.GLOW.shape(PoleKinds.DRAWN, true).vertices()
 							+ TetherStyle.GLOW.shape(PoleKinds.DRAWN, false).vertices(),
@@ -74,7 +74,7 @@ class CellGeometryTest {
 		place(0, 0, false);
 		place(8, 0, false);
 		place(8, 8, false);
-		try (CellGeometry geometry = build(TetherCell.containing(0, 64 * 16, 0))) {
+		try (CellGeometry geometry = build(TetherCell.containing(0, 64, 0))) {
 			assertTrue(geometry.ribbonVertices > 0);
 			for (int vertex = 0; vertex < geometry.ribbonVertices; vertex++) {
 				int start = ribbonVertex(vertex);
@@ -87,8 +87,8 @@ class CellGeometryTest {
 	void aLinkIsMeshedOnceInTheCellOfItsLowerPole() {
 		place(30, 0, false);
 		place(40, 0, false);
-		try (CellGeometry lower = build(TetherCell.containing(30, 64 * 16, 0));
-				CellGeometry higher = build(TetherCell.containing(40, 64 * 16, 0))) {
+		try (CellGeometry lower = build(TetherCell.containing(30, 64, 0));
+				CellGeometry higher = build(TetherCell.containing(40, 64, 0))) {
 			assertEquals(RibbonShape.vertices(RibbonCurve.segments(10)), lower.ribbonVertices);
 			assertEquals(0, higher.ribbonVertices);
 			assertTrue(lower.bounds.maxX >= 40.5);
@@ -102,7 +102,7 @@ class CellGeometryTest {
 		config.droopPercent = 0;
 		config.tetherColor = 0x405060;
 		config.anchorColor = 0x102030;
-		try (CellGeometry geometry = build(TetherCell.containing(0, 64 * 16, 0))) {
+		try (CellGeometry geometry = build(TetherCell.containing(0, 64, 0))) {
 			for (int vertex = 0; vertex < geometry.ribbonVertices; vertex++) {
 				int start = ribbonVertex(vertex);
 				assertEquals((float) PolePosition.HEAD_HEIGHT, geometry.data.getFloat(start + 4));
@@ -119,7 +119,7 @@ class CellGeometryTest {
 		place(0, 0, true);
 		place(12, 0, false);
 		place(24, 0, true);
-		try (CellGeometry geometry = build(TetherCell.containing(0, 64 * 16, 0))) {
+		try (CellGeometry geometry = build(TetherCell.containing(0, 64, 0))) {
 			double previous = 0;
 			for (int vertex = 0; vertex < RibbonShape.vertices(RibbonCurve.segments(12)); vertex++) {
 				double along = fraction(geometry.data, ribbonVertex(vertex) + 28)
@@ -157,7 +157,7 @@ class CellGeometryTest {
 		place(0, 0, true);
 		place(12, 0, false);
 		place(24, 0, false);
-		try (CellGeometry geometry = build(TetherCell.containing(0, 64 * 16, 0))) {
+		try (CellGeometry geometry = build(TetherCell.containing(0, 64, 0))) {
 			for (int vertex = 0; vertex < geometry.ribbonVertices; vertex++) {
 				float x = geometry.data.getFloat(ribbonVertex(vertex));
 				assertEquals((x - 0.5) / 12, geometry.data.getFloat(ribbonVertex(vertex) + 20), 1e-4);
@@ -173,7 +173,7 @@ class CellGeometryTest {
 	void onlyALitStyleTakesTheLightOfTheWorld() {
 		place(33, 0, true);
 		place(45, 0, false);
-		long cell = TetherCell.containing(33, 64 * 16, 0);
+		long cell = TetherCell.containing(33, 64, 0);
 		try (CellGeometry geometry = build(cell)) {
 			assertEquals(0, geometry.data.getShort(ribbonVertex(0) + 24));
 			assertEquals(0, geometry.data.getInt(ribbonVertex(geometry.ribbonVertices) + 16));
@@ -232,7 +232,7 @@ class CellGeometryTest {
 			for (boolean anchor : new boolean[] {false, true}) {
 				for (Mount mount : Mount.values()) {
 					String what = style + " " + mount;
-					PolePosition pole = new PolePosition(5, 70, 6, mount, 0);
+					PolePosition pole = new PolePosition(5, 7, 6, mount);
 					assertEquals(style.shape(PoleKinds.DRAWN, anchor), style.shape(PoleKinds.TETHER, anchor), what);
 					TetherSet torch = single(pole, PoleKinds.TORCH_TETHER, anchor);
 					try (CellGeometry geometry = CellGeometry.build(torch, torch.cellOf(0), config, false, dark)) {
@@ -263,7 +263,7 @@ class CellGeometryTest {
 			for (int kind : new int[] {PoleKinds.DRAWN, PoleKinds.TORCH_TETHER}) {
 				for (boolean anchor : new boolean[] {false, true}) {
 					for (Mount mount : Mount.values()) {
-						PolePosition pole = new PolePosition(5, 70, 6, mount, mount.isWall() ? 7 : 0);
+						PolePosition pole = new PolePosition(5, 7, 6, mount);
 						AABB box = poleBox(pole, kind, anchor);
 						double height = PoleShape.height(kind, anchor);
 						String what = style + " " + mount;
@@ -332,14 +332,14 @@ class CellGeometryTest {
 
 	@Test
 	void aRibbonMeetsTheHeadsOfTurnedPoles() {
-		// Heads at 9.14, 1, 0.5 and 0.5, 4.14, 0.5.
-		set.place(new PolePosition(10, 16, 0, Mount.WEST, 0), true, TetherRules.DEFAULT, TestSets.CLEAR);
-		set.place(new PolePosition(0, 80, 0, Mount.CEILING, 0), false, TetherRules.DEFAULT, TestSets.CLEAR);
+		// Heads at 9.14, 0.5, 0.5 and 0.5, 4.14, 0.5.
+		set.place(new PolePosition(9, 0, 0, Mount.WEST), true, TetherRules.DEFAULT, TestSets.CLEAR);
+		set.place(new PolePosition(0, 4, 0, Mount.CEILING), false, TetherRules.DEFAULT, TestSets.CLEAR);
 		try (CellGeometry geometry = build(0)) {
 			int first = ribbonVertex(0);
 			int last = ribbonVertex(geometry.ribbonVertices - 1);
 			assertEquals(9.14F, geometry.data.getFloat(first), 1e-5);
-			assertEquals(1, geometry.data.getFloat(first + 4), 1e-5);
+			assertEquals(0.5F, geometry.data.getFloat(first + 4), 1e-5);
 			assertEquals(0.5F, geometry.data.getFloat(first + 8), 1e-5);
 			assertEquals(0.5F, geometry.data.getFloat(last), 1e-5);
 			assertEquals(4.14F, geometry.data.getFloat(last + 4), 1e-5);
@@ -419,7 +419,7 @@ class CellGeometryTest {
 			for (boolean anchor : new boolean[] {false, true}) {
 				for (Mount mount : Mount.values()) {
 					String what = style + " " + mount;
-					PolePosition pole = new PolePosition(5, 70, 6, mount, 0);
+					PolePosition pole = new PolePosition(5, 7, 6, mount);
 					TetherSet single = new TetherSet();
 					single.place(pole, anchor, TetherRules.DEFAULT, TestSets.CLEAR);
 					single.setMark(0, MarkColors.markOf(DyeColor.MAGENTA));

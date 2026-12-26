@@ -2,7 +2,6 @@ package com.aidandevelops.tethercrumbs.world;
 
 import net.minecraft.util.Mth;
 
-import com.aidandevelops.tethercrumbs.core.Mount;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 
 /** Where a pole stands that someone places at their feet. */
@@ -27,6 +26,6 @@ final class PoleFloor {
 		int blockX = Mth.floor(x);
 		int blockZ = Mth.floor(z);
 		double floor = floors.floorBelow(blockX + 0.5, feetY, blockZ + 0.5, MAX_DROP);
-		return PolePosition.inCell(blockX, Mth.ceil((Double.isNaN(floor) ? feetY : floor) - 0.5), blockZ, Mount.FLOOR);
+		return PolePosition.onFloor(blockX, Mth.ceil((Double.isNaN(floor) ? feetY : floor) - 0.5), blockZ);
 	}
 }

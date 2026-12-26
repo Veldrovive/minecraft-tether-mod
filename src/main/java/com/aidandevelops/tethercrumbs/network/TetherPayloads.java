@@ -18,6 +18,7 @@ import com.aidandevelops.tethercrumbs.TetherCrumbs;
 import com.aidandevelops.tethercrumbs.config.ServerRules;
 import com.aidandevelops.tethercrumbs.core.LinkChanges;
 import com.aidandevelops.tethercrumbs.core.Marks;
+import com.aidandevelops.tethercrumbs.core.Mount;
 import com.aidandevelops.tethercrumbs.core.PoleKinds;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 import com.aidandevelops.tethercrumbs.core.TetherSnapshot;
@@ -34,7 +35,7 @@ import com.aidandevelops.tethercrumbs.io.TetherNbt;
  * <p>In the world of a single player they are written and read as well, as on any server.
  */
 public final class TetherPayloads {
-	public static final int VERSION = 3;
+	public static final int VERSION = 4;
 	/**
 	 * How many bytes a dimension's tethers may take: about 3 million poles. Whatever does not fit in one packet of the
 	 * game, 1 MiB to a client, Fabric's networking takes apart and puts together again.
@@ -382,18 +383,14 @@ public final class TetherPayloads {
 	}
 
 	private static void writePosition(FriendlyByteBuf out, PolePosition position) {
-		out.writeInt(position.blockX());
-		out.writeInt(position.ySixteenths());
-		out.writeInt(position.blockZ());
-		out.writeByte(position.packedMount());
+		out.writeInt(position.cellX());
+		out.writeInt(position.cellY());
+		out.writeInt(position.cellZ());
+		writeEnum(out, position.mount());
 	}
 
 	private static PolePosition readPosition(FriendlyByteBuf in) {
-		try {
-			return PolePosition.of(in.readInt(), in.readInt(), in.readInt(), in.readByte());
-		} catch (IllegalArgumentException e) {
-			throw new DecoderException(e);
-		}
+		return new PolePosition(in.readInt(), in.readInt(), in.readInt(), readEnum(in, Mount.values()));
 	}
 
 	/** Whether a pole's coming or going can be told with these other changes, or only by sending the whole set. */

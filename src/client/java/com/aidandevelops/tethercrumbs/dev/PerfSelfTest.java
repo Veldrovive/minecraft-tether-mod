@@ -153,7 +153,7 @@ final class PerfSelfTest extends ScriptedSelfTest {
 		giveServer(() -> {
 			TetherSet set = new TetherSet();
 			for (int i = 0; i < 300; i++) {
-				set.place(PolePosition.onFloor((int) home.x + 1_000 + i * 10, (int) home.y * 16, (int) home.z), i == 0,
+				set.place(PolePosition.onFloor((int) home.x + 1_000 + i * 10, (int) home.y, (int) home.z), i == 0,
 						TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> true);
 			}
 			return set;
@@ -411,7 +411,7 @@ final class PerfSelfTest extends ScriptedSelfTest {
 			int x = (int) Math.floor(home.x) + 3;
 			int z = (int) Math.floor(home.z);
 			for (int y : new int[] {114, 129}) {
-				set.place(PolePosition.onFloor(x, y * 16, z), false, TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> true);
+				set.place(PolePosition.onFloor(x, y, z), false, TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> true);
 			}
 			log("shaft", "shows " + set.poleCount() + " poles, " + set.linkCount() + " link, length " + set.length(0, 1));
 			renderer.show(set);
@@ -582,7 +582,7 @@ final class PerfSelfTest extends ScriptedSelfTest {
 	}
 
 	private void put(TetherSet set, double x, double z, boolean anchor) {
-		PolePosition position = PolePosition.onFloor((int) Math.floor(x), (int) Math.round(groundY(x, z) * 16),
+		PolePosition position = PolePosition.onFloor((int) Math.floor(x), (int) Math.round(groundY(x, z)),
 				(int) Math.floor(z));
 		if (set.place(position, anchor, TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> true)
 				instanceof Placement.Placed placed && placed.id() % 7 == 3) {
@@ -716,8 +716,7 @@ final class PerfSelfTest extends ScriptedSelfTest {
 	private void placeAnywhere() {
 		Mount mount = Mount.values()[random.nextInt(Mount.values().length)];
 		PolePosition position = new PolePosition((int) home.x + random.nextInt(-90, 90),
-				(int) home.y * 16 + random.nextInt(0, 30) * 16 + 8, (int) home.z + random.nextInt(-90, 90), mount,
-				mount.isWall() ? random.nextInt(3) : 0);
+				(int) home.y + random.nextInt(0, 30), (int) home.z + random.nextInt(-90, 90), mount);
 		churned.place(position, random.nextInt(8) == 0, TetherRules.DEFAULT, (ax, ay, az, bx, by, bz) -> true);
 	}
 }

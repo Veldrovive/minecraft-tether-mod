@@ -48,7 +48,6 @@ class PoleKindsTest {
 		assertEquals(0, set.nextId());
 	}
 
-	/** With poles at any height and inset, as they were placed before there was a grid. */
 	@Test
 	void aPoleIsFoundByItsCell() {
 		Random random = new Random(51);
@@ -68,10 +67,14 @@ class PoleKindsTest {
 			int found = set.poleInCell(x, y, z);
 			if (found == TetherSet.NO_POLE) {
 				empty++;
-				ids.forEach((int id) -> assertFalse(set.position(id).isInCell(x, y, z)));
+				ids.forEach((int id) -> assertFalse(isInCell(set.position(id), x, y, z)));
 			}
 		}
 		assertTrue(empty > 1000);
+	}
+
+	private static boolean isInCell(PolePosition pole, int x, int y, int z) {
+		return pole.cellX() == x && pole.cellY() == y && pole.cellZ() == z;
 	}
 
 	@Test
@@ -125,15 +128,15 @@ class PoleKindsTest {
 		return set.placeAnyway(position, kind, false, ALEX, TetherRules.DEFAULT, CLEAR).id();
 	}
 
-	/** One in the same cell on another mount, and one from before the grid whose base is near but in the cell beside. */
+	/** One in the same cell on another mount, and one in the cell under it, whose base is in the same place. */
 	@Test
 	void drawnPolesGiveWayToABlock() {
-		int sameCell = place(PolePosition.inCell(0, 0, 0, Mount.CEILING), PoleKinds.DRAWN);
-		int near = place(PolePosition.onFloor(0, -4, 0), PoleKinds.DRAWN);
-		int away = place(PolePosition.inCell(1, 0, 0, Mount.FLOOR), PoleKinds.DRAWN);
-		int block = stand(PolePosition.inCell(0, 0, 0, Mount.FLOOR), PoleKinds.TETHER);
+		int sameCell = place(new PolePosition(0, 0, 0, Mount.CEILING), PoleKinds.DRAWN);
+		int under = place(new PolePosition(0, -1, 0, Mount.CEILING), PoleKinds.DRAWN);
+		int away = place(new PolePosition(1, 0, 0, Mount.FLOOR), PoleKinds.DRAWN);
+		int block = stand(new PolePosition(0, 0, 0, Mount.FLOOR), PoleKinds.TETHER);
 		assertFalse(set.contains(sameCell));
-		assertFalse(set.contains(near));
+		assertFalse(set.contains(under));
 		assertTrue(set.contains(away));
 		assertTrue(set.areLinked(block, away));
 		assertEquals(block, set.poleInCell(0, 0, 0));
@@ -143,8 +146,8 @@ class PoleKindsTest {
 	@Test
 	void blocksStandAsCloseAsTheyAre() {
 		TetherRules wide = new TetherRules(16, 1.5, 8);
-		PolePosition beside = PolePosition.inCell(1, 0, 0, Mount.FLOOR);
-		int first = stand(PolePosition.inCell(0, 0, 0, Mount.FLOOR), PoleKinds.TETHER);
+		PolePosition beside = new PolePosition(1, 0, 0, Mount.FLOOR);
+		int first = stand(new PolePosition(0, 0, 0, Mount.FLOOR), PoleKinds.TETHER);
 		assertEquals(first, set.poleInTheWay(beside, wide));
 		assertEquals(TetherSet.NO_POLE, set.poleGivingWay(beside, wide));
 		int second = stand(beside, PoleKinds.TORCH_TETHER);
@@ -155,8 +158,8 @@ class PoleKindsTest {
 	/** What was in the cell must be gone, though nothing told of it. */
 	@Test
 	void aBlockTakesThePlaceOfOneInItsCell() {
-		int before = stand(PolePosition.inCell(0, 0, 0, Mount.FLOOR), PoleKinds.TETHER);
-		int after = stand(PolePosition.inCell(0, 0, 0, Mount.EAST), PoleKinds.TORCH_TETHER);
+		int before = stand(new PolePosition(0, 0, 0, Mount.FLOOR), PoleKinds.TETHER);
+		int after = stand(new PolePosition(0, 0, 0, Mount.EAST), PoleKinds.TORCH_TETHER);
 		assertFalse(set.contains(before));
 		assertEquals(PoleKinds.TORCH_TETHER, set.kind(after));
 		assertEquals(1, set.poleCount());
@@ -165,8 +168,8 @@ class PoleKindsTest {
 	/** The wall is in the next chunk, and in the next cell of the set's own grid. */
 	@Test
 	void aPoleOnAWallCountsForTheChunkOfItsOwnBlock() {
-		int east = place(PolePosition.inCell(32, 5, 0, Mount.EAST), PoleKinds.TETHER);
-		int west = place(PolePosition.inCell(31, 5, 8, Mount.WEST), PoleKinds.TORCH_TETHER);
+		int east = place(new PolePosition(32, 5, 0, Mount.EAST), PoleKinds.TETHER);
+		int west = place(new PolePosition(31, 5, 8, Mount.WEST), PoleKinds.TORCH_TETHER);
 		assertEquals(IntList.of(east), set.blockPolesInChunk(2, 0, 0));
 		assertEquals(IntList.of(west), set.blockPolesInChunk(1, 0, 0));
 		set.remove(east);
