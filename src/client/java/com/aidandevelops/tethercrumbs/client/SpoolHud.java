@@ -19,7 +19,7 @@ import com.aidandevelops.tethercrumbs.render.TetherLook;
 /**
  * Draws the {@link SpoolGauge}: an upright spool, two flanges and a core, with thread wound on it. The end of the thread
  * runs off toward the middle of the screen, unless a wall stops it. Just after the player has placed a pole, that pole
- * stands there, with the line running to it or without one. Made of rectangles, at a {@link SpoolPlace}.
+ * stands there, with the line running to it or without one. Greyed while the player holds a tether and aims it at nothing. Made of rectangles, at a {@link SpoolPlace}.
  */
 public final class SpoolHud implements HudElement {
 	/** The spool's parts, in units. */
@@ -79,6 +79,7 @@ public final class SpoolHud implements HudElement {
 	private int drawnThreadColor;
 	private SpoolGauge.@Nullable Sign drawnSign;
 	private boolean drawnSignIsAnchor;
+	private boolean drawnIdle;
 
 	private SpoolHud(SpoolGauge gauge, BooleanSupplier placeTaken) {
 		this.gauge = gauge;
@@ -106,16 +107,18 @@ public final class SpoolHud implements HudElement {
 		// An empty spool has no line that the pole could be on.
 		SpoolGauge.Sign sign = state == SpoolGauge.State.SNAPPED ? SpoolGauge.Sign.NONE : gauge.sign(now);
 		boolean signIsAnchor = gauge.signIsAnchor();
+		boolean idle = gauge.isIdle();
 
 		place.push(graphics);
 		if (drawing == null || state != drawnState || thread != drawnThread || threadColor != drawnThreadColor
-				|| sign != drawnSign || signIsAnchor != drawnSignIsAnchor || !drawing.fits(graphics)) {
+				|| sign != drawnSign || signIsAnchor != drawnSignIsAnchor || idle != drawnIdle || !drawing.fits(graphics)) {
 			drawnState = state;
 			drawnThread = thread;
 			drawnThreadColor = threadColor;
 			drawnSign = sign;
 			drawnSignIsAnchor = signIsAnchor;
-			drawing = new SpoolDrawing(graphics);
+			drawnIdle = idle;
+			drawing = new SpoolDrawing(graphics, idle);
 			drawSpool(drawing, state == SpoolGauge.State.SNAPPED);
 			if (state != SpoolGauge.State.SNAPPED) {
 				int radius = drawThread(drawing);

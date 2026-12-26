@@ -1,5 +1,7 @@
 package com.aidandevelops.tethercrumbs.render;
 
+import net.minecraft.util.ARGB;
+
 /**
  * The numbers behind the looks of tethers that do not belong to one {@link TetherStyle}, and the defaults of those that
  * are settings in {@link com.aidandevelops.tethercrumbs.TetherCrumbsConfig}. Lengths are in blocks, colours are
@@ -46,6 +48,15 @@ public final class TetherLook {
 	/** Thread that is about to run out or is blocked, and the empty spool after it snapped. */
 	public static final int WARNING_COLOR = 0xF0382E;
 
+	/** Of a greyed spool: how much of the colour goes, and how bright it still is. It must stay readable. */
+	private static final float GREYNESS = 0.7F;
+	private static final float GREYED_BRIGHTNESS = 0.75F;
+
 	private TetherLook() {
+	}
+
+	/** A colour, with its opacity, as it is on a spool that shows nothing to go by. */
+	public static int greyed(int color) {
+		return ARGB.scaleRGB(ARGB.srgbLerp(GREYNESS, color, ARGB.greyscale(color)), GREYED_BRIGHTNESS);
 	}
 }

@@ -192,27 +192,50 @@ class SpoolGaugeTest {
 		aim(ConnectionProbe.State.CONNECTED, 4);
 		gauge.reset();
 		assertEquals(HIDDEN, gauge.state(0));
-		assertFalse(gauge.hasLine());
+		assertFalse(gauge.hasLine(true));
 	}
 
 	@Test
 	void hasALineWhenConnectedOrBlockedWhereThePoleWouldStand() {
-		assertFalse(gauge.hasLine());
+		assertFalse(gauge.hasLine(true));
 		connected(4, 0);
-		assertTrue(gauge.hasLine());
+		assertTrue(gauge.hasLine(true));
 		aimAtNothing();
-		assertFalse(gauge.hasLine());
+		assertFalse(gauge.hasLine(true));
 		stopAiming();
 		blocked(4, 0);
-		assertTrue(gauge.hasLine());
+		assertTrue(gauge.hasLine(true));
 		connected(15, 0);
 		nothing(true, 1);
 		assertEquals(SNAPPED, gauge.state(1));
-		assertFalse(gauge.hasLine());
+		assertFalse(gauge.hasLine(true));
 		aim(ConnectionProbe.State.BLOCKED, 4);
-		assertTrue(gauge.hasLine());
+		assertTrue(gauge.hasLine(true));
 		aim(ConnectionProbe.State.CONNECTED, 4);
-		assertTrue(gauge.hasLine());
+		assertTrue(gauge.hasLine(true));
+	}
+
+	/** With a tether in one hand the spool shows the block looked at, but a pickaxe in the other places at the feet. */
+	@Test
+	void theLineToTheFeetCanBeAskedForWhileAiming() {
+		connected(4, 0);
+		aimAtNothing();
+		assertTrue(gauge.hasLine(false));
+		nothing(false, 1);
+		aim(ConnectionProbe.State.CONNECTED, 4);
+		assertFalse(gauge.hasLine(false));
+	}
+
+	@Test
+	void anIdleSpoolShowsWhatThereIsForTheFeet() {
+		assertFalse(gauge.isIdle());
+		connected(4, 0);
+		gauge.setIdle(true);
+		assertTrue(gauge.isIdle());
+		assertEquals(CONNECTED, gauge.state(0));
+		assertEquals(0.75, gauge.lineLeft());
+		gauge.reset();
+		assertFalse(gauge.isIdle());
 	}
 
 	@Test

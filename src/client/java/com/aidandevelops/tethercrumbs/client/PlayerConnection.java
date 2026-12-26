@@ -19,7 +19,8 @@ import com.aidandevelops.tethercrumbs.world.BlockSight;
  * Keeps track of which pole the player is connected to, by asking what a pole placed now would link to: a few times a
  * second, only once a second when the player has kept still for one, and at once when a tether was placed, switched or
  * removed or the settings changed. Does nothing where no pole is near. Tells the renderer and the spool. While Shift is
- * held, the spool is also told what a pole placed on the block looked at would link to. Game thread only.
+ * held or a tether is in the hand, the spool is also told what a pole placed on the block looked at would link to. Game
+ * thread only.
  */
 public final class PlayerConnection {
 	private static final int TICKS_BETWEEN_CHECKS = 5;
@@ -50,7 +51,7 @@ public final class PlayerConnection {
 	private boolean sightUndecided;
 	/** What the rule did not use of its sight tests in a check, which the ribbon may: a check never costs more than those. */
 	private int raysLeft;
-	/** Where a pole placed with Shift held would stand, as last checked, or null if none would. */
+	/** Where a pole placed on the block looked at would stand, as last checked, or null if none is aimed at. */
 	private @Nullable PolePosition checkedAim;
 
 	public PlayerConnection(TetherWorld world, TetherRenderer renderer) {
@@ -90,6 +91,7 @@ public final class PlayerConnection {
 				take(ConnectionProbe.NONE, player, tethers);
 			}
 			checkAim(null, player, tethers);
+			spool.setIdle(false);
 			return;
 		}
 		ticksSinceCheck++;
@@ -100,15 +102,18 @@ public final class PlayerConnection {
 			checksUnchanged = asChecked ? checksUnchanged + 1 : 0;
 			check(player, tethers);
 		}
-		PolePosition aim = aim(client, player);
+		boolean holdsTether = BlockPoles.holdsTether(player);
+		PolePosition aim = goesByAim(holdsTether, client.hasShiftDown(), client.gui.screen() != null)
+				? new BlockSight(player.level()).lookedAt(player) : null;
+		spool.setIdle(holdsTether && aim == null);
 		if (due || !Objects.equals(aim, checkedAim)) {
 			checkAim(aim, player, tethers);
 		}
 	}
 
-	/** Where a pole would stand that is placed now on the block looked at, or null if it would stand at the feet. */
-	private static @Nullable PolePosition aim(Minecraft client, LocalPlayer player) {
-		return client.gui.screen() == null && client.hasShiftDown() ? new BlockSight(player.level()).lookedAt(player) : null;
+	/** Whether the next pole goes on the block looked at: always with one in the hand, else as the keys place it. */
+	static boolean goesByAim(boolean holdsTether, boolean shiftDown, boolean screenOpen) {
+		return holdsTether || shiftDown && !screenOpen;
 	}
 
 	/** Only for the spool: which pole the player is connected to goes by where they stand. */

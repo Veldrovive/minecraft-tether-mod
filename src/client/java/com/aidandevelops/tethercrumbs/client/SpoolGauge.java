@@ -45,6 +45,7 @@ public final class SpoolGauge {
 	/** What a check of the place aimed at found, or null while none is aimed at. */
 	private ConnectionProbe.@Nullable State aimedState;
 	private double aimedLineLeft;
+	private boolean idle;
 	private Sign sign = Sign.NONE;
 	private boolean signIsAnchor;
 	private long signAtMillis;
@@ -52,6 +53,7 @@ public final class SpoolGauge {
 	void reset() {
 		state = State.HIDDEN;
 		aimedState = null;
+		idle = false;
 		sign = Sign.NONE;
 	}
 
@@ -85,6 +87,15 @@ public final class SpoolGauge {
 	void aim(@Nullable ConnectionProbe probe, double linkDistance) {
 		aimedState = probe == null ? null : probe.state();
 		aimedLineLeft = probe == null ? 0.0 : lineLeft(probe, linkDistance);
+	}
+
+	/** @param idle whether the player holds a tether but looks at nothing it could be placed on: the spool is then greyed */
+	void setIdle(boolean idle) {
+		this.idle = idle;
+	}
+
+	boolean isIdle() {
+		return idle;
 	}
 
 	private static double lineLeft(ConnectionProbe probe, double linkDistance) {
@@ -121,9 +132,13 @@ public final class SpoolGauge {
 		return !connected || lineLeft() <= LOW_LINE;
 	}
 
-	/** Whether a pole is in range of where one placed now would stand, in sight or not. */
-	boolean hasLine() {
-		return aimedState == null ? state == State.CONNECTED || state == State.BLOCKED
+	/**
+	 * Whether a pole is in range of where one placed now would stand, in sight or not.
+	 *
+	 * @param onBlock whether it would be placed on the block looked at, if there is one, and not at the feet
+	 */
+	boolean hasLine(boolean onBlock) {
+		return !onBlock || aimedState == null ? state == State.CONNECTED || state == State.BLOCKED
 				: aimedState != ConnectionProbe.State.NONE;
 	}
 

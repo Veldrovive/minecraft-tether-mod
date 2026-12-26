@@ -43,7 +43,8 @@ public final class PickaxeClick {
 	public static PickaxeClick of(Minecraft client, TetherCrumbsConfig config, SpoolGauge spool,
 			TetherActions actions) {
 		return new PickaxeClick(
-				() -> config.pickaxePlacesPole && spool.hasLine() && client.player.getMainHandItem().is(ItemTags.PICKAXES),
+				() -> config.pickaxePlacesPole && spool.hasLine(client.hasShiftDown())
+						&& client.player.getMainHandItem().is(ItemTags.PICKAXES),
 				client::hasShiftDown,
 				() -> client.hitResult != null && client.hitResult.getType() == HitResult.Type.BLOCK,
 				() -> {

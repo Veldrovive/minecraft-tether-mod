@@ -11,6 +11,8 @@ import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
 import org.jspecify.annotations.Nullable;
 
+import com.aidandevelops.tethercrumbs.render.TetherLook;
+
 /**
  * Rectangles of one colour each that are handed to the game as one thing to draw, and as the same one again in the next
  * frame if they have not changed. Given to {@link GuiGraphicsExtractor#fill} one by one, each would be several new objects in
@@ -29,8 +31,15 @@ final class SpoolDrawing implements GuiElementRenderState, SpoolPlace.Canvas {
 	private int bottom = Integer.MIN_VALUE;
 	private @Nullable ScreenRectangle bounds;
 
-	/** For what is drawn with the graphics as they are now. */
-	SpoolDrawing(GuiGraphicsExtractor graphics) {
+	private final boolean greyed;
+
+	/**
+	 * For what is drawn with the graphics as they are now.
+	 *
+	 * @param greyed whether to take most of the colour out of all that is drawn
+	 */
+	SpoolDrawing(GuiGraphicsExtractor graphics, boolean greyed) {
+		this.greyed = greyed;
 		pose = new Matrix3x2f(graphics.pose());
 		scissorArea = graphics.scissorStack.peek();
 	}
@@ -45,7 +54,7 @@ final class SpoolDrawing implements GuiElementRenderState, SpoolPlace.Canvas {
 		rectangles.add(fromY);
 		rectangles.add(toX);
 		rectangles.add(toY);
-		rectangles.add(color);
+		rectangles.add(greyed ? TetherLook.greyed(color) : color);
 		left = Math.min(left, fromX);
 		top = Math.min(top, fromY);
 		right = Math.max(right, toX);

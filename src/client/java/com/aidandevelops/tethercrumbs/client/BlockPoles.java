@@ -1,7 +1,13 @@
 package com.aidandevelops.tethercrumbs.client;
 
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
 
+import com.aidandevelops.tethercrumbs.TetherCrumbs;
 import com.aidandevelops.tethercrumbs.core.PoleKinds;
 
 /**
@@ -11,6 +17,10 @@ import com.aidandevelops.tethercrumbs.core.PoleKinds;
 public final class BlockPoles {
 	/** The mod with the tethers that can be crafted. */
 	public static final String CRAFTED_MOD_ID = "tethercrumbs_crafted";
+
+	/** The items that place a pole, as that mod names them. */
+	public static final TagKey<Item> TETHERS = TagKey.create(Registries.ITEM,
+			Identifier.fromNamespaceAndPath(TetherCrumbs.MOD_ID, "tethers"));
 
 	private static final boolean HAS_BLOCKS = FabricLoader.getInstance().isModLoaded(CRAFTED_MOD_ID);
 
@@ -33,5 +43,10 @@ public final class BlockPoles {
 
 	static boolean isBlock(int kind, boolean hasBlocks) {
 		return hasBlocks && PoleKinds.isBlock(kind);
+	}
+
+	/** Whether an item that places a pole is in either hand. */
+	static boolean holdsTether(LivingEntity player) {
+		return HAS_BLOCKS && (player.getMainHandItem().is(TETHERS) || player.getOffhandItem().is(TETHERS));
 	}
 }

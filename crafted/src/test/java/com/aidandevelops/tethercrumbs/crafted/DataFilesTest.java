@@ -152,6 +152,22 @@ class DataFilesTest {
 				id -> assertTrue(BuiltInRegistries.BLOCK.containsKey(Identifier.parse(id.getAsString())), id.toString()));
 	}
 
+	/** The first mod, which cannot name the items, goes by this tag. */
+	@Test
+	void theItemsThatPlacePolesAreTagged() throws IOException {
+		String file = "data/tethercrumbs/tags/item/tethers.json";
+		read(TagFile.CODEC, file);
+		Set<String> tagged = new TreeSet<>();
+		json(file).getAsJsonArray("values").forEach(id -> tagged.add(id.getAsString()));
+		Set<String> placing = new TreeSet<>();
+		BuiltInRegistries.ITEM.forEach(item -> {
+			if (item instanceof PoleItem) {
+				placing.add(BuiltInRegistries.ITEM.getKey(item).toString());
+			}
+		});
+		assertEquals(placing, tagged);
+	}
+
 	@Test
 	void everyBlockAndItemHasAModelWithTexturesOfTheGame() throws IOException {
 		for (String block : modIds(BuiltInRegistries.BLOCK.keySet())) {
