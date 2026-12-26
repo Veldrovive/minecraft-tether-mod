@@ -1,3 +1,6 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
 plugins {
 	// The non-remapping Loom for unobfuscated Minecraft (26.1 and later).
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
@@ -72,6 +75,42 @@ jar {
 	from("LICENSE") {
 		rename { "${it}_${projectName}" }
 	}
+}
+
+// The second jar has this one inside it, with other words for Mod Menu: there this mod is a part of the second and not one
+// of its own. They cannot be in the jar as it is, because Mod Menu makes up an entry for a parent that is not installed.
+def nestedModJson = tasks.register("nestedModJson") {
+	def original = processResources.destinationDir.toPath().resolve("fabric.mod.json").toFile()
+	def changed = layout.buildDirectory.file("nested/fabric.mod.json")
+	dependsOn processResources
+	inputs.file original
+	outputs.file changed
+	doLast {
+		def mod = new JsonSlurper().parse(original)
+		mod.custom = [modmenu: [parent: "tethercrumbs_crafted", badges: ["library"]]]
+		changed.get().asFile.text = JsonOutput.prettyPrint(JsonOutput.toJson(mod))
+	}
+}
+
+def nestedJar = tasks.register("nestedJar", Zip) {
+	// Also the type under which Loom looks for it.
+	archiveExtension = "jar"
+	archiveFileName = jar.archiveFileName
+	destinationDirectory = layout.buildDirectory.dir("nested")
+	preserveFileTimestamps = false
+	reproducibleFileOrder = true
+	from(zipTree(jar.archiveFile)) {
+		exclude "fabric.mod.json"
+	}
+	from(nestedModJson)
+}
+
+configurations {
+	consumable("nested")
+}
+
+artifacts {
+	add("nested", nestedJar)
 }
 
 // Publishing to the mod sites: see RELEASING.md.

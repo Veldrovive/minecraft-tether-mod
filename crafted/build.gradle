@@ -23,9 +23,10 @@ dependencies {
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-	// Compiled against the first jar's main sources, and the finished jar is put inside this one.
+	// Compiled against the first jar's main sources, and the finished jar is put inside this one, as the root project
+	// makes it for that.
 	implementation project(':')
-	include project(':')
+	include project(path: ':', configuration: 'nested')
 
 	testImplementation platform("org.junit:junit-bom:6.1.3")
 	testImplementation "org.junit.jupiter:junit-jupiter"
@@ -34,6 +35,15 @@ dependencies {
 
 test {
 	useJUnitPlatform()
+
+	// For what can only be seen in the finished jars.
+	def firstJar = project(':').tasks.named("jar").flatMap { it.archiveFile }
+	def secondJar = tasks.named("jar").flatMap { it.archiveFile }
+	inputs.files(firstJar, secondJar)
+	doFirst {
+		systemProperty "tethercrumbs.firstJar", firstJar.get().asFile.path
+		systemProperty "tethercrumbs.secondJar", secondJar.get().asFile.path
+	}
 }
 
 processResources {
