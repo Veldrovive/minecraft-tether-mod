@@ -169,7 +169,7 @@ public final class TetherServer {
 
 	private void place(ServerPlayer player, PolePosition position, boolean anchor) {
 		Refusal refusal = rules.freePlacing() ? placeDrawn(player, position, anchor)
-				: placeBody(player, position, anchor);
+				: bodies.place(player, position, anchor);
 		if (refusal != null) {
 			refuse(player, refusal);
 		}
@@ -179,15 +179,12 @@ public final class TetherServer {
 		if (!rules.allowAnother(standing(player))) {
 			return Refusal.TOO_MANY;
 		}
-		return add(player.level(), position, PoleKinds.DRAWN, player.getUUID(), anchor) ? null : Refusal.TOO_CLOSE;
-	}
-
-	private @Nullable Refusal placeBody(ServerPlayer player, PolePosition position, boolean anchor) {
-		// Asked first, because the set would not take the pole when its block is already there.
-		if (TetherData.of(player.level()).tethers().poleInTheWay(position, rules.placing()) != TetherSet.NO_POLE) {
+		ServerLevel level = player.level();
+		if (TetherData.of(level).tethers().poleInTheWay(position, rules.placing()) != TetherSet.NO_POLE) {
 			return Refusal.TOO_CLOSE;
 		}
-		return bodies.place(player, position, anchor);
+		add(level, position, PoleKinds.DRAWN, player.getUUID(), anchor);
+		return null;
 	}
 
 	private void remove(ServerPlayer player, int pole) {
@@ -200,8 +197,8 @@ public final class TetherServer {
 			return;
 		}
 		Refusal refusal = TetherRequests.checkReach(tethers, pole, player.getX(), player.getEyeY(), player.getZ());
-		if (refusal == null && !bodies.breakPole(level, tethers.position(pole), player)) {
-			refusal = Refusal.GONE;
+		if (refusal == null) {
+			refusal = bodies.breakPole(level, tethers.position(pole), player);
 		}
 		if (refusal != null) {
 			refuse(player, refusal);
@@ -213,20 +210,16 @@ public final class TetherServer {
 		return bodies != null && tethers.contains(pole) && PoleKinds.isBlock(tethers.kind(pole));
 	}
 
-	/** @return whether the pole now stands, and not another too close to it */
-	private boolean add(ServerLevel level, PolePosition position, int kind, @Nullable UUID owner, boolean anchor) {
+	/** Puts a pole into the set where none is in its way. */
+	private void add(ServerLevel level, PolePosition position, int kind, @Nullable UUID owner, boolean anchor) {
 		TetherData data = TetherData.of(level);
 		TetherSet tethers = data.tethers();
 		LineChanges.Recorder recorder = new LineChanges.Recorder(tethers);
-		Placement placement = tethers.place(position, kind, anchor, owner, rules.placing(), new BlockSight(level));
+		Placement.Placed placed = tethers.placeAnyway(position, kind, anchor, owner, rules.placing(), new BlockSight(level));
 		LineChanges lines = recorder.stop();
-		if (!(placement instanceof Placement.Placed placed)) {
-			return false;
-		}
 		changed(level, data, placed.others(), new TetherPayloads.PolePlaced(placed.id(), position, kind, anchor, owner,
 				placed.linkedTo(), placed.others()));
 		tellBodies(level, tethers, lines, PoleKinds.isBlock(kind) ? position : null);
-		return true;
 	}
 
 	/** Takes a pole that is there out of the set. */
@@ -244,17 +237,20 @@ public final class TetherServer {
 	// What the blocks tell
 
 	/**
-	 * The block of a pole is there, whatever put it there. Nothing is asked of the rules but how poles are linked.
+	 * The block of a pole is there, whatever put it there, so the pole is too: nothing is asked of the rules but how poles are
+	 * linked, and poles that are in its way are removed, see {@link TetherSet#poleGivingWay}.
 	 *
 	 * @param position on the block grid
 	 * @param kind     one of the {@link PoleKinds} that are blocks
 	 * @param owner    who placed it, if that is known
 	 */
 	public void bodyPlaced(ServerLevel level, PolePosition position, int kind, @Nullable UUID owner, boolean anchor) {
-		if (!add(level, position, kind, owner, anchor)) {
-			TetherCrumbs.LOGGER.debug("The tether block at {} in {} has no pole: another is in the way", position,
-					level.dimension().identifier());
+		TetherSet tethers = TetherData.of(level).tethers();
+		for (int pole = tethers.poleGivingWay(position, rules.placing()); pole != TetherSet.NO_POLE;
+				pole = tethers.poleGivingWay(position, rules.placing())) {
+			take(level, pole);
 		}
+		add(level, position, kind, owner, anchor);
 	}
 
 	/** The block of the pole in this position's cell is gone, whatever took it away. Does nothing if it has no such pole. */
@@ -353,7 +349,7 @@ public final class TetherServer {
 
 	// What the commands do
 
-	ServerRules rules() {
+	public ServerRules rules() {
 		return rules;
 	}
 

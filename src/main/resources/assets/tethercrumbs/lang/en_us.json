@@ -10,6 +10,7 @@
 	"tethercrumbs.message.no_surface": "There is nothing to fix a tether to there",
 	"tethercrumbs.message.no_tethers": "You have no tethers left",
 	"tethercrumbs.message.no_room": "There is no room for a tether here",
+	"tethercrumbs.message.not_allowed": "You are not allowed to do that here",
 	"tethercrumbs.message.no_free_placing": "Tethers must be crafted here, so none can be uploaded",
 	"tethercrumbs.message.look_at_block": "Look at a block within reach to place a tether there",
 	"tethercrumbs.message.look_at_pole": "Look at a pole to mark it",

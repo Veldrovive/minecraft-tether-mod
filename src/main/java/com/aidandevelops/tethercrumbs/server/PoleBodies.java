@@ -19,7 +19,8 @@ import com.aidandevelops.tethercrumbs.network.Refusal;
  */
 public interface PoleBodies {
 	/**
-	 * Takes one tether from a player and puts its block where a pole is to stand. No other pole is in the way there.
+	 * Takes one tether from a player and puts its block where a pole is to stand. A pole that is only drawn may be in the way:
+	 * it is gone once the block is there.
 	 *
 	 * @return why not, with nothing taken or changed, or null if the block is there
 	 */
@@ -29,9 +30,9 @@ public interface PoleBodies {
 	 * Breaks the block of a pole, with its drop.
 	 *
 	 * @param by whoever breaks it, or null if that is no player
-	 * @return false if there is no such block there
+	 * @return why not, with nothing changed: there is no such block, or the player may not break it; or null if it is broken
 	 */
-	boolean breakPole(ServerLevel level, PolePosition position, @Nullable ServerPlayer by);
+	@Nullable Refusal breakPole(ServerLevel level, PolePosition position, @Nullable ServerPlayer by);
 
 	/**
 	 * Takes the block of a pole out of the world without a drop. The pole is no longer in the set.

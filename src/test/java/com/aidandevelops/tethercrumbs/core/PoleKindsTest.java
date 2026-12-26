@@ -76,7 +76,7 @@ class PoleKindsTest {
 
 	@Test
 	void theBlocksInAChunkAreFoundAndNothingElse() {
-		assertEquals(IntList.of(), set.blockPolesInChunk(0, 0));
+		assertEquals(IntList.of(), set.blockPolesInChunk(0, 0, 0));
 		Random random = new Random(52);
 		for (int i = 0; i < 6000; i++) {
 			set.place(TestSets.anyPosition(random, 120), random.nextInt(3), false, null, TetherRules.DEFAULT, CLEAR);
@@ -84,6 +84,12 @@ class PoleKindsTest {
 		for (int id = 0; id < set.nextId(); id += 3) {
 			set.remove(id);
 		}
+		for (int around : new int[] {0, 1, 17}) {
+			assertTrue(countBlocksInChunks(around) > 1000);
+		}
+	}
+
+	private int countBlocksInChunks(int around) {
 		int blocks = 0;
 		for (int chunkX = -5; chunkX <= 5; chunkX++) {
 			for (int chunkZ = -5; chunkZ <= 5; chunkZ++) {
@@ -91,19 +97,69 @@ class PoleKindsTest {
 				IntList ids = TestSets.ids(set);
 				for (int i = 0; i < ids.size(); i++) {
 					PolePosition pole = set.position(ids.getInt(i));
-					if (set.kind(ids.getInt(i)) != PoleKinds.DRAWN && Math.floorDiv(pole.cellX(), 16) == chunkX
-							&& Math.floorDiv(pole.cellZ(), 16) == chunkZ) {
+					if (set.kind(ids.getInt(i)) != PoleKinds.DRAWN && isNear(pole.cellX(), chunkX, around)
+							&& isNear(pole.cellZ(), chunkZ, around)) {
 						expected.add(ids.getInt(i));
 					}
 				}
-				IntArrayList found = new IntArrayList(set.blockPolesInChunk(chunkX, chunkZ));
+				IntArrayList found = new IntArrayList(set.blockPolesInChunk(chunkX, chunkZ, around));
 				expected.sort(null);
 				found.sort(null);
 				assertEquals(expected, found);
 				blocks += found.size();
 			}
 		}
-		assertTrue(blocks > 1000);
+		return blocks;
+	}
+
+	private static boolean isNear(int block, int chunk, int around) {
+		return block >= chunk * 16 - around && block < chunk * 16 + 16 + around;
+	}
+
+	/** As the server does when the block of a pole is there, which decides that the pole is too. */
+	private int stand(PolePosition position, int kind) {
+		for (int pole = set.poleGivingWay(position, TetherRules.DEFAULT); pole != TetherSet.NO_POLE;
+				pole = set.poleGivingWay(position, TetherRules.DEFAULT)) {
+			set.remove(pole, TetherRules.DEFAULT, CLEAR);
+		}
+		return set.placeAnyway(position, kind, false, ALEX, TetherRules.DEFAULT, CLEAR).id();
+	}
+
+	/** One in the same cell on another mount, and one from before the grid whose base is near but in the cell beside. */
+	@Test
+	void drawnPolesGiveWayToABlock() {
+		int sameCell = place(PolePosition.inCell(0, 0, 0, Mount.CEILING), PoleKinds.DRAWN);
+		int near = place(PolePosition.onFloor(0, -4, 0), PoleKinds.DRAWN);
+		int away = place(PolePosition.inCell(1, 0, 0, Mount.FLOOR), PoleKinds.DRAWN);
+		int block = stand(PolePosition.inCell(0, 0, 0, Mount.FLOOR), PoleKinds.TETHER);
+		assertFalse(set.contains(sameCell));
+		assertFalse(set.contains(near));
+		assertTrue(set.contains(away));
+		assertTrue(set.areLinked(block, away));
+		assertEquals(block, set.poleInCell(0, 0, 0));
+	}
+
+	/** With rules that ask for more than there is between cells: two blocks that stand cannot be too close. */
+	@Test
+	void blocksStandAsCloseAsTheyAre() {
+		TetherRules wide = new TetherRules(16, 1.5, 8);
+		PolePosition beside = PolePosition.inCell(1, 0, 0, Mount.FLOOR);
+		int first = stand(PolePosition.inCell(0, 0, 0, Mount.FLOOR), PoleKinds.TETHER);
+		assertEquals(first, set.poleInTheWay(beside, wide));
+		assertEquals(TetherSet.NO_POLE, set.poleGivingWay(beside, wide));
+		int second = stand(beside, PoleKinds.TORCH_TETHER);
+		assertEquals(2, set.poleCount());
+		assertTrue(set.areLinked(first, second));
+	}
+
+	/** What was in the cell must be gone, though nothing told of it. */
+	@Test
+	void aBlockTakesThePlaceOfOneInItsCell() {
+		int before = stand(PolePosition.inCell(0, 0, 0, Mount.FLOOR), PoleKinds.TETHER);
+		int after = stand(PolePosition.inCell(0, 0, 0, Mount.EAST), PoleKinds.TORCH_TETHER);
+		assertFalse(set.contains(before));
+		assertEquals(PoleKinds.TORCH_TETHER, set.kind(after));
+		assertEquals(1, set.poleCount());
 	}
 
 	/** The wall is in the next chunk, and in the next cell of the set's own grid. */
@@ -111,9 +167,9 @@ class PoleKindsTest {
 	void aPoleOnAWallCountsForTheChunkOfItsOwnBlock() {
 		int east = place(PolePosition.inCell(32, 5, 0, Mount.EAST), PoleKinds.TETHER);
 		int west = place(PolePosition.inCell(31, 5, 8, Mount.WEST), PoleKinds.TORCH_TETHER);
-		assertEquals(IntList.of(east), set.blockPolesInChunk(2, 0));
-		assertEquals(IntList.of(west), set.blockPolesInChunk(1, 0));
+		assertEquals(IntList.of(east), set.blockPolesInChunk(2, 0, 0));
+		assertEquals(IntList.of(west), set.blockPolesInChunk(1, 0, 0));
 		set.remove(east);
-		assertEquals(IntList.of(), set.blockPolesInChunk(2, 0));
+		assertEquals(IntList.of(), set.blockPolesInChunk(2, 0, 0));
 	}
 }

@@ -16,6 +16,8 @@ public enum Refusal {
 	NO_TETHERS,
 	/** The block of a tether cannot stand there. */
 	NO_ROOM,
+	/** The player may not place or break blocks there, as in adventure mode or near a protected spawn. */
+	NOT_ALLOWED,
 	/** The rules do not have poles that are only drawn, so none can be uploaded. */
 	NO_FREE_PLACING,
 	/** Someone else was faster. */

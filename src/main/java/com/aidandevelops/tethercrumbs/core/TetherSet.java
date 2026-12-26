@@ -195,10 +195,16 @@ public final class TetherSet {
 	public Placement place(PolePosition position, int kind, boolean anchor, @Nullable UUID placedBy, TetherRules rules,
 			SightTest sight) {
 		int inTheWay = poleInTheWay(position, rules);
-		if (inTheWay != NO_POLE) {
-			return new Placement.TooClose(inTheWay);
-		}
+		return inTheWay == NO_POLE ? placeAnyway(position, kind, anchor, placedBy, rules, sight)
+				: new Placement.TooClose(inTheWay);
+	}
 
+	/**
+	 * The same whatever stands near, for a pole that is there already as a block. Those that {@link #poleGivingWay} names must
+	 * be gone.
+	 */
+	public Placement.Placed placeAnyway(PolePosition position, int kind, boolean anchor, @Nullable UUID placedBy,
+			TetherRules rules, SightTest sight) {
 		int id = nextId;
 		int slot = addPole(id, position, kind, anchor, ownerIndex(placedBy));
 		LinkRule rule = new LinkRule(this, links, rules.linkDistance(), sight, linkScratch);
@@ -217,13 +223,27 @@ public final class TetherSet {
 	 * minimum spacing or in the same cell of the block grid.
 	 */
 	public int poleInTheWay(PolePosition position, TetherRules rules) {
+		return poleInTheWay(position, rules, false);
+	}
+
+	/**
+	 * The nearest pole that cannot stand beside a block at a position, or {@link #NO_POLE}: any in the same cell of the block
+	 * grid, where the block now is, and one that is only drawn also if it stands nearer than the minimum spacing.
+	 */
+	public int poleGivingWay(PolePosition position, TetherRules rules) {
+		return poleInTheWay(position, rules, true);
+	}
+
+	/** @param besideBlocks whether poles that are blocks may stand nearer than the minimum spacing */
+	private int poleInTheWay(PolePosition position, TetherRules rules, boolean besideBlocks) {
 		double px = position.baseX();
 		double py = position.baseY();
 		double pz = position.baseZ();
 		findNear(px, py, pz, Math.max(rules.minSpacing(), ACROSS_A_CELL));
 		while (!near.isEmpty()) {
 			int slot = SlotQueue.slot(near.pop());
-			if (distanceSquared(px, py, pz, slot, PolePoints.BASES) < rules.minSpacing() * rules.minSpacing()
+			boolean spaced = !besideBlocks || !PoleKinds.isBlock(kind[slot]);
+			if (spaced && distanceSquared(px, py, pz, slot, PolePoints.BASES) < rules.minSpacing() * rules.minSpacing()
 					|| positionOfSlot(slot).isInCell(position.cellX(), position.cellY(), position.cellZ())) {
 				return ids[slot];
 			}
@@ -787,18 +807,20 @@ public final class TetherSet {
 	}
 
 	/**
-	 * The poles that are blocks and stand in a chunk, at any height. Looks at the key of every {@link TetherCell}, if any pole
-	 * is a block, which is little beside the loading of a chunk.
+	 * The poles that are blocks and stand in a chunk or, sideways, within so many blocks of it, at any height. Looks at the
+	 * key of every {@link TetherCell}, if any pole is a block, which is little beside the loading of a chunk.
 	 */
-	public IntList blockPolesInChunk(int chunkX, int chunkZ) {
+	public IntList blockPolesInChunk(int chunkX, int chunkZ, int around) {
 		if (blockPoles == 0) {
 			return IntLists.EMPTY_LIST;
 		}
-		// The block a pole is fixed to, by which it is found, can be one outside the chunk.
-		int minX = (chunkX << CHUNK_BITS) - 1;
-		int minZ = (chunkZ << CHUNK_BITS) - 1;
-		long low = TetherCell.containing(minX, 0, minZ);
-		long high = TetherCell.containing(minX + (1 << CHUNK_BITS) + 1, 0, minZ + (1 << CHUNK_BITS) + 1);
+		int minX = (chunkX << CHUNK_BITS) - around;
+		int minZ = (chunkZ << CHUNK_BITS) - around;
+		int maxX = ((chunkX + 1) << CHUNK_BITS) - 1 + around;
+		int maxZ = ((chunkZ + 1) << CHUNK_BITS) - 1 + around;
+		// The block a pole is fixed to, by which it is found, can be one outside.
+		long low = TetherCell.containing(minX - 1, 0, minZ - 1);
+		long high = TetherCell.containing(maxX + 1, 0, maxZ + 1);
 		IntArrayList found = new IntArrayList();
 		grid.forEachCell(cell -> {
 			if (TetherCell.x(cell) < TetherCell.x(low) || TetherCell.x(cell) > TetherCell.x(high)
@@ -808,7 +830,8 @@ public final class TetherSet {
 			for (int slot = grid.first(cell); slot != PoleGrid.END; slot = grid.next(slot)) {
 				if (PoleKinds.isBlock(kind[slot])) {
 					PolePosition position = positionOfSlot(slot);
-					if (position.cellX() >> CHUNK_BITS == chunkX && position.cellZ() >> CHUNK_BITS == chunkZ) {
+					if (position.cellX() >= minX && position.cellX() <= maxX && position.cellZ() >= minZ
+							&& position.cellZ() <= maxZ) {
 						found.add(ids[slot]);
 					}
 				}
