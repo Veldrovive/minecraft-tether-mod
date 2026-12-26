@@ -13,7 +13,6 @@ import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tethercrumbs.TetherCrumbs;
 import com.aidandevelops.tethercrumbs.TetherCrumbsConfig;
-import com.aidandevelops.tethercrumbs.core.PoleKinds;
 import com.aidandevelops.tethercrumbs.core.TetherSet;
 
 /** Text under the crosshair that says what the keys do to the pole looked at. Not there without one. */
@@ -78,7 +77,7 @@ public final class PoleHint implements HudElement {
 
 	/** Whether the texts would be others than those there are, and takes in what they go by. */
 	private boolean hasChanged(Minecraft client, int pole) {
-		boolean block = PoleKinds.isBlock(world.tethers().kind(pole));
+		boolean block = BlockPoles.isBlock(world.tethers().kind(pole));
 		boolean anchor = world.tethers().isAnchor(pole);
 		// A block is broken whatever the setting.
 		InputConstants.Key attack = block || config.clickRemovesPole ? KeyMappingHelper.getBoundKeyOf(client.options.keyAttack)

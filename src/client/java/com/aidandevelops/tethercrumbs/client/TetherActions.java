@@ -4,11 +4,9 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tethercrumbs.core.Marks;
 import com.aidandevelops.tethercrumbs.core.Placement;
-import com.aidandevelops.tethercrumbs.core.PoleKinds;
 import com.aidandevelops.tethercrumbs.core.PolePosition;
 import com.aidandevelops.tethercrumbs.core.TetherSet;
 import com.aidandevelops.tethercrumbs.network.Refusal;
@@ -65,12 +63,8 @@ public final class TetherActions {
 	 * @return whether a pole was looked at that the click removes
 	 */
 	public boolean removeClicked() {
-		return isRemovedByClick(world.tethers(), lookedAt.id()) && removeLookedAt();
-	}
-
-	/** @param pole its id, or {@link TetherSet#NO_POLE} */
-	static boolean isRemovedByClick(@Nullable TetherSet tethers, int pole) {
-		return pole != TetherSet.NO_POLE && !PoleKinds.isBlock(tethers.kind(pole));
+		int pole = lookedAt.id();
+		return pole != TetherSet.NO_POLE && !BlockPoles.isBlock(world.tethers().kind(pole)) && removeLookedAt();
 	}
 
 	/** @return whether a pole was looked at */

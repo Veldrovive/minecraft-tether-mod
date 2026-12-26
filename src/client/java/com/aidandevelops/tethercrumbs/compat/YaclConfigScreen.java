@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 import com.aidandevelops.tethercrumbs.TetherCrumbsClient;
 import com.aidandevelops.tethercrumbs.TetherCrumbsConfig;
 import com.aidandevelops.tethercrumbs.TetherCrumbsConfig.Corner;
+import com.aidandevelops.tethercrumbs.client.BlockPoles;
 import com.aidandevelops.tethercrumbs.config.Range;
 import com.aidandevelops.tethercrumbs.config.ServerRules;
 import com.aidandevelops.tethercrumbs.render.TetherStyle;
@@ -36,8 +37,6 @@ import com.aidandevelops.tethercrumbs.render.WaveAnimation;
  */
 public final class YaclConfigScreen {
 	private static final String LIGHT_MOD_ID = "lambdynlights";
-	/** The mod with the tethers that can be crafted. */
-	private static final String CRAFTED_MOD_ID = "tethercrumbs_crafted";
 
 	private final TetherCrumbsConfig config = TetherCrumbsConfig.get();
 	private final TetherCrumbsConfig defaults = new TetherCrumbsConfig();
@@ -89,7 +88,7 @@ public final class YaclConfigScreen {
 								settings -> settings.linkDistance, value -> config.linkDistance = value),
 						slider("draw_distance", TetherCrumbsConfig.DRAW_DISTANCE, "blocks",
 								settings -> settings.drawDistance, value -> config.drawDistance = value),
-						needs(CRAFTED_MOD_ID, option("tethers_must_be_crafted",
+						needs(BlockPoles.CRAFTED_MOD_ID, option("tethers_must_be_crafted",
 								serverRules == null ? null : !serverRules.freePlacing(),
 								settings -> settings.tethersMustBeCrafted, value -> config.tethersMustBeCrafted = value)
 								.controller(TickBoxControllerBuilder::create).build()),
