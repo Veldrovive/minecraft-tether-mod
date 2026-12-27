@@ -7,7 +7,6 @@ import static com.aidandevelops.tethercrumbs.dev.TestTrail.TICKS_TO_SHOW;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
-import com.aidandevelops.tethercrumbs.TetherCrumbs;
 import com.aidandevelops.tethercrumbs.client.TetherActions;
 import com.aidandevelops.tethercrumbs.client.TetherWorld;
 import com.aidandevelops.tethercrumbs.config.ServerRules.RemovePermission;
@@ -19,9 +18,9 @@ import com.aidandevelops.tethercrumbs.network.TetherPayloads;
  * the placer may remove a pole. Each game runs its half and quits.
  */
 final class TwoPlayersSelfTest extends TrailSelfTest {
-	private static final String WATCHER = "TetherB";
+	static final String WATCHER = "TetherB";
 
-	private final Peer peer = new Peer();
+	private final Peer peer = new Peer(script, world);
 	private int pole;
 	private int polesBefore;
 
@@ -42,35 +41,35 @@ final class TwoPlayersSelfTest extends TrailSelfTest {
 	private void lay() {
 		TestServer.becomeOperator(script);
 		trail.lay(script);
-		showTo("laid");
+		peer.show("laid");
 		trail.standPastLast(script, 3);
 		script.run(() -> actions.placeOrSwitchAnchor(client.player))
 				.waitFor("the last pole is an anchor", () -> set().isAnchor(trail.id(LAST)));
-		showTo("switched");
+		peer.show("switched");
 		trail.standPastLast(script, 12);
 		script.run(() -> {
 			polesBefore = set().poleCount();
 			actions.placeOrRemoveTether(client.player);
 		}).waitFor("another pole stands", () -> set().poleCount() == polesBefore + 1);
-		showTo("placed");
+		peer.show("placed");
 		script.run(() -> TestWorld.lookFrom(client, trail.x(LAST - 2) + 3.0, trail.y(), trail.z(LAST - 2),
 				trail.x(LAST - 2), trail.y() + 0.5, trail.z(LAST - 2))).waitTicks(TICKS_TO_ARRIVE)
 				.run(() -> actions.placeOrRemoveTether(client.player))
 				.waitFor("a pole in the middle is gone", () -> !set().contains(trail.id(LAST - 2)));
-		showTo("removed");
+		peer.show("removed");
 		script.run(() -> {
 			TestWorld.command(client, "gamemode spectator @a");
 			TestWorld.command(client, "execute anchored eyes run tp @a %.2f %.2f %.2f facing %.2f %.2f %.2f".formatted(
 					trail.x(LAST) + 8.0, trail.y() + 9.0, trail.z(LAST) + 6.0, trail.x(LAST - 2), trail.y(),
 					trail.z(LAST - 2)));
 		}).waitTicks(TICKS_FOR_CHUNKS);
-		showTo("viewed");
+		peer.show("viewed");
 		script.screenshot("two-players-01-laid-it").run(() -> {
 			TestWorld.command(client, "gamemode creative @a");
 			TestWorld.lookFrom(client, trail.x(LAST), trail.y(), trail.z(LAST) + 4.0, trail.x(LAST), trail.y() + 1.0,
 					trail.z(LAST));
-			TestWorld.command(client, "execute as %s anchored eyes run tp @s %.2f %.2f %.2f facing %.2f %.2f %.2f".formatted(
-					WATCHER, trail.x(LAST) + 3.0, trail.y(), trail.z(LAST), trail.x(LAST), trail.y() + 0.5, trail.z(LAST)));
+			TestWorld.lookFrom(client, WATCHER, trail.x(LAST) + 3.0, trail.y(), trail.z(LAST), trail.x(LAST),
+					trail.y() + 0.5, trail.z(LAST));
 		}).waitTicks(TICKS_TO_ARRIVE).run(() -> peer.tell("stands", String.valueOf(trail.id(LAST))));
 		TestServer.waitForSomeone(script, "deop this player, set whoMayRemove to placer_and_operators and reload",
 				() -> !TestServer.isOperator() && onlyPlacersMayRemove());
@@ -79,23 +78,14 @@ final class TwoPlayersSelfTest extends TrailSelfTest {
 					Script.check("the pole still stands", set().contains(trail.id(LAST)));
 					trail.remove(trail.id(LAST));
 				}).waitFor("whoever placed it can remove it", () -> !set().contains(trail.id(LAST)));
-		showTo("end");
-	}
-
-	/** Goes on when the other player has the same. */
-	private void showTo(String moment) {
-		script.waitFor("distances are known, " + moment, () -> !set().distancesStale()).run(() -> {
-			TetherCrumbs.LOGGER.info("Self-test: {}\n{}", moment, TetherDump.of(set()));
-			peer.tell(moment, TetherDump.of(set()));
-			TestServer.waiting("have the other game see this: " + moment);
-		}).waitFor("the other player has seen it: " + moment, TestServer.LONG_WAIT_TICKS, () -> peer.hasTold(moment));
+		peer.show("end");
 	}
 
 	// The one who watches
 
 	private void watch() {
 		for (String moment : new String[] {"laid", "switched", "placed", "removed", "viewed"}) {
-			see(moment);
+			peer.see(moment);
 		}
 		script.screenshot("two-players-01-saw-it")
 				.waitFor("stands before the last pole", TestServer.LONG_WAIT_TICKS, () -> peer.hasTold("stands"))
@@ -121,15 +111,7 @@ final class TwoPlayersSelfTest extends TrailSelfTest {
 				.run(() -> trail.remove(trail.poleAtFeet()))
 				.waitFor("and removed", () -> set().poleCount() == polesBefore).waitTicks(TICKS_TO_SHOW)
 				.run(() -> peer.tell("tried", ""));
-		see("end");
-	}
-
-	private void see(String moment) {
-		script.waitFor("the same poles, ids and links here, " + moment, TestServer.LONG_WAIT_TICKS,
-				() -> peer.hasTold(moment, TetherDump.of(set()))).run(() -> {
-					TetherCrumbs.LOGGER.info("Self-test: {} as seen here\n{}", moment, TetherDump.of(set()));
-					peer.tell(moment, "");
-				});
+		peer.see("end");
 	}
 
 	private boolean onlyPlacersMayRemove() {

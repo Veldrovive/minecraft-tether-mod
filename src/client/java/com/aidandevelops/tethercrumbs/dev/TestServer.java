@@ -31,9 +31,15 @@ final class TestServer {
 		this.world = world;
 	}
 
-	/** The first step: whether the server has the mod is known a moment after joining. */
+	/** The first step: whether the server has the mod is known a moment after joining. Gives up if this fails. */
 	void join(Script script, boolean withMod) {
-		script.waitFor("joined the server", this::hasTethers).waitTicks(TestTrail.TICKS_TO_ARRIVE).run(() -> {
+		script.waitUntil(Script.WAIT_LIMIT_TICKS, () -> hasTethers() || isDisconnected()).run(() -> {
+			Script.check("joined the server", hasTethers());
+			if (!hasTethers()) {
+				TetherCrumbs.LOGGER.info("Self-test: the screen says: {}", whyDisconnected());
+				script.giveUp();
+			}
+		}).waitTicks(TestTrail.TICKS_TO_ARRIVE).run(() -> {
 			address = client.getCurrentServer().ip;
 			Script.check(withMod ? "the server keeps the tethers" : "this client keeps the tethers",
 					world.keptByServer() == withMod && (world.serverRules() != null) == withMod);
@@ -69,7 +75,7 @@ final class TestServer {
 			waiting("restart the server");
 		}).waitFor("the server went away", LONG_WAIT_TICKS, () -> client.level == null)
 				.waitFor("after a restart of the server the tethers are the same", LONG_WAIT_TICKS, () -> {
-					if (client.gui.screen() instanceof DisconnectedScreen && --ticksUntilAttempt <= 0) {
+					if (isDisconnected() && --ticksUntilAttempt <= 0) {
 						ticksUntilAttempt = TICKS_BETWEEN_ATTEMPTS;
 						connect();
 					}
@@ -85,6 +91,16 @@ final class TestServer {
 	/** Lets someone do something on the server and goes on when it shows. */
 	static void waitForSomeone(Script script, String what, BooleanSupplier done) {
 		script.run(() -> waiting(what)).waitFor("done: " + what, LONG_WAIT_TICKS, done);
+	}
+
+	static boolean isDisconnected() {
+		return Minecraft.getInstance().gui.screen() instanceof DisconnectedScreen;
+	}
+
+	/** What the game shows whoever could not join or was thrown out, or an empty text. */
+	static String whyDisconnected() {
+		return Minecraft.getInstance().gui.screen() instanceof DisconnectedScreen screen
+				? screen.getNarrationMessage().getString() : "";
 	}
 
 	private void connect() {

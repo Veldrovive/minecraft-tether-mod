@@ -106,16 +106,22 @@ abstract class TrailSelfTest extends ScriptedSelfTest {
 
 	/** @param fromY of the player's feet */
 	final void look(double fromX, double fromY, double fromZ, double x, double y, double z) {
-		script.run(() -> lookNow(fromX, fromY, fromZ, x, y, z)).waitTicks(TICKS_TO_ARRIVE);
+		look("@s", fromX, fromY, fromZ, x, y, z);
+	}
+
+	/** @param player who does, by name */
+	final void look(String player, double fromX, double fromY, double fromZ, double x, double y, double z) {
+		script.run(() -> lookNow(player, fromX, fromY, fromZ, x, y, z)).waitTicks(TICKS_TO_ARRIVE);
 	}
 
 	/** @param fromY of the camera, which is at the eyes of a player who is moved by the feet */
 	final void view(double fromX, double fromY, double fromZ, double x, double y, double z) {
-		script.run(() -> lookNow(fromX, fromY - client.player.getEyeHeight(), fromZ, x, y, z)).waitTicks(TICKS_TO_ARRIVE);
+		script.run(() -> lookNow("@s", fromX, fromY - client.player.getEyeHeight(), fromZ, x, y, z))
+				.waitTicks(TICKS_TO_ARRIVE);
 	}
 
-	private void lookNow(double fromX, double fromY, double fromZ, double x, double y, double z) {
-		TestWorld.lookFrom(client, trail.originX() + fromX, trail.y() + fromY, trail.originZ() + fromZ, trail.originX() + x,
+	private void lookNow(String player, double fromX, double fromY, double fromZ, double x, double y, double z) {
+		TestWorld.lookFrom(client, player, trail.originX() + fromX, trail.y() + fromY, trail.originZ() + fromZ, trail.originX() + x,
 				trail.y() + y, trail.originZ() + z);
 	}
 

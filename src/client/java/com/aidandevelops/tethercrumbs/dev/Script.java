@@ -10,7 +10,7 @@ import com.aidandevelops.tethercrumbs.TetherCrumbs;
 
 /** A self-test as a list of steps that is worked through tick by tick. */
 final class Script {
-	private static final int WAIT_LIMIT_TICKS = 1_200;
+	static final int WAIT_LIMIT_TICKS = 1_200;
 	private static final int TICKS_FOR_SCREENSHOT = 5;
 
 	/** Each is asked once a tick until it says it is done. */
@@ -37,7 +37,8 @@ final class Script {
 		return waitUntil(limitTicks, condition).run(() -> check(what, condition.getAsBoolean()));
 	}
 
-	private Script waitUntil(int limit, BooleanSupplier condition) {
+	/** Goes on when the condition holds, and also when it does not within the limit. */
+	Script waitUntil(int limit, BooleanSupplier condition) {
 		int[] ticks = {0};
 		steps.add(() -> ticks[0]++ == limit || condition.getAsBoolean());
 		return this;
@@ -60,9 +61,16 @@ final class Script {
 		}
 	}
 
+	/** From within a step, when the steps after it make no sense any more: leaves them out and quits the game. */
+	void giveUp() {
+		steps.clear();
+		Minecraft.getInstance().stop();
+	}
+
 	void tick() {
 		while (!steps.isEmpty() && steps.peek().getAsBoolean()) {
-			steps.remove();
+			// Not remove(): a step that gave up has left none.
+			steps.poll();
 		}
 	}
 }

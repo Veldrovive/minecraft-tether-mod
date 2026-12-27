@@ -5,6 +5,7 @@ import static com.aidandevelops.tethercrumbs.dev.CraftedField.LINE_LIGHT;
 import static com.aidandevelops.tethercrumbs.dev.CraftedField.TETHER;
 import static com.aidandevelops.tethercrumbs.dev.CraftedField.TORCH_ANCHOR_TETHER;
 import static com.aidandevelops.tethercrumbs.dev.CraftedField.TORCH_TETHER;
+import static com.aidandevelops.tethercrumbs.dev.TestTrail.TICKS_FOR_CHUNKS;
 import static com.aidandevelops.tethercrumbs.dev.TestTrail.TICKS_TO_ARRIVE;
 import static com.aidandevelops.tethercrumbs.dev.TestTrail.TICKS_TO_SHOW;
 
@@ -12,16 +13,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
 
-import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import com.aidandevelops.tethercrumbs.TetherCrumbs;
 import com.aidandevelops.tethercrumbs.client.BlockPoles;
@@ -35,10 +32,11 @@ import com.aidandevelops.tethercrumbs.network.Refusal;
 
 /**
  * Tries what the second jar adds, the tethers that are crafted and are blocks: its recipes, each way to place one and to
- * lose one, that the block and the pole in the set always agree, water, and the light of lines. Takes screenshots, writes
- * down what it left behind for {@link PlayVerifySelfTest} and quits.
+ * lose one, that the block and the pole in the set always agree, water, and the light of lines. In single-player it takes
+ * screenshots, writes down what it left behind for {@link PlayVerifySelfTest} and quits. On a dedicated test server, as an
+ * operator, it leaves and joins again and lives through a restart of the server instead, and leaves nothing.
  */
-final class CraftedSelfTest extends TrailSelfTest {
+final class CraftedSelfTest extends CraftedSteps {
 	/** The game has no light brighter than 15; these are a torch's and that of a point on a line. */
 	private static final int TORCH_LIGHT = 14;
 	private static final int LINE_LIGHT_LEVEL = 10;
@@ -46,23 +44,27 @@ final class CraftedSelfTest extends TrailSelfTest {
 	private static final double LIGHT_SPACING = 6.0;
 	/** For water to run a few blocks. */
 	private static final int TICKS_TO_FLOW = 80;
-	/** The wall that poles are placed on, with a roof before it. */
-	private static final int WALL_X = 20;
-	private static final int ROOF_Y = 5;
 
-	private final CraftedField field;
+	/** Null in single-player. */
+	private final @Nullable TestServer server;
 	/** Of the pole that a step looks at again later, and what it was linked to. */
 	private int pole;
 	private Set<Integer> links = Set.of();
+	/** The poles and blocks that must be there again after joining again. */
+	private String left;
 
-	CraftedSelfTest(TetherWorld world, TetherActions actions) {
+	CraftedSelfTest(TetherWorld world, TetherActions actions, boolean onServer) {
 		// Without the second jar the game may ask about the blocks missing from the save and never get into the world.
-		super(world, actions, BlockPoles.hasBlocks());
-		field = new CraftedField(world, trail);
+		super(world, actions, !onServer && BlockPoles.hasBlocks());
+		server = onServer ? new TestServer(world) : null;
 
 		if (!BlockPoles.hasBlocks()) {
 			script.run(() -> Script.check("the mod with the tethers to craft is there", false)).run(client::stop);
 			return;
+		}
+		if (onServer) {
+			server.join(script, true);
+			TestServer.becomeOperator(script);
 		}
 		trail.make(script);
 		script.run(() -> {
@@ -70,7 +72,9 @@ final class CraftedSelfTest extends TrailSelfTest {
 			// With the setting on, Shift would have to be pressed again to stand up.
 			client.options.toggleCrouch().set(false);
 			checkPresent();
-			new CraftedRecipes(client.getSingleplayerServer()).check();
+			if (!onServer) {
+				new CraftedRecipes(client.getSingleplayerServer()).check();
+			}
 		});
 		cleanUp();
 		placeByKeys();
@@ -82,9 +86,16 @@ final class CraftedSelfTest extends TrailSelfTest {
 		lightLines();
 		placeFreely();
 		clearAll();
-		takePictures();
-		leaveSome();
-		script.run(this::writeDownAndQuit);
+		if (onServer) {
+			leaveSome();
+			comeBack();
+			cleanUp();
+			script.run(client::stop);
+		} else {
+			takePictures();
+			leaveSome();
+			script.run(this::writeDownAndQuit);
+		}
 	}
 
 	private void checkPresent() {
@@ -101,7 +112,8 @@ final class CraftedSelfTest extends TrailSelfTest {
 
 	private void placeByKeys() {
 		script.run(() -> {
-			Script.check("tethers must be crafted unless the setting is changed", config.tethersMustBeCrafted);
+			Script.check("tethers must be crafted unless the setting is changed",
+					server == null ? config.tethersMustBeCrafted : !world.serverRules().freePlacing());
 			Script.check("the keys place none unless the setting is changed", !config.keysPlacePoles);
 		});
 		gameMode("survival");
@@ -160,16 +172,6 @@ final class CraftedSelfTest extends TrailSelfTest {
 		placeByItem("on the floor", TORCH_TETHER, 9.5, 8.5, 12.5, 0.0, 8.5, 12, 0, 8, Mount.FLOOR, TORCH_TETHER, false);
 		check("it gives light like a torch", () -> field.blockLight(field.cell(12, 0, 8)) == TORCH_LIGHT);
 		cleanUp();
-	}
-
-	/** Uses the item on the point of a block looked at. */
-	private void placeByItem(String where, String item, double fromX, double fromZ, double x, double y, double z, int cellX,
-			int cellY, int cellZ, Mount mount, String block, boolean anchor) {
-		hold(item, 3);
-		look(fromX, fromZ, x, y, z);
-		click(() -> client.options.keyUse);
-		checkStands("using the item " + item + " places it " + where, cellX, cellY, cellZ, mount, block, anchor);
-		check("and takes one", () -> field.carried(item) == 2);
 	}
 
 	// Links
@@ -245,25 +247,6 @@ final class CraftedSelfTest extends TrailSelfTest {
 		cleanUp();
 	}
 
-	/** Puts a block there by command, and goes on when its pole is there. */
-	private void stand(int x, int y, int z, String block) {
-		script.run(() -> field.setBlock(x, y, z, TetherCrumbs.MOD_ID + ":" + block))
-				.waitFor("the pole of a block set by command is there: " + block, TICKS_TO_ARRIVE,
-						() -> field.poleIn(x, y, z) != TetherSet.NO_POLE);
-	}
-
-	/** @param drops how many of the item lie there or were picked up, and none of another */
-	private void checkGone(String what, int x, int y, int z, String item, int drops) {
-		script.waitTicks(TICKS_TO_ARRIVE).run(() -> {
-			TetherCrumbs.LOGGER.info("Self-test: {}, {} items lie there and {} are carried", field.describe(x, y, z),
-					field.lying(), field.carried());
-			Script.check(what + " is gone, and so is its pole", field.isGone(x, y, z));
-			Script.check("it drops " + (drops == 0 ? "nothing" : "its item"), field.lying(item) + field.carried(item) == drops
-					&& field.lying() + field.carried() == drops);
-		});
-		removeItems();
-	}
-
 	private void setBlocks() {
 		stand(4, 0, 0, TETHER);
 		stand(11, 0, 0, TETHER);
@@ -316,7 +299,7 @@ final class CraftedSelfTest extends TrailSelfTest {
 		hold(TORCH_TETHER, 1);
 		placeByKey(false, 4, 0);
 		placeByKey(false, 17, 0);
-		checkLights("two torch tethers 13 blocks apart", 2);
+		checkLights("two torch tethers 13 blocks apart", 4, 17, 2);
 		check("they give their light", () -> field.lineLights().stream()
 				.allMatch(cell -> field.blockLight(cell) >= LINE_LIGHT_LEVEL));
 		look(17.5, 2.5, 17.5, 0.5, 0.5);
@@ -326,7 +309,7 @@ final class CraftedSelfTest extends TrailSelfTest {
 
 		script.run(() -> field.setBlock(8, 0, 0, "white_carpet"));
 		placeByKey(false, 17, 0);
-		checkLights("where a carpet is in the cell of a light", 2);
+		checkLights("where a carpet is in the cell of a light", 4, 17, 2);
 		cleanUp();
 
 		hold(TORCH_TETHER, 1);
@@ -338,13 +321,13 @@ final class CraftedSelfTest extends TrailSelfTest {
 		cleanUp();
 	}
 
-	/** For torch tethers at 4 and 17. */
-	private void checkLights(String what, int count) {
+	/** For two torch tethers on the ground, and no lights but theirs. */
+	private void checkLights(String what, int fromX, int toX, int count) {
 		check("the lights are where they belong: " + what, () -> {
-			Set<BlockPos> expected = expectedLights(field.position(4, 0, 0, Mount.FLOOR),
-					field.position(17, 0, 0, Mount.FLOOR));
+			Set<BlockPos> expected = expectedLights(field.position(fromX, 0, 0, Mount.FLOOR),
+					field.position(toX, 0, 0, Mount.FLOOR));
 			TetherCrumbs.LOGGER.info("Self-test: lights expected {}, there {}", expected, field.lineLights());
-			return areLinked(field.poleIn(4, 0, 0), field.poleIn(17, 0, 0)) && expected.size() == count
+			return areLinked(field.poleIn(fromX, 0, 0), field.poleIn(toX, 0, 0)) && expected.size() == count
 					&& field.lineLights().equals(expected);
 		});
 	}
@@ -376,7 +359,7 @@ final class CraftedSelfTest extends TrailSelfTest {
 	private void placeFreely() {
 		gameMode("survival");
 		hold(TETHER, 2);
-		script.run(() -> change(settings -> settings.tethersMustBeCrafted = false)).waitTicks(TICKS_TO_ARRIVE);
+		changeRule(false);
 		placeByKey(false, 4, 0);
 		check("J places a pole that is only drawn when tethers need not be crafted", () -> {
 			int drawn = field.poleIn(4, 0, 0);
@@ -388,11 +371,21 @@ final class CraftedSelfTest extends TrailSelfTest {
 		script.run(() -> field.setBlock(4, 0, 0, "tethercrumbs:tether"));
 		checkStands("a block set where a drawn pole stands takes its place", 4, 0, 0, Mount.FLOOR, TETHER, false);
 		check("and no other pole is left there", () -> set().poleCount() == 2);
-		script.run(() -> change(settings -> settings.tethersMustBeCrafted = true)).waitTicks(TICKS_TO_ARRIVE);
+		changeRule(true);
 		holdNothing();
 		placeByKey(false, 18, 0);
 		checkRefused("J once tethers must be crafted again", Refusal.NO_TETHERS);
 		cleanUp();
+	}
+
+	/** In the player's own world by their setting, on a server by its file. */
+	private void changeRule(boolean mustBeCrafted) {
+		if (server == null) {
+			script.run(() -> change(settings -> settings.tethersMustBeCrafted = mustBeCrafted)).waitTicks(TICKS_TO_ARRIVE);
+		} else {
+			TestServer.waitForSomeone(script, "set tethersMustBeCrafted to " + mustBeCrafted + " and reload",
+					() -> world.serverRules().freePlacing() != mustBeCrafted);
+		}
 	}
 
 	private void clearAll() {
@@ -402,6 +395,8 @@ final class CraftedSelfTest extends TrailSelfTest {
 		stand(17, 0, 2, TETHER);
 		stand(WALL_X - 1, 2, 4, TETHER + "[facing=west]");
 		stand(17, ROOF_Y - 1, 6, TETHER + "[facing=down]");
+		// A pole arrives before its block does.
+		script.waitTicks(TICKS_TO_SHOW);
 		check("five blocks and a light stand before the command to clear", () -> set().poleCount() == 5
 				&& field.poleBlocks().size() == 5 && !field.lineLights().isEmpty());
 		gameMode("survival");
@@ -453,81 +448,26 @@ final class CraftedSelfTest extends TrailSelfTest {
 		removeItems();
 	}
 
-	// Steps
-
-	/** Stands at a place, looks over the heads of the poles so as not to look at one, and presses J, or K for an anchor. */
-	private void placeByKey(boolean anchor, int x, int z) {
-		look(x + 0.5, z + 0.5, x + 0.5, 12.0, z + 9.5);
-		press(anchor);
+	/** To what {@link #leaveSome} left, by joining again and after a restart of the server. */
+	private void comeBack() {
+		script.run(() -> left = TetherDump.of(set()) + field.blocks());
+		checkLeft("before leaving");
+		server.leaveAndRejoin(script);
+		script.waitTicks(TICKS_FOR_CHUNKS);
+		checkLeft("after joining again");
+		server.waitForRestart(script);
+		script.waitTicks(TICKS_FOR_CHUNKS);
+		checkLeft("after a restart of the server");
+		script.screenshot("crafted-server-after-restart");
 	}
 
-	/** J, or K for an anchor. */
-	private void press(boolean anchor) {
-		script.run(() -> client.gui.hud.setOverlayMessage(Component.empty(), false));
-		keyboard.press(anchor ? InputConstants.KEY_K : InputConstants.KEY_J, anchor ? 'k' : 'j');
-	}
-
-	/** @param button asked for when it is pressed, because the script is written before the game has its options */
-	private void click(Supplier<KeyMapping> button) {
-		script.run(() -> keyboard.hold(button.get())).waitTicks(1).run(() -> keyboard.letGo(button.get()))
-				.waitTicks(TICKS_TO_SHOW);
-	}
-
-	private void hold(String item, int count) {
-		script.run(() -> {
-			TestWorld.command(client, "clear @s");
-			TestWorld.command(client, "item replace entity @s weapon.mainhand with " + CraftedField.id(item) + " " + count);
-		}).waitTicks(TICKS_TO_SHOW);
-	}
-
-	private void holdNothing() {
-		script.run(() -> TestWorld.command(client, "clear @s")).waitTicks(TICKS_TO_SHOW);
-	}
-
-	private void gameMode(String mode) {
-		script.run(() -> TestWorld.command(client, "gamemode " + mode + " @s")).waitTicks(TICKS_TO_SHOW);
-	}
-
-	/** At once: a wall with a roof before it. */
-	private void buildWall() {
-		trail.fill(WALL_X, 0, 0, WALL_X, ROOF_Y, 10, "stone_bricks");
-		trail.fill(WALL_X - 5, ROOF_Y, 0, WALL_X - 1, ROOF_Y, 10, "stone_bricks");
-	}
-
-	private void removeItems() {
-		script.run(() -> {
-			TestWorld.command(client, "clear @s");
-			TestWorld.command(client, "kill @e[type=item]");
-		}).waitTicks(TICKS_TO_SHOW);
-	}
-
-	/** Leaves the bare field, and the player in creative with nothing. */
-	private void cleanUp() {
-		gameMode("creative");
-		script.run(() -> client.player.connection.sendCommand("tethercrumbs clear all"))
-				.waitFor("all poles are cleared", () -> set().poleCount() == 0).run(() -> {
-					trail.fill(-10, 0, -14, 75, 10, 18, "air");
-					trail.fill(-10, -1, -14, 75, -1, 18, "grass_block");
-				});
-		removeItems();
-	}
-
-	private void check(String what, BooleanSupplier condition) {
-		script.run(() -> Script.check(what, condition.getAsBoolean()));
-	}
-
-	private void checkStands(String what, int x, int y, int z, Mount mount, String block, boolean anchor) {
-		script.waitTicks(TICKS_TO_SHOW).run(() -> {
-			TetherCrumbs.LOGGER.info("Self-test: {}", field.describe(x, y, z));
-			Script.check(what, field.stands(x, y, z, mount, block, anchor));
-		});
-	}
-
-	private void checkRefused(String what, Refusal expected) {
-		script.run(() -> {
-			String shown = TestWorld.messageAboveHotbar(client);
-			TetherCrumbs.LOGGER.info("Self-test: the message is: {}", shown);
-			Script.check(what + " is refused", shown.equals(expected.message().getString()));
-		});
+	private void checkLeft(String when) {
+		check("the same poles, links, blocks and lights are there " + when,
+				() -> (TetherDump.of(set()) + field.blocks()).equals(left));
+		checkStands("the tether stands " + when, 4, 0, 0, Mount.FLOOR, TETHER, false);
+		checkStands("the anchor stands " + when, 11, 0, 0, Mount.FLOOR, TETHER, true);
+		checkStands("a torch tether stands " + when, 18, 0, 0, Mount.FLOOR, TORCH_TETHER, false);
+		checkStands("the other torch tether stands " + when, 25, 0, 0, Mount.FLOOR, TORCH_TETHER, false);
+		checkLights(when, 18, 25, 1);
 	}
 }

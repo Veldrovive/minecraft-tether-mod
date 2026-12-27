@@ -28,7 +28,11 @@ public final class DevSelfTest {
 		}
 		ClientTickEvents.EndTick test = switch (mode) {
 			case "config-screen" -> new ConfigScreenSelfTest();
-			case "crafted" -> new CraftedSelfTest(world, actions);
+			case "crafted" -> new CraftedSelfTest(world, actions, false);
+			case "crafted-server" -> new CraftedSelfTest(world, actions, true);
+			case "crafted-first-player" -> new CraftedTwoPlayersSelfTest(world, actions, true);
+			case "crafted-second-player" -> new CraftedTwoPlayersSelfTest(world, actions, false);
+			case "crafted-refused" -> new CraftedRefusedSelfTest();
 			case "links" -> new LinksSelfTest(world, actions);
 			case "look" -> new LookSelfTest(renderer, world, actions);
 			case "marks" -> new MarksSelfTest(world, actions, lookedAt, hint);

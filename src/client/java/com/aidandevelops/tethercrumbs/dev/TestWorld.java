@@ -67,8 +67,15 @@ final class TestWorld {
 
 	static void lookFrom(Minecraft client, double x, double y, double z, double targetX, double targetY,
 			double targetZ) {
+		lookFrom(client, "@s", x, y, z, targetX, targetY, targetZ);
+	}
+
+	/** @param player who is moved, by name */
+	static void lookFrom(Minecraft client, String player, double x, double y, double z, double targetX, double targetY,
+			double targetZ) {
 		// Without "anchored eyes" the direction would be the one from the feet.
-		command(client, "execute anchored eyes run tp @s %.2f %.2f %.2f facing %.2f %.2f %.2f".formatted(x, y, z, targetX, targetY, targetZ));
+		command(client, "execute as %s anchored eyes run tp @s %.2f %.2f %.2f facing %.2f %.2f %.2f".formatted(player, x, y, z,
+				targetX, targetY, targetZ));
 	}
 
 	/** Height of the first free block, or {@code fallback} where the client has no chunk. */

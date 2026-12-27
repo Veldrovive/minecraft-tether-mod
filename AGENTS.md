@@ -354,14 +354,17 @@ aside as `.unreadable`.
 ## Status
 
 Everything above is built. The jar with tethers to craft was tried in the game by Aidan once and is checked by unit
-tests and by a scripted run in single-player (`crafted`, see "Test in the game"); it has not been on a server. With it the
-click with a pickaxe, the inventory icon, the spool with a tether in the hand, the stop of the waves in a paused game and
-the pictures of the items have not been seen in the game yet. The client-only jar was checked by unit tests
-(`./gradlew test`, 406 tests for both), by scripted runs in the real game on the Vulkan backend with Aidan's full mod set,
-and on a dedicated Fabric 26.4 server with one and with two players (see "Test in the game"). Not yet tried: the click
-with a pickaxe while a block is being mined, physical key and mouse presses, the OpenGL backend with the current drawing,
-the styles in motion or under water, light from lines in the client-only jar, and a client and server whose versions do
-not understand each other.
+tests and by scripted runs in single-player and on a dedicated Fabric 26.4 server, with one and with two players (the
+`crafted` modes, and `server` with free placing, see "Test in the game"). Known fault: with that jar the game can crash
+when the first pole in view since it was started is a single block, before any line is drawn (`StyleTextures.bind`, a
+texture that was not yet chosen); it did in several scripted runs with two players, and in a try with the ribbon to the
+player switched off. With it the click with a pickaxe, the inventory icon, the spool with a tether in the hand, the stop
+of the waves in a paused game and the pictures of the items have not been seen in the game yet. The client-only jar was
+checked by unit tests (`./gradlew test`, 406 tests for both), by scripted runs in the real game on the Vulkan backend
+with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and with two players (see "Test in the game").
+Not yet tried: the click with a pickaxe while a block is being mined, physical key and mouse presses, the OpenGL backend
+with the current drawing, the styles in motion or under water, light from lines in the client-only jar, and a client and
+server whose versions do not understand each other.
 
 ## Build
 
@@ -486,12 +489,19 @@ It expects the default settings and leaves others, so delete `<game folder>/conf
 
 The modes for a server need a throwaway one in offline mode, with the default rules. They log `Self-test: WAITING for
 someone to ...` when something has to be done from its console, such as making the player an operator, changing a rule
-or restarting it.
+or restarting it. One that cannot join says why in the log and quits. Give the server a fresh world whenever its jar changes.
 
 | Mode | What it checks |
 | --- | --- |
 | `server-without-mod` | On a server without the mod the client keeps the tethers itself, as ever. Leaves a trail in the local file |
 | `server` | After the mod was installed there: uploading that trail, every request, a refusal, the locked settings, the Nether, joining again, a restart, 70,000 tethers |
 | `server-first-player`, `server-second-player` | Two games at once, each in a game folder of its own and with `-Dtethercrumbs.selftest.peer=<the other's folder>`: both have the same poles, ids and links after every change, and `placer_and_operators` holds. The second player must be called TetherB and not be an operator; start it when the first waits for it |
+| `crafted-server` | The second jar in the game and on the server: what `crafted` checks but for the recipes, with the rule changed in the server's file, then joining again and a restart with four tethers and a lit line standing |
+| `crafted-first-player`, `crafted-second-player` | The same in two games, started like the two above: both have the same poles and see the same blocks and lights after every change. Under `placer_and_operators` the second breaks the first's block poles, and may not switch them |
+| `crafted-refused` | A game with only the first jar cannot join a server that has the second, and is told that the mods do not match |
+
+`server-without-mod`, `server` and the two for two players also run with the second jar in the game, and on the server
+where they need the mod there. The server's file must then have `"tethersMustBeCrafted": false` all the time, also where a test
+asks for the default rules.
 
 Every launch opens a game window. A build goes into the real `mods` folder only after it was reviewed.

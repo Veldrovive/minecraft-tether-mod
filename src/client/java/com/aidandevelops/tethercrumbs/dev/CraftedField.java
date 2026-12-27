@@ -3,7 +3,9 @@ package com.aidandevelops.tethercrumbs.dev;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -106,6 +108,13 @@ final class CraftedField {
 
 	Set<BlockPos> poleBlocks() {
 		return find(CraftedField::isPole);
+	}
+
+	/** Every block of the second jar on the field as text, one a line, so that two games can be compared. */
+	String blocks() {
+		Set<BlockPos> cells = new TreeSet<>(poleBlocks());
+		cells.addAll(lineLights());
+		return cells.stream().map(cell -> cell.toShortString() + ": " + state(cell) + "\n").collect(Collectors.joining());
 	}
 
 	private Set<BlockPos> find(Predicate<BlockState> wanted) {

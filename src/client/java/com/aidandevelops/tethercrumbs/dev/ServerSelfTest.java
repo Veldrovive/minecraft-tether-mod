@@ -118,7 +118,11 @@ final class ServerSelfTest extends TrailSelfTest {
 	 * only where the world is darker than it.
 	 */
 	private void seeLockedSettings() {
-		script.run(() -> TestWorld.command(client, "time set midnight"))
+		script.run(() -> {
+			// Off by default with the second jar in the game.
+			change(settings -> settings.polesCastLight = true);
+			TestWorld.command(client, "time set midnight");
+		})
 				.waitFor("by night the poles give light", () -> TetherCrumbsClient.poleLighting().lights() > 0);
 		TestServer.waitForSomeone(script, "set linkDistance to 32, polesCastLight to false and reload",
 				() -> world.serverRules().linkDistance() == 32

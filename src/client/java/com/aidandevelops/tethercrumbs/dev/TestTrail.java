@@ -62,6 +62,19 @@ final class TestTrail {
 		}).waitTicks(TICKS_FOR_CHUNKS).run(this::levelField).waitTicks(TICKS_TO_ARRIVE);
 	}
 
+	/** The corner of the field that places are relative to, as another game can be told it. */
+	String origin() {
+		return originX + " " + originY + " " + originZ;
+	}
+
+	/** Goes by the field that another player has levelled, instead of making one. */
+	void useField(String origin) {
+		String[] corner = origin.split(" ");
+		originX = Integer.parseInt(corner[0]);
+		originY = Integer.parseInt(corner[1]);
+		originZ = Integer.parseInt(corner[2]);
+	}
+
 	/** Levels the field and lays the trail, the first pole an anchor. */
 	void lay(Script script) {
 		make(script);
