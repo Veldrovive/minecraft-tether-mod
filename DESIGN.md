@@ -764,9 +764,13 @@ Aidan wants a version in which tethers are crafted and are real blocks, and keep
   first jar inside it (jar-in-jar), so that everyone installs one file. It adds the blocks, items and recipes. Client
   and server both need it. This is the one Aidan expects people to take, hence the plain name.
 - **Why a jar and not a setting.** Blocks and items are registered when the game starts and must be the same on
-  both sides. A server that has them refuses every client that does not: Fabric's registry sync disconnects a client
-  that cannot take the registry packet ("This server requires Fabric Loader and Fabric API installed on your
-  client", `RegistrySyncManager.configureClient`, read in fabric-registry-sync-v0 8.1.15 for 26.4). So a mod that
+  both sides. A server that has them lets in no client that does not, by Fabric's registry sync (read in
+  fabric-registry-sync-v0 8.1.15 for 26.4, and seen in the self-test `crafted-refused`). A client with Fabric API,
+  as every client with the first jar has, is sent the server's list of entries, finds those it does not know and
+  leaves by itself: "Received 7 registry entries that are unknown to this client", with the namespace
+  `tethercrumbs` (`ClientRegistrySyncHandler.checkRemoteRemap`). A client that cannot take that packet, one without
+  Fabric API, is disconnected by the server: "This server requires Fabric API installed on your client!", or
+  "Fabric Loader and Fabric API" for a client that is not Fabric's (`RegistrySyncManager.configureClient`). So a mod that
   always registered them could no longer sit on a server unnoticed by players without it, and a setting would have
   to match on both sides and need a restart. A jar that is there or not says the same thing in the way launchers,
   mod lists and the sites' dependencies understand.
@@ -923,7 +927,8 @@ Nothing in the first jar refers to a block or item of the second.
 4. **Done.** In the game: scripted self-tests for both jars in single-player and on a dedicated server, there with one and
    with two clients (`AGENTS.md`, "Test in the game"). A client with the first jar alone was refused by a server with the second.
    Not tried by a script: the recipes on a dedicated server, spawn protection and adventure mode.
-5. Pages, texts and release steps for two projects (`RELEASING.md`, `publish/`). The pages themselves are Aidan's.
+5. **Done.** Pages, texts and release steps for two projects (`RELEASING.md`, `publish/`): each jar has its own
+   `publishMods` and changelog. The pages themselves are Aidan's.
 
 ### Not settled
 

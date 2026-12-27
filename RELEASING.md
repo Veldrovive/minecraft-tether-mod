@@ -69,8 +69,9 @@ uploaded, so its page has to be finished by then.
 The table of fields above is for the client-only page. The crafted page differs in its summary (`Craft tether poles,
 much like torches, that link into a trail of lines leading back to your base. The server and every player need the
 mod.`) and its environment (required on client and server), and LambDynamicLights is not among its optional mods.
-`publishMods` uploads the client-only jar to the client-only pages; the crafted jar is uploaded by hand until
-`crafted/build.gradle` has its own `publishMods`. The pictures in the descriptions are loaded from this repository
+`publishMods` uploads each jar to its own pages: the root project the client-side jar with `publish/changelog.md`,
+the subproject `crafted` the crafted jar with `publish/changelog-crafted.md`. `./gradlew publishMods` does both,
+`./gradlew :crafted:publishMods` or `./gradlew :publishMods` one of them. The pictures in the descriptions are loaded from this repository
 on GitHub at a fixed commit, so they change only when the addresses in the descriptions are changed.
 
 **The ids.** Put the ids of the two projects into `gradle.properties`: on Modrinth the one of eight letters and digits,
@@ -82,16 +83,16 @@ in `fabric.mod.json`.
 1. Set `version` in `gradle.properties` to `<mod version>+<minecraft version>`, for example `1.0.0+26.4`. The name of
    the jar changes with it: remove the older jar from every `mods` folder it is in, and if a server's start script
    names the file, change the name there.
-2. Write `publish/changelog.md`.
+2. Write `publish/changelog.md` and `publish/changelog-crafted.md`.
 3. Build with `mise exec -- ./gradlew build`. With that jar, run the self-tests of `AGENTS.md`, "Test in the game", and start
    the game once with Fabric API as the only other mod, in single-player and on a server.
-4. Release the file those tests ran on. Note its checksum (`shasum build/libs/*.jar`) and change nothing that goes into
+4. Release the file those tests ran on. Note its checksum (`shasum build/libs/*.jar crafted/build/libs/*.jar`) and change nothing that goes into
    it afterwards. `publishMods` builds the jar again if something did change, and a build with another JDK or Loom may
    differ. For the same reason the self-tests (the `dev` package) stay in the jar; they do nothing unless asked for on
    the command line.
 5. Do a dry run with `mise exec -- ./gradlew publishMods`. It uploads nothing and needs no token. It prints the name,
    version, changelog and dependencies for each site, and puts the file it would upload into
-   `build/publishMods/publishModrinth` and `build/publishMods/publishCurseforge`. Compare the checksum. A site whose id
+   `build/publishMods/publishModrinth` and `build/publishMods/publishCurseforge`, and the same under `crafted/build`. Compare the checksum. A site whose id
    is empty is left out without a word.
 6. Publish with `MODRINTH_TOKEN` and `CURSEFORGE_TOKEN` in the environment:
 

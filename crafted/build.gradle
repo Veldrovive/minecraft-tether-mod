@@ -1,6 +1,7 @@
 // The version of Loom is the one that the root project names.
 plugins {
 	id 'net.fabricmc.fabric-loom'
+	id 'me.modmuss50.mod-publish-plugin'
 }
 
 base {
@@ -67,5 +68,44 @@ tasks.withType(JavaCompile).configureEach {
 jar {
 	from(rootProject.file("LICENSE")) {
 		rename { "${it}_tethercrumbs_crafted" }
+	}
+}
+
+// Publishing to the "Tether Crumbs" pages of the mod sites: see RELEASING.md. As in the root project, with this jar,
+// its own changelog and the pages' ids.
+publishMods {
+	// A dry run unless asked otherwise, so that nothing is uploaded by accident.
+	dryRun = providers.gradleProperty("publishForReal").map { it != "true" }.orElse(true)
+
+	file = jar.archiveFile
+	modLoaders.add("fabric")
+	type = STABLE
+	displayName = "Tether Crumbs ${project.version}"
+	changelog = providers.fileContents(rootProject.layout.projectDirectory.file("publish/changelog-crafted.md")).asText
+
+	// A site is left out until its project exists and its id is in gradle.properties.
+	if (project.crafted_modrinth_project_id) {
+		modrinth {
+			accessToken = providers.environmentVariable("MODRINTH_TOKEN")
+			projectId = project.crafted_modrinth_project_id
+			// The blocks and items must be on both sides.
+			environment = CLIENT_AND_SERVER
+			minecraftVersions.add(project.minecraft_version)
+			requires("fabric-api")
+			// Not LambDynamicLights: with tethers to craft the light is real.
+			optional("modmenu", "yacl")
+		}
+	}
+
+	if (project.crafted_curseforge_project_id) {
+		curseforge {
+			accessToken = providers.environmentVariable("CURSEFORGE_TOKEN")
+			projectId = project.crafted_curseforge_project_id
+			minecraftVersions.add(project.minecraft_version)
+			client = true
+			server = true
+			requires("fabric-api")
+			optional("modmenu", "yacl")
+		}
 	}
 }
