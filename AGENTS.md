@@ -353,15 +353,15 @@ aside as `.unreadable`.
 
 ## Status
 
-Everything above is built. The jar with tethers to craft was tried in the game by Aidan once and otherwise checked by
-unit tests only: it has had no scripted run and has not been on a server. The defaults, the switches for the ways to
-place, the spool with a tether in the hand, the stop of the waves in a paused game, the anchor items, the block models
-and all textures have not been seen in the game yet. The client-only jar was checked by unit tests (`./gradlew test`,
-421 tests for both), by scripted runs in the real game on the Vulkan backend with Aidan's full mod set, and on a
-dedicated Fabric 26.4 server with one and with two players (see "Test in the game"). Not yet tried: the click with a
-pickaxe while a block is being mined, physical key and mouse presses, the OpenGL backend with the current drawing, the
-styles in motion or under water, light from lines, and a client and server whose versions do not understand each
-other.
+Everything above is built. The jar with tethers to craft was tried in the game by Aidan once and is checked by unit
+tests and by a scripted run in single-player (`crafted`, see "Test in the game"); it has not been on a server. With it the
+click with a pickaxe, the inventory icon, the spool with a tether in the hand, the stop of the waves in a paused game and
+the pictures of the items have not been seen in the game yet. The client-only jar was checked by unit tests
+(`./gradlew test`, 406 tests for both), by scripted runs in the real game on the Vulkan backend with Aidan's full mod set,
+and on a dedicated Fabric 26.4 server with one and with two players (see "Test in the game"). Not yet tried: the click
+with a pickaxe while a block is being mined, physical key and mouse presses, the OpenGL backend with the current drawing,
+the styles in motion or under water, light from lines in the client-only jar, and a client and server whose versions do
+not understand each other.
 
 ## Build
 
@@ -463,8 +463,13 @@ connected, behind a wall and out of range, with other things in the hand, with a
 held at a wall that is in range while the player is not, on a crafting table, with the key held down on the way, and with the setting off. It checks which
 clicks place a pole, what the spool shows for the place aimed at, and its sign for the pole just placed. It
 saves `screenshots/pickaxe-*.png`. It needs a save without tethers and no `config/tethercrumbs.json`.
-`play-verify`, started after `play`, `mounts` or `marks` on the same save, checks that the same tethers were loaded from the
-save, and then clears them.
+`crafted` tries the second jar: its recipes, placing with the item, the keys and commands, in survival and creative, what
+is refused, what makes a block go and what that drops, water, the lights of a line, placing for free, and `clear all`. After
+each it checks that the block and the pole of the set agree on kind, mount and anchor. It saves
+`screenshots/crafted-*.png` and leaves four tethers standing. It needs `tethercrumbs-crafted-<version>.jar` in `mods`
+instead of the first jar, a save without tethers and no `config/tethercrumbs.json`.
+`play-verify`, started after `play`, `mounts`, `marks` or `crafted` on the same save, checks that the same tethers were
+loaded from the save, and then clears them.
 
 `ribbon` lays the same trail and watches where the ribbon to the player meets it: standing beside it at regular steps,
 in every tick of a run past its poles, behind a corner, between two branches, and close up while the line sways. It

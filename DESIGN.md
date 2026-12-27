@@ -752,7 +752,7 @@ its phase is advanced frame by frame.
 ## 14. Blocks and crafting
 
 Status (2026-12-26): both jars are built on the branch `crafted` and unit-tested. Aidan has tried the second once in the
-game; it has had no scripted run and has not been on a server (step 4 of the build order below).
+game, and it has a scripted run in single-player; it has not been on a server yet (step 4 of the build order below).
 
 Aidan wants a version in which tethers are crafted and are real blocks, and keeps the version that is only drawn.
 
@@ -919,8 +919,9 @@ Nothing in the first jar refers to a block or item of the second.
 2. **Done.** First jar, client: torch tip, hint text for block poles, the click leaves block poles alone, line light
    and its settings, the setting "Tethers must be crafted". Unit tests; not seen in the game yet.
 3. **Done.** Second jar: the Gradle subproject, blocks, items, recipes, hooks, the chunk pass, line lights. Unit tests,
-   among them the data files read by the game's own readers; not seen in the game yet, nor run on a server.
-4. In the game: scripted self-tests for both jars, a dedicated server with two clients. Needs Aidan's go-ahead,
+   among them the data files read by the game's own readers.
+4. In the game: scripted self-tests for both jars, a dedicated server with two clients. The second jar has its scripted
+   run in single-player (`crafted`, `AGENTS.md`, "Test in the game"); it is not on a server yet. Needs Aidan's go-ahead,
    because it opens game windows.
 5. Pages, texts and release steps for two projects (`RELEASING.md`, `publish/`). The pages themselves are Aidan's.
 
