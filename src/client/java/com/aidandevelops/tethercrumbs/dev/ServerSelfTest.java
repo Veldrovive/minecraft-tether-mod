@@ -113,8 +113,13 @@ final class ServerSelfTest extends TrailSelfTest {
 		}).screenshot("server-02-too-many");
 	}
 
-	/** What the server decides is shown as it is and cannot be changed, and the rest can. */
+	/**
+	 * What the server decides is shown as it is and cannot be changed, and the rest can. By night, because a pole gives light
+	 * only where the world is darker than it.
+	 */
 	private void seeLockedSettings() {
+		script.run(() -> TestWorld.command(client, "time set midnight"))
+				.waitFor("by night the poles give light", () -> TetherCrumbsClient.poleLighting().lights() > 0);
 		TestServer.waitForSomeone(script, "set linkDistance to 32, polesCastLight to false and reload",
 				() -> world.serverRules().linkDistance() == 32
 						&& !world.serverRules().polesCastLight());
@@ -131,7 +136,8 @@ final class ServerSelfTest extends TrailSelfTest {
 						() -> TetherCrumbsClient.poleLighting().lights() == 0);
 		TestServer.waitForSomeone(script, "set the default rules and reload",
 				() -> world.serverRules().equals(new TetherCrumbsConfig().hostRules().withFreePlacing()));
-		script.waitFor("where it does they are", () -> TetherCrumbsClient.poleLighting().lights() > 0);
+		script.waitFor("where it does they are", () -> TetherCrumbsClient.poleLighting().lights() > 0)
+				.run(() -> TestWorld.command(client, "time set noon"));
 	}
 
 	private void visitNether() {

@@ -126,7 +126,10 @@ final class TwoPlayersSelfTest extends TrailSelfTest {
 
 	private void see(String moment) {
 		script.waitFor("the same poles, ids and links here, " + moment, TestServer.LONG_WAIT_TICKS,
-				() -> peer.hasTold(moment, TetherDump.of(set()))).run(() -> peer.tell(moment, ""));
+				() -> peer.hasTold(moment, TetherDump.of(set()))).run(() -> {
+					TetherCrumbs.LOGGER.info("Self-test: {} as seen here\n{}", moment, TetherDump.of(set()));
+					peer.tell(moment, "");
+				});
 	}
 
 	private boolean onlyPlacersMayRemove() {
