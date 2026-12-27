@@ -355,10 +355,7 @@ aside as `.unreadable`.
 
 Everything above is built. The jar with tethers to craft was tried in the game by Aidan once and is checked by unit
 tests and by scripted runs in single-player and on a dedicated Fabric 26.4 server, with one and with two players (the
-`crafted` modes, and `server` with free placing, see "Test in the game"). Known fault: with that jar the game can crash
-when the first pole in view since it was started is a single block, before any line is drawn (`StyleTextures.bind`, a
-texture that was not yet chosen); it did in several scripted runs with two players, and in a try with the ribbon to the
-player switched off. With it the click with a pickaxe, the inventory icon, the spool with a tether in the hand, the stop
+`crafted` modes, and `server` with free placing, see "Test in the game"). With it the click with a pickaxe, the inventory icon, the spool with a tether in the hand, the stop
 of the waves in a paused game and the pictures of the items have not been seen in the game yet. The client-only jar was
 checked by unit tests (`./gradlew test`, 406 tests for both), by scripted runs in the real game on the Vulkan backend
 with Aidan's full mod set, and on a dedicated Fabric 26.4 server with one and with two players (see "Test in the game").

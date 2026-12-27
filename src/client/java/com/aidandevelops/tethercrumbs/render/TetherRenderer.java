@@ -417,12 +417,17 @@ public final class TetherRenderer {
 		}
 	}
 
-	/** @return the most indices any draw of these meshes needs */
+	/**
+	 * Leaves out a mesh with nothing in it, as of a cell whose only pole is a block that the game draws: with only such
+	 * in view nothing is got ready, so nothing must be drawn.
+	 *
+	 * @return the most indices any draw of these meshes needs
+	 */
 	private int findVisibleMeshes(Frustum frustum) {
 		int maxIndices = 0;
 		for (int i = 0; i < cells.size(); i++) {
 			CellMesh mesh = cells.get(i).mesh;
-			if (mesh != null && frustum.isVisible(mesh.bounds)) {
+			if (mesh != null && Math.max(mesh.ribbonIndices, mesh.poleIndices) > 0 && frustum.isVisible(mesh.bounds)) {
 				visibleMeshes.add(mesh);
 				maxIndices = Math.max(maxIndices, Math.max(mesh.ribbonIndices, mesh.poleIndices));
 			}
